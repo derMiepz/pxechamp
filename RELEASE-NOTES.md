@@ -5,6 +5,12 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+### ⬆️ Upgrade in the browser
+
+A dot on the gear shows that a new version is out. Open the settings and
+click **Upgrade**, or copy the command for apt, dnf or Docker. You can turn
+the daily look at GitHub off there.
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 The first release. PXEChamp installs any PC over the network, right from

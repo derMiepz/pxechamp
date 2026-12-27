@@ -46,7 +46,7 @@ func Main(files fs.FS) {
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	run := map[string]func([]string) error{
-		"serve": serve, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
+		"serve": func(args []string) error { return orOld(serve(args)) }, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
 		"passwd":        func(args []string) error { return passwd(args, os.Stdin, os.Stdout) },
 		"self-upgrade":  selfUpgrade,
 		"package-files": packageFiles, // for the build of the packages, not in the overview

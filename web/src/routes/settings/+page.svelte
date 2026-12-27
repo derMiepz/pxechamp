@@ -17,6 +17,7 @@
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
 	import Fingerprint from '#lib/Fingerprint.svelte';
 	import TimePicker from '#lib/TimePicker.svelte';
+	import Upgrade from '#lib/Upgrade.svelte';
 	import { focusError, plain, submit } from '#lib/form.js';
 	import { bytes, dateTime, formatDay, formatTime } from '#lib/format.js';
 	import { data, run } from '#lib/store.svelte.js';
@@ -72,6 +73,7 @@
 				form.windows_port !== String(saved.windows_port) ||
 				form.secure_boot !== saved.secure_boot ||
 				form.linux_screen !== saved.linux_screen ||
+				form.look_for_releases !== saved.look_for_releases ||
 				form.web_address.trim() !== saved.web_address ||
 				form.interface !== (saved.interface || 'auto'))
 	);
@@ -221,6 +223,8 @@
 	</ToggleGroup.Root>
 {/snippet}
 
+<Upgrade />
+
 <Card.Root>
 	<Card.Header>
 		<Card.Title>Browser</Card.Title>
@@ -276,6 +280,9 @@
 {#snippet linuxScreenControl()}
 	<Switch id="linux-screen" bind:checked={form.linux_screen} />
 {/snippet}
+{#snippet releasesControl()}
+	<Switch id="look-for-releases" bind:checked={form.look_for_releases} />
+{/snippet}
 {#snippet tokensControl()}
 	<Button variant="outline" href="/docs?tab=tokens">Manage tokens <ArrowRightIcon /></Button>
 {/snippet}
@@ -329,6 +336,7 @@
 					portControl,
 					portOK ? '' : '1 to 65535'
 				)}
+				{@render row('look-for-releases', 'Look for new versions of PXEChamp', 'Once a day at GitHub.', releasesControl)}
 				{@render row('', 'API tokens', 'For scripts and Home Assistant.', tokensControl)}
 			</Card.Content>
 			<Card.Footer class="justify-end">

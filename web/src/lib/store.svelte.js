@@ -3,6 +3,7 @@ import { toast } from 'svelte-sonner';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { api, auth } from '#lib/api.js';
+import { arrived } from '#lib/upgrade.js';
 
 export const data = $state({
 	// GET /auth: { setup, authenticated }, null = not checked yet. The layout shows the setup or
@@ -13,6 +14,7 @@ export const data = $state({
 	entries: [], // the entries with their state, status and progress
 	isos: [], // the files in DATA/custom/isos: file, id (of the entry), name, size, total, state (loading, failed, copying, checking, ok, problem), text, same
 	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot
+	upgrade: null, // a newer release of PXEChamp: version, url, by, command, busy, error
 	secureBootKey: '', // the fingerprint of our key, '' = Secure Boot is off
 	splash: [], // the splash pictures
 	plugins: [], // the images of your own that have a fault: id, problem
@@ -85,10 +87,12 @@ export async function load() {
 	data.entries = i.images;
 	data.isos = i.isos;
 	data.settings = s.settings;
+	data.upgrade = s.upgrade;
 	data.secureBootKey = s.secure_boot_key;
 	data.splash = s.splash;
 	data.plugins = i.plugins;
 	data.loaded = true;
+	arrived(s.build.version);
 	listen();
 }
 
