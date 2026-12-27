@@ -29,15 +29,29 @@
 		{ href: '/install', label: 'Install', icon: InstallIcon, active: (p) => p.startsWith('/install') }
 	];
 
-	onMount(() => run(async () => {}));
+	// the link of the server log, /#setup=1234-5678: its code leaves the address bar and the history at once
+	let setupCode = $state('');
+	function takeCode() {
+		const code = location.hash.match(/^#setup=(.*)$/)?.[1];
+		if (code === undefined) return;
+		history.replaceState(history.state, '', location.pathname + location.search);
+		setupCode = code;
+	}
+
+	onMount(() => {
+		takeCode();
+		run(async () => {});
+	});
 </script>
 
+<!-- the link in a tab that is open already loads nothing anew -->
+<svelte:window onhashchange={takeCode} />
 <ModeWatcher />
 <Toaster />
 
 <Tooltip.Provider>
 	{#if needsSetup()}
-		<main class="p-6"><Setup /></main>
+		<main class="p-6">{#key setupCode}<Setup link={setupCode} />{/key}</main>
 	{:else if needsLogin()}
 		<main class="p-6"><Login /></main>
 	{:else if data.auth}

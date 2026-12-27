@@ -5,11 +5,13 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
-### ⬆️ Upgrade in the browser
-
-A dot on the gear shows that a new version is out. Open the settings and
-click **Upgrade**, or copy the command for apt, dnf or Docker. You can turn
-the daily look at GitHub off there.
+- **Set up with one click:** open the link from `docker logs pxechamp` or
+  `sudo journalctl -u pxechamp` and set your password. No code to type.
+- **Run it in the background:** `sudo pxechamp serve --daemon` for the single
+  program, `sudo pxechamp stop` ends it.
+- **Upgrade in the browser:** a dot on the gear shows that a new version is
+  out. Open the settings and click **Upgrade**, or copy the command for apt,
+  dnf or Docker. You can turn the daily look at GitHub off there.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

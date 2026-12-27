@@ -15,10 +15,9 @@
 	const version = $derived(data.about.build.version);
 
 	// the machines that need the server now: they load, start or install
-	const installing = ['starting', 'keyboard', 'answered', 'started', 'loading', 'writing'];
 	const since = (t, ms) => Date.now() - Date.parse(t) < ms;
 	const needs = (c) =>
-		installing.includes(c.install?.state) ||
+		(c.install && !['done', 'failed'].includes(c.install.state)) ||
 		c.last?.result === 'loading' ||
 		(!c.off && c.awaits && (c.awaits.windows ? since(c.last?.at, 60 * 60_000) : !c.awaits.seen && since(c.awaits.since, LATE)));
 	let names = $state([]);

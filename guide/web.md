@@ -1,10 +1,14 @@
 # Web UI
 
-Open `http://SERVER:7930/`. The first time, it asks for a code. You find it in the log of `pxechamp serve`:
+The first time, open the link from the log and set a password. The log shows `docker logs pxechamp` or
+`sudo journalctl -u pxechamp`:
 
 ```text
-msg="setup: open the web UI and set the admin password with this code" url=http://192.168.1.10:7930/ code=1234-5678
+Open this link to set the admin password:
+http://192.168.1.10:7930/#setup=1234-5678
 ```
+
+After that the web UI is at `http://SERVER:7930/`.
 
 Forgot your password? Run `sudo pxechamp passwd`.
 
