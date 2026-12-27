@@ -19,6 +19,7 @@ options:
   - {name: AlmaLinux 9, args: install.image=almalinux-9, file: almalinux-9.qcow2, size: 585000000}
   - {name: Rocky Linux 10, args: install.image=rocky-10, file: rocky-10.qcow2, size: 568000000}
   - {name: Rocky Linux 9, args: install.image=rocky-9, file: rocky-9.qcow2, size: 649000000}
+  - {name: Home Assistant OS, args: install.image=homeassistant, file: homeassistant.img.xz, size: 539000000, page: "http://homeassistant.local"}
 screen: yes
 boot:
   kernel: linux

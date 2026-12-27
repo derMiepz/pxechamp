@@ -637,6 +637,80 @@ func TestQuickInstallWeb(t *testing.T) {
 	}
 }
 
+// TestQuickInstallWhole writes Home Assistant OS to a disk, which asks only for that one: not with BIOS or
+// Secure Boot, and with UEFI to its page in the browser, also after the next start through the menu.
+func TestQuickInstallWhole(t *testing.T) {
+	image := filepath.Join(cacheDir, "disk/homeassistant.img.xz")
+	if _, err := os.Stat(image); err != nil {
+		t.Skip(err) // haos_generic-x86-64-VERSION.img.xz of github.com/home-assistant/operating-system
+	}
+	n := quickInstallNet(t)
+	logs, api := n.quickInstall(t)
+	if err := os.Symlink(image, n.path("data/entries/quick-install/current/homeassistant.img.xz")); err != nil {
+		t.Fatal(err)
+	}
+	api(t, "PUT", "/entries/quick-install", `{"picked":["home-assistant-os"]}`)
+	for _, arch := range []string{"bios", "secure", "uefi"} {
+		t.Run(arch, func(t *testing.T) {
+			disk := n.path(arch + ".disk")
+			if err := exec.Command("truncate", "-s", "32G", disk).Run(); err != nil {
+				t.Fatal(err)
+			}
+			defer exec.Command("sudo", "rm", "-f", disk).Run()
+			hw := []string{"-device", "nvme,drive=d,serial=e2e,bootindex=2", "-drive", "file=" + disk + ",format=raw,if=none,id=d,cache=unsafe", "-cpu", "host", "-smp", "2"}
+			if arch != "bios" {
+				hw = append(hw, n.secureVM(t, "whole-"+arch, arch == "secure")...)
+			}
+			vm, ip := n.clientHW(t, arch != "bios", 4096, "e1000e", hw...)
+			mac, menu := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load()), fetched(ip, "/client/next", "200")
+			logs.wait(t, "menu", 180*time.Second, menu)
+			api(t, "PUT", "/v1/machines/"+mac, `{"next":"quick-install"}`)
+			n.monitor(t, vm, "system_reset")
+			n.installState(t, vm, mac, "waiting", 180*time.Second)
+			time.Sleep(6 * time.Second) // the driver of the disk may come later
+			n.screendump(t, vm, vm+"-overview")
+			start, menus := time.Now(), logs.count(menu)
+			n.sendkeys(t, vm, "ret")
+			if arch != "uefi" {
+				got := n.installState(t, vm, mac, "failed", 30*time.Second)
+				if want := map[string]string{"bios": "needs UEFI", "secure": "Secure Boot"}[arch]; !strings.Contains(got, want) {
+					t.Errorf("not %s: %s", want, got)
+				}
+				n.screendump(t, vm, vm+"-refused")
+				return
+			}
+			n.installState(t, vm, mac, "writing", 120*time.Second)
+			n.screendump(t, vm, vm+"-writing")
+			n.installState(t, vm, mac, "done", 400*time.Second)
+			t.Logf("installed after %s", time.Since(start).Round(time.Second))
+			page := func() {
+				t.Helper()
+				for {
+					out, err := exec.Command("sudo", "ip", "netns", "exec", ns+"-router", "curl", "-sSL", "-m", "5", "http://"+ip).CombinedOutput()
+					if err == nil && strings.Contains(string(out), "Home Assistant") {
+						break
+					}
+					if time.Since(start) > 15*time.Minute {
+						t.Fatalf("no page: %v %s, screen: %s", err, out, n.screendump(t, vm, vm+"-nopage"))
+					}
+					time.Sleep(3 * time.Second)
+				}
+				t.Logf("its page after %s, screen: %s", time.Since(start).Round(time.Second), n.screendump(t, vm, vm+"-page"))
+			}
+			page()
+			if vars, _ := os.ReadFile(n.path("whole-uefi.vars")); !strings.Contains(string(vars), "h\x00o\x00m\x00e\x00a\x00s\x00s\x00i\x00s\x00t\x00a\x00n\x00t\x00") {
+				t.Error("no boot entry")
+			}
+			time.Sleep(30 * time.Second) // it writes at its first start
+			start = time.Now()
+			n.monitor(t, vm, "system_reset")
+			logs.waitN(t, "the menu, before the disk", menus+2, 120*time.Second, menu)
+			time.Sleep(20 * time.Second) // until the network is gone
+			page()
+		})
+	}
+}
+
 // TestQuickInstallScripts installs with post-install scripts from the web UI: the lists of two cloud-configs
 // add up with ours, of a single value the first one counts, and neither broken YAML nor a script that
 // fails keeps the others or the login away. They get the variables, and nothing of

@@ -218,7 +218,8 @@
 	const scripts = $derived(offer?.defaults.scripts ?? []);
 	const scriptsOn = $derived(scripts.filter((s) => form.scripts[s.id] ?? s.always));
 
-	const system = $derived(offer?.systems.find((s) => s.id === form.image)?.label);
+	const picking = $derived(offer?.systems.find((s) => s.id === form.image));
+	const system = $derived(picking?.label);
 	const disk = $derived(offer?.disks.find((d) => d.name === form.disk));
 	const gb = (n) => `${Math.round(n / 1e9)} GB`;
 	const keymaps = $derived(keymapItems(offer?.keymaps ?? []));
@@ -231,7 +232,7 @@
 	const lines = $derived.by(() => {
 		if (!form) return {};
 		const random = offer.password && form.password === offer.password;
-		return {
+		const all = {
 			system: { label: 'System', value: system ?? 'Pick one', ask: 'What to install', fields: ['image'] },
 			disk: {
 				label: 'Disk',
@@ -259,6 +260,7 @@
 				scripts: { label: 'Scripts', value: listed(scriptsOn), ask: 'Post-install scripts', fields: ['scripts'] }
 			})
 		};
+		return picking?.whole ? { system: all.system, disk: all.disk } : all;
 	});
 	const half = $derived(Math.ceil(Object.keys(lines).length / 2)); // the rows of each column
 	const errorOf = (id) => fieldsOf(id).map((f) => (id === asked ? before : errors)[f]).find(Boolean);
@@ -327,7 +329,7 @@
 			card?.querySelector('[data-refused]')?.focus();
 		} else if (confirm) {
 			status = { ...status, state: 'answered' };
-			if (form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
+			if (!picking.whole && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
 		} else {
 			review = true;
 			armed = false;
@@ -419,6 +421,8 @@
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>
 		{#if secret}
 			<Card.Description>Note down the password: it is shown only here, until you leave this page.</Card.Description>
+		{:else if status.page}
+			<Card.Description>In a few minutes, go on at <a href={status.page} target="_blank" rel="noreferrer" class="text-foreground underline">{status.page.replace('http://', '')}</a></Card.Description>
 		{:else if !status.user}
 			<Card.Description>If the machine shows a password, note it down and press Enter there.</Card.Description>
 		{/if}
@@ -427,7 +431,7 @@
 		<dl class="divide-y">
 			{#if secret}{@render login()}{/if}
 			{@render row('Name', status.hostname)}
-			{@render row('Address', status.address || 'From DHCP, the login screen shows it')}
+			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : 'From DHCP, the login screen shows it'))}
 			{#if networkLate(c)}
 				{@render row('Boot order', NETWORK_FIRST)}
 			{/if}
