@@ -56,7 +56,7 @@ func (app *webApp) addFakeClients() {
 		{client{Hostname: "old-thinkpad", profile: profile{Name: "Laptop in the attic", Notes: "Battery is dead", MACs: []string{"00:12:fe:fa:ce:99"}}, Model: "Lenovo ThinkPad T430", Serial: "R9FAKE01", IP: "192.168.1.80", Arch: "bios", LastEntry: clonezilla, LastResult: "broken", LastReason: "initrd.img: 12.4 MiB of 78.0 MiB"}, 3 * time.Hour},
 		{client{Hostname: "nas", Model: "HPE ProLiant MicroServer Gen10 Plus", Serial: "CZFAKE0002", IP: "192.168.1.20", Arch: "efi", LastEntry: local, Next: "netinfo", profile: fakeProfile(now), hwTest: &hwTest{State: "running", At: now, Minutes: 480, Seconds: 9900, Temp: 71, Hottest: 78,
 			Failures: []string{}, Warnings: []string{"The disk has bad sectors, so back it up: sda."}, Disks: []hwDisk{{"warn", "sda", "WDC WD40EFRX-68N3", "36 °C, 12 bad sectors, 31044 h"}, {"ok", "nvme0n1", "Samsung SSD 980 1", "41 °C, 3 % used, 8120 h"}}}}, 50 * time.Hour},
-		{client{Model: "Dell OptiPlex 7050", Serial: "FAKE003", IP: "192.168.1.33", Arch: "bios", LastEntry: clonezilla, LastResult: "skipped", LastReason: "Clonezilla is not downloaded yet", Next: "uefi-shell", hwTest: &hwTest{State: "failed", At: now.Add(-20 * time.Hour), Minutes: 20, Seconds: 1203,
+		{client{Model: "Dell OptiPlex 7050", Serial: "FAKE003", IP: "192.168.1.33", Arch: "bios", LastEntry: clonezilla, LastResult: "skipped", LastReason: "Clonezilla is not downloaded yet", Next: "uefi-shell", profile: profile{Tests: fakeTests(now)}, hwTest: &hwTest{State: "failed", At: now.Add(-20 * time.Hour), Minutes: 20, Seconds: 1203,
 			Failures: []string{"The test found 3 errors: wrong data from the RAM or the CPU."}, Warnings: []string{}, Disks: []hwDisk{{"", "sda", "QEMU HARDDISK", ""}}}}, 20 * time.Hour},
 		{client{Arch: "efi"}, 5 * time.Minute},
 		{client{Hostname: "a-very-long-hostname-somebody-gave-this-machine-years-ago.example.org", Model: "Lenovo ThinkCentre M720q", Serial: "PCFAKE04", IP: "192.168.200.200", Arch: "efi", LastEntry: local}, 40 * 24 * time.Hour},
@@ -74,6 +74,13 @@ func (app *webApp) addFakeClients() {
 		cs.changed(c.MAC)
 	}
 	go app.fakeBoot(fakeMAC(fakeClients - 1))
+}
+
+func fakeTests(now time.Time) []*hwTest {
+	test := func(days int, state string, hottest int, warnings ...string) *hwTest {
+		return &hwTest{State: state, At: now.AddDate(0, 0, -days), Minutes: 20, Seconds: 1200, Hottest: hottest, Failures: []string{}, Warnings: append([]string{}, warnings...), Disks: []hwDisk{{"", "sda", "QEMU HARDDISK", ""}}}
+	}
+	return []*hwTest{test(12, "warnings", 81, "The CPU got too hot and slowed itself down: check the cooling."), test(90, "passed", 72)}
 }
 
 func fakeProfile(now time.Time) profile {

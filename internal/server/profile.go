@@ -20,6 +20,7 @@ type profile struct {
 	Boots     []bootedImage `json:",omitempty"` // before the last one, the newest first
 	Installed *installedOS  `json:",omitempty"` // by Quick install
 	Hardware  *hardware     `json:",omitempty"`
+	Tests     []*hwTest     `json:",omitempty"` // before the last one (client.hwTest), the newest first
 }
 
 type bootedImage struct {
@@ -35,6 +36,7 @@ type installedOS struct {
 const (
 	maxMACs  = 8 // of one machine
 	maxBoots = 4 // and the last one
+	maxTests = 4 // and the last one
 )
 
 // remember puts the last boot into the history, before next starts. The same again is no news, and a submenu
@@ -50,6 +52,7 @@ type detailsJSON struct {
 	Boots     []lastJSON     `json:"boots"` // before the last one
 	Installed *installedJSON `json:"installed"`
 	Hardware  *hardwareJSON  `json:"hardware"`
+	HWTests   []*hwTest      `json:"hwtests"` // before the last one
 }
 
 type installedJSON struct {
@@ -73,7 +76,7 @@ func (app *webApp) handleClientDetails(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
 		return
 	}
-	d := detailsJSON{Boots: []lastJSON{}}
+	d := detailsJSON{Boots: []lastJSON{}, HWTests: []*hwTest{}}
 	for _, b := range c.Boots {
 		d.Boots = append(d.Boots, lastJSON{Label: b.Entry, At: unixTime(b.At), Result: b.Result})
 	}
@@ -82,6 +85,9 @@ func (app *webApp) handleClientDetails(w http.ResponseWriter, r *http.Request) {
 	}
 	if h := c.Hardware; h != nil {
 		d.Hardware = &hardwareJSON{unixTime(h.At), h.Rows}
+	}
+	for _, t := range c.Tests {
+		d.HWTests = append(d.HWTests, t.shown())
 	}
 	writeJSON(w, d)
 }
@@ -134,11 +140,17 @@ func (cs *clients) identify(c *client, id string) {
 func (cs *clients) absorb(c, o *client) {
 	macs := append(append(c.MACs, o.MACs...), o.MAC)
 	name, notes := cmp.Or(c.Name, o.Name), cmp.Or(c.Notes, o.Notes)
+	tests := slices.Concat([]*hwTest{c.hwTest, o.hwTest}, c.Tests, o.Tests)
 	c.profile = o.profile
-	c.Name, c.Notes = name, notes
+	c.Name, c.Notes, c.hwTest, c.Tests = name, notes, nil, nil
+	tests = slices.DeleteFunc(tests, func(t *hwTest) bool { return t == nil })
+	slices.SortFunc(tests, func(a, b *hwTest) int { return b.At.Compare(a.At) })
+	if len(tests) > 0 {
+		c.hwTest, c.Tests = tests[0], tests[1:min(len(tests), maxTests+1)]
+	}
 	c.MACs = slices.DeleteFunc(macs, func(m string) bool { return m == c.MAC })
 	c.MACs = c.MACs[max(len(c.MACs)-maxMACs, 0):]
-	c.Hostname, c.Next, c.hwTest = cmp.Or(c.Hostname, o.Hostname), cmp.Or(c.Next, o.Next), cmp.Or(c.hwTest, o.hwTest)
+	c.Hostname, c.Next = cmp.Or(c.Hostname, o.Hostname), cmp.Or(c.Next, o.Next)
 	if o.LastAt > c.LastAt {
 		c.LastEntry, c.LastAt, c.LastResult, c.LastReason = o.LastEntry, o.LastAt, o.LastResult, o.LastReason
 	}
