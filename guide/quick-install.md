@@ -1,6 +1,6 @@
 # Quick install
 
-Installs Debian, Ubuntu Server, AlmaLinux, Rocky Linux or Home Assistant OS.
+Installs Debian, Ubuntu Server, AlmaLinux or Rocky Linux in about 20 seconds, and Home Assistant OS in about a minute.
 
 1. Open **Install** in the web UI and add a system.
 2. Restart the machine and pick **Quick install** in the boot menu, or set it as the [next boot](clients.md#next-boot).
