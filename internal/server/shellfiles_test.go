@@ -18,9 +18,7 @@ func TestShellFiles(t *testing.T) {
 	ts.want(t, c, "GET", path, "", 200, "[]")
 	ts.want(t, c, "POST", path+"/AfuEfix64.efi", "tool", 204, "")
 	ts.want(t, c, "GET", path, "", 200, `[{"name":"AfuEfix64.efi","size":4,"problem":"","folder":false}]`)
-	if m := ts.menu(t); !strings.Contains(m, "/uefi-shell/AfuEfix64.efi ") {
-		t.Errorf("the shell does not get it:\n%s", m)
-	}
+	ts.want(t, http.DefaultClient, "GET", "/client/uefi-shell", "", 200, "/uefi-shell/AfuEfix64.efi ")
 	ts.want(t, c, "POST", path+"/afuefix64.EFI", "other", 409, "AfuEfix64.efi is there already")
 	ts.want(t, c, "POST", path+"/empty.efi", "", 400, "empty")
 	for _, bad := range []string{"a%20b.efi", ".hidden", "-x", "x%7C%7Cexit", "$%7Bserver%7D", "..%2Fx", "%C3%A4.efi", strings.Repeat("x", 101)} {
