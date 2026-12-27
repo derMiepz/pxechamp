@@ -169,7 +169,7 @@ func TestLinuxScreen(t *testing.T) {
 	}
 	none("an image that can not show it")
 	tool := ts.app.upd.entry("tool")
-	tool.Screen, tool.ScreenArgs = "yes", "fb=false"
+	tool.Screen, tool.ScreenArgs, tool.ScreenNet = "yes", "fb=false", true
 
 	// boot returns the token and the key of PXEChamp in the file for the machine
 	boot := func() (string, ssh.PublicKey) {
@@ -198,7 +198,7 @@ func TestLinuxScreen(t *testing.T) {
 		ts.want(t, c, "GET", "/api/v1/machines", "", 200, want)
 	}
 	token, own := boot()
-	awaits(`"seen":false,"here":false}`)
+	awaits(`"seen":false,"here":false,"soon":true}`)
 	ts.want(t, http.DefaultClient, "GET", "/client/linux?token="+token+"x", "", 403, "")
 	ts.want(t, http.DefaultClient, "GET", "/client/linux", "", 403, "")
 	cl, _ := ts.app.clients.whose(token)
@@ -218,7 +218,7 @@ func TestLinuxScreen(t *testing.T) {
 
 	ws, shows := ts.watch(t, c, path+"/screen")
 	shows("Grüß")
-	awaits(`"seen":true,"here":true}`)
+	awaits(`"seen":true,"here":true,"soon":true}`)
 	conn.Write(frame(map[uint16]string{1: "b"}))
 	shows(`170mb"],"x":0,"y":1`)                                        // the cursor
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"screen":false`) // not in the menu

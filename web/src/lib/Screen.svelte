@@ -83,10 +83,13 @@
 	$effect(() => {
 		if (!away && !linux && c.last?.result === 'loading') loads = true; // the page was opened in the middle of it
 	});
+	// no word at all after this time: there is most likely no driver for the network card
+	const patience = $derived(c.awaits?.soon && !c.awaits.seen ? 2 * 60_000 : LATE);
+	const driver = $derived(c.awaits?.windows ? '' : ` Maybe the system has no driver for the network card.${/^Debian (Bookworm|Trixie)/.test(c.last?.label) ? ' Debian Forky has newer drivers.' : ''}`);
 	$effect(() => {
 		late = false;
 		if (!away || !c.awaits || c.last?.result === 'loading') return;
-		const timer = setTimeout(() => (late = true), Math.max(lost, new Date(c.awaits.since).getTime()) + LATE - Date.now());
+		const timer = setTimeout(() => (late = true), Math.max(lost, new Date(c.awaits.since).getTime()) + patience - Date.now());
 		return () => clearTimeout(timer);
 	});
 
@@ -227,7 +230,7 @@
 	{:else if gone}
 		Windows Setup is not connected any more. After its restart, Windows can't be shown here.
 	{:else if !c.awaits?.seen}
-		{late ? `No word from ${c.last?.label} for 5 minutes. Look at the machine.` : startsUp}
+		{late ? `No word from ${c.last?.label} for ${patience / 60_000} minutes. Look at the machine.${driver}` : startsUp}
 	{:else}
 		{late
 			? `No word from ${c.last?.label} since ${formatTime(new Date(c.awaits.since))}. Look at the machine.`

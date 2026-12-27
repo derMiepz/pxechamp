@@ -44,7 +44,7 @@ You can also scan the QR code in the boot menu to open this page on your phone.
 ssh -p 2222 NAME:PASSWORD@PXECHAMP
 ```
 
-The password changes with every boot. Your SSH keys from the page **Install** work too.
+The password changes with every boot. Your SSH keys from the page **Quick install** work too.
 
 ## Reboot
 

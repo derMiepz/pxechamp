@@ -61,6 +61,7 @@ type pass struct {
 	Sent     bool   // the machine has its program
 	HostKey  string
 	Windows  bool // it is for Windows Setup
+	Soon     bool // our program lends the image a network, so its screen comes at once
 }
 
 // sshKeyFile gives the key in a file of the data directory: that for the logins to the watchers, or the
@@ -113,7 +114,7 @@ func (app *webApp) watchLine(c *client, id string, t target) string {
 		return ""
 	}
 	password, _ := app.randomPassword() // "" = no login from a terminal
-	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows}
+	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Soon: e.ScreenNet}
 	return "set watch 1\nset watchargs " + e.ScreenArgs + "\n"
 }
 
