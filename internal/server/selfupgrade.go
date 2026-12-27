@@ -56,21 +56,21 @@ func selfUpgrade(args []string) error {
 	if len(rest) > 0 {
 		return usageError{"self-upgrade", "self-upgrade takes no arguments, not " + rest[0]}
 	}
-	exe, err := os.Executable()
+	exe, err := program()
 	if err != nil {
 		return err
 	}
-	if exe, err = filepath.EvalSymlinks(exe); err != nil {
-		return err
-	}
-	if how := installedBy(exe); how != "" {
-		return errors.New(how)
+	switch by, command := installedBy(exe); by {
+	case "container":
+		return errors.New("this is a container: pull the new image and start it anew")
+	case "package":
+		return ui.Fix(errors.New(exe+" is from a package"), command)
 	}
 	v, name, sum, err := newestRelease()
 	if err != nil {
 		return err
 	}
-	if release != "" && semver.Compare("v"+v, "v"+release) <= 0 {
+	if release != "" && !newerRelease(v) {
 		fmt.Printf("%s is the newest release\n", version())
 		return nil
 	}
@@ -94,11 +94,29 @@ func selfUpgrade(args []string) error {
 	return nil
 }
 
-// installedBy tells how to upgrade a program that a package or an image brought, "" = by itself.
-func installedBy(exe string) string {
-	for _, f := range []string{"/.dockerenv", "/run/.containerenv"} {
+func newerRelease(v string) bool { return semver.Compare("v"+v, "v"+release) > 0 }
+
+// program is the file of this program.
+func program() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(exe)
+}
+
+const newContainer = `docker pull ghcr.io/wubbl0rz/pxechamp
+docker rm -f pxechamp
+docker run -d --name pxechamp --network host --restart unless-stopped \
+  --cap-drop ALL --cap-add NET_BIND_SERVICE \
+  -v pxechamp:/var/lib/pxechamp ghcr.io/wubbl0rz/pxechamp`
+
+// installedBy tells what brought the program (package, container, "" = neither), and the command
+// that upgrades it.
+func installedBy(exe string) (by, command string) {
+	for f, tool := range map[string]string{"/.dockerenv": "docker", "/run/.containerenv": "podman"} {
 		if _, err := os.Stat(f); err == nil {
-			return "this is a container: pull the new image and start it anew"
+			return "container", strings.ReplaceAll(newContainer, "docker", tool)
 		}
 	}
 	for _, p := range [][]string{
@@ -106,10 +124,10 @@ func installedBy(exe string) string {
 		{"rpm", "-qf", "sudo dnf upgrade --refresh pxechamp"},
 	} {
 		if exec.Command(p[0], p[1], exe).Run() == nil {
-			return exe + " is from a package\n  " + p[2]
+			return "package", p[2]
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // newestRelease finds the program of the newest release for this machine in its SHA256SUMS, which

@@ -1,6 +1,6 @@
 ---
 name: pxechamp
-description: Write, change and test images of your own for PXEChamp, the network boot server - a folder with entry.yaml and resolve.js in custom/image-plugins. Use it to add a Linux, an installer or a tool to the boot menu, to boot an own kernel and initrd over the network, to keep such an image current, or when Add image or pxechamp check shows a fault in one. Trigger words - pxechamp, PXE, network boot, boot menu, image plugin, entry.yaml, resolve.js, own kernel, initrd, iPXE script.
+description: Write, change and test images of your own for PXEChamp, the network boot server - a folder with entry.yaml and resolve.js in custom/image-plugins. Use it to add a Linux, a Windows PE, an installer or a tool to the boot menu, to boot an own kernel and initrd over the network, to keep such an image current, or when Add image or pxechamp check shows a fault in one. Trigger words - pxechamp, PXE, network boot, boot menu, image plugin, entry.yaml, resolve.js, own kernel, initrd, WinPE, wimboot, iPXE script.
 ---
 
 # Images of your own for PXEChamp
@@ -48,6 +48,29 @@ boot:
 
 Machines get only files that `entry.yaml` names, without a login: no secrets in them. `{{.URL}}/ks.cfg` in `cmdline` or
 `script` names a file, `{{.URL}}/seed/` all files in that folder.
+
+## Not a Linux
+
+`script` starts everything that iPXE can start. A Windows PE needs only its `boot.wim`, beside this `entry.yaml`:
+
+```yaml
+name: My WinPE
+category: tools
+tags: [windows]
+arch: [bios, efi]
+secure_boot: true
+script: |
+  kernel ${server}/client/wimboot || goto failed
+  initrd {{.URL}}/boot.wim boot.wim || goto failed
+  boot || goto failed
+```
+
+wimboot is in PXEChamp and takes BCD, `boot.sdi` and the boot manager out of `boot.wim`. A BCD of your own is one more line before
+`boot`: `initrd {{.URL}}/BCD BCD || goto failed`. Every other file loaded like that is in `X:\Windows\System32`. Files on the medium
+outside of `boot.wim` are not there.
+
+An EFI program: `arch: [efi]` and `script: chain {{.URL}}/tool.efi || goto failed`. When it ends, the boot menu is back.
+`secure_boot: true` only when Microsoft has signed it.
 
 ## With a download that stays current
 

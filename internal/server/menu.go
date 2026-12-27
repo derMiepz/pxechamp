@@ -179,7 +179,7 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 			continue
 		}
 		if e.CustomFiles {
-			lines = customFiles(data, base, e.ID) + lines
+			lines = loadCustom + lines
 		}
 		choices, def := e.choices(data)
 		if e.Category != group {

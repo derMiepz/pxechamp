@@ -39,16 +39,35 @@ both files for you, with the [skill](skill.md). `pxechamp check my-linux` finds 
 
 Delete the folder, and the image and its download are gone.
 
+### Not a Linux
+
+For a Windows PE of your own, put its `boot.wim` beside this `entry.yaml`. You need no wimboot and no BCD.
+
+```yaml
+name: My WinPE
+category: tools
+tags: [windows]
+arch: [bios, efi]
+secure_boot: true
+script: |
+  kernel ${server}/client/wimboot || goto failed
+  initrd {{.URL}}/boot.wim boot.wim || goto failed
+  boot || goto failed
+```
+
+An EFI program needs `arch: [efi]` and `script: chain {{.URL}}/tool.efi || goto failed`.
+
 ## Firmware updates
 
 Open **UEFI Shell** at the end of the page **Images** and drop the flash tool and the firmware there. Or copy them into
-`custom/uefi-shell/`, without folders and without spaces in the names. Pick **UEFI Shell** in the boot menu and start the tool:
+`custom/uefi-shell/`, without folders and without spaces in the names. A ZIP has a button **Unpack**. Pick **UEFI Shell** in the boot menu and start the tool:
 
 ```text
 Shell> fs0:
 FS0:\> AfuEfix64.efi BIOS.F39 /P
 ```
 
-- Wrong drive? `map -r` lists them all.
+- Wrong drive? `map -r` lists them all, yours has `http://` in it.
+- Added a file while the shell was open? Type `exit` and start the shell again.
 - You cannot write to `fs0:`. If the tool has to, copy it to a USB stick first: `cp AfuEfix64.efi fs2:\`.
 - A `startup.nsh` runs by itself on every machine that opens the shell.

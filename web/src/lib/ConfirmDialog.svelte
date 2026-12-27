@@ -5,8 +5,8 @@
 
 	// Asks before something is deleted, or ends. A dialog of its own, not in place of the button: its confirm
 	// button is somewhere else, so a double click can't confirm.
-	// onconfirm: async; the dialog stays open with a spinner until it's done, then closes
-	let { open = $bindable(false), title, confirm = 'Delete', keep = 'Keep', Icon = TrashIcon, onconfirm, onCloseAutoFocus, children } = $props();
+	// variant: of the confirm button. onconfirm: async; the dialog stays open with a spinner until it's done, then closes
+	let { open = $bindable(false), title, confirm = 'Delete', keep = 'Keep', variant = 'destructive', Icon = TrashIcon, onconfirm, onCloseAutoFocus, children } = $props();
 	let busy = $state(false);
 
 	async function run() {
@@ -29,7 +29,7 @@
 		</Dialog.Header>
 		<Dialog.Footer>
 			<Button variant="outline" disabled={busy} onclick={() => (open = false)}>{keep}</Button>
-			<Button variant="destructive" loading={busy} onclick={run}><Icon /> {confirm}</Button>
+			<Button {variant} loading={busy} onclick={run}><Icon /> {confirm}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

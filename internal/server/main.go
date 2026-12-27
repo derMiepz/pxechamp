@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -15,6 +16,7 @@ import (
 // commands are the commands in the order of the overview; usage is their --help.
 var commands = []struct{ name, summary, usage string }{
 	{"serve", "serve PXE clients and the web UI until stopped", serveUsage},
+	{"stop", "stop the server", stopUsage},
 	{"update", "update entries once", updateUsage},
 	{"check", "find the newest version of entries", checkUsage},
 	{"skill", "print the skill for AI agents that write images", skillUsage},
@@ -46,7 +48,7 @@ func Main(files fs.FS) {
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	run := map[string]func([]string) error{
-		"serve": serve, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
+		"serve": func(args []string) error { return orOld(serve(args)) }, "stop": stop, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
 		"passwd":        func(args []string) error { return passwd(args, os.Stdin, os.Stdout) },
 		"self-upgrade":  selfUpgrade,
 		"package-files": packageFiles, // for the build of the packages, not in the overview
@@ -62,7 +64,7 @@ func Main(files fs.FS) {
 		ui.Error(os.Stdout, fmt.Errorf("unknown command %q\n  pxechamp help", cmd))
 		os.Exit(2)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, &serverLog), nil)))
 	err := f(args)
 	var usage usageError
 	switch {

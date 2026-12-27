@@ -1,0 +1,65 @@
+Keeps the video mode when "console" is called again and the mode is the same, as for the splash picture. Without
+it iPXE sets the old mode and then the same one again, which takes long with real monitors and firmware. UEFI only.
+
+Under the licence of the file it changes, GPL2_OR_LATER_OR_UBDL.
+
+diff --git a/src/interface/efi/efi_fbcon.c b/src/interface/efi/efi_fbcon.c
+index 3896fd4..16880bb 100644
+--- a/src/interface/efi/efi_fbcon.c
++++ b/src/interface/efi/efi_fbcon.c
+@@ -491,6 +491,10 @@ static int efifb_restore ( void ) {
+ 	EFI_STATUS efirc;
+ 	int rc;
+ 
++	/* Nothing to do when it is set already */
++	if ( efifb.gop->Mode->Mode == efifb.saved_mode )
++		return 0;
++
+ 	/* Restore original mode */
+ 	if ( ( efirc = efifb.gop->SetMode ( efifb.gop,
+ 					    efifb.saved_mode ) ) != 0 ) {
+@@ -552,8 +556,9 @@ static int efifb_init ( struct console_configuration *config ) {
+ 		goto err_select_mode;
+ 	}
+ 
+-	/* Set mode */
+-	if ( ( efirc = efifb.gop->SetMode ( efifb.gop, mode ) ) != 0 ) {
++	/* Set mode, unless it is set already */
++	if ( ( ( ( UINT32 ) mode ) != efifb.gop->Mode->Mode ) &&
++	     ( ( efirc = efifb.gop->SetMode ( efifb.gop, mode ) ) != 0 ) ) {
+ 		rc = -EEFI ( efirc );
+ 		DBGC ( &efifb, "EFIFB could not set mode %d: %s\n",
+ 		       mode, strerror ( rc ) );
+@@ -635,10 +640,15 @@ static void efifb_putchar ( int character ) {
+  * @ret rc		Return status code
+  */
+ static int efifb_configure ( struct console_configuration *config ) {
++	int active = ( ! efifb_console.disabled );
++	UINT32 saved_mode = efifb.saved_mode;
+ 	int rc;
+ 
+ 	/* Reset console, if applicable */
+-	if ( ! efifb_console.disabled ) {
++	if ( active ) {
++		/* Stay in the current mode until the new one is known */
++		if ( config && config->width && config->height )
++			efifb.saved_mode = efifb.gop->Mode->Mode;
+ 		efifb_fini();
+ 		efi_console.disabled &= ~CONSOLE_DISABLED_OUTPUT;
+ 		ansicol_reset_magic();
+@@ -652,8 +662,14 @@ static int efifb_configure ( struct console_configuration *config ) {
+ 	}
+ 
+ 	/* Initialise EFI frame buffer */
+-	if ( ( rc = efifb_init ( config ) ) != 0 )
++	rc = efifb_init ( config );
++	if ( active )
++		efifb.saved_mode = saved_mode;
++	if ( rc != 0 ) {
++		if ( active )
++			efifb_restore();
+ 		return rc;
++	}
+ 
+ 	/* Mark console as enabled */
+ 	efifb_console.disabled = 0;
