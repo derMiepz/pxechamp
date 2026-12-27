@@ -64,6 +64,21 @@ func (ts *testApp) want(t *testing.T, c *http.Client, method, path, body string,
 	}
 }
 
+// The link stands alone on its line, so that a terminal can open it.
+func TestSetupLink(t *testing.T) {
+	ts := newTestApp(t)
+	var log strings.Builder
+	ts.app.printSetup(&log)
+	if link := "\nhttp://10.0.0.2/#setup=" + ts.app.auth.setupCode + "\n"; !strings.Contains(log.String(), link) {
+		t.Errorf("no line %q in %q", link, log.String())
+	}
+	ts.app.auth.setupCode = "" // a password is set
+	log.Reset()
+	if ts.app.printSetup(&log); log.String() != "" {
+		t.Errorf("a link without a setup: %q", log.String())
+	}
+}
+
 // loggedIn sets the password with the setup code and returns a logged in browser.
 func (ts *testApp) loggedIn(t *testing.T) *http.Client {
 	t.Helper()

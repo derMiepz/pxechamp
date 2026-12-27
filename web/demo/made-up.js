@@ -46,6 +46,10 @@ export function fillMachines(s, add) {
 		m.last_seen = at(minutes);
 	};
 	const start = [['DHCP', 'UEFI firmware asked for a boot file: snponly-signed-shim.efi'], ['TFTP', 'snponly-signed-shim.efi sent, 1.0 MiB in 180ms'], ['DHCP', 'iPXE asked for a boot file: boot.ipxe'], ['MENU', 'Menu loaded']];
+	const before = (m, label, minutes, result, reason, ...lines) => {
+		const log = [...start, ['MENU', 'Menu choice: ' + label], ...lines].map(([source, text, bad = false], i) => ({ at: at(minutes - i / 20), source, text, bad }));
+		return { ...last(label, minutes, result, reason), log: m.addLog(log) };
+	};
 	const running = (m, id, minutes, test) => {
 		const t = s.target(id);
 		m.last = last(t.label, minutes, 'loaded');
@@ -85,7 +89,10 @@ export function fillMachines(s, add) {
 	menu.menu(0);
 
 	const nas = add({ mac: mac('14'), ip: '192.0.2.20', hostname: 'nas', model: 'HPE ProLiant MicroServer Gen10 Plus', maker: 'HPE', serial: 'DEMO014', disks: [old, nvme] });
-	nas.boots = [last('Boot from local disk', 1500), last(s.target('quick-install').label, 4 * 1440, 'installed')];
+	const rescue = s.target('systemrescue').label;
+	nas.boots = [last('Boot from local disk', 1500), before(nas, rescue, 2 * 1440, 'loaded', '', ['HTTP', 'vmlinuz sent, 15.5 MiB in 1s'], ['HTTP', 'sysresccd.img sent, 61.0 MiB in 5s'], ['LINUX', 'Its screen is here']),
+		before(nas, rescue, 2 * 1440 + 9, 'broken', 'sysresccd.img: 12.4 MiB of 61.0 MiB', ['HTTP', 'vmlinuz sent, 15.5 MiB in 1s'], ['HTTP', 'sysresccd.img stopped at 12.4 MiB of 61.0 MiB', true]),
+		before(nas, s.target('quick-install').label, 4 * 1440, 'installed', '', ['HTTP', 'linux sent, 11.8 MiB in 1s'], ['HTTP', 'initrd.img sent, 21.4 MiB in 2s'])];
 	nas.installed = { system: 'Debian 13', hostname: 'nas', at: at(4 * 1440) };
 	running(nas, 'hwtest/8-h', 165, { minutes: 480, seconds: 9900, temp: 71, hottest: 74, failures: [], warnings: ['The disk has bad sectors, so back it up: sda.'], disks: nas.disks });
 
@@ -96,6 +103,13 @@ export function fillMachines(s, add) {
 	logged(broken, 190, ['DHCP', 'BIOS firmware asked for a boot file: undionly.kpxe'], ['TFTP', 'undionly.kpxe sent, 92 KiB in 90ms'], ...start.slice(2), ['MENU', 'Menu choice: ' + clonezilla], ['HTTP', 'vmlinuz sent, 11.6 MiB in 400ms'], ['HTTP', 'initrd.img stopped at 12.4 MiB of 78.0 MiB', true]);
 
 	const office = add({ mac: mac('16'), ip: '192.0.2.36', hostname: 'office-pc', model: 'Dell OptiPlex 7050', maker: 'Dell', serial: 'DEMO016' });
+	const tested = (minutes, state, hottest, sectors, failures = []) => ({ state, at: at(minutes), silent: false, minutes: 20, seconds: 1200, temp: hottest - 6, hottest, failures,
+		warnings: sectors ? ['The disk has bad sectors, so back it up: sda.'] : [], disks: [{ ...old, health: sectors ? 'warn' : 'ok', values: `35 °C, ${sectors} bad sectors, ${31044 - Math.floor(minutes / 60)} h` }] });
+	office.disks = [old];
+	office.readHardware();
+	office.hardware.at = at(570);
+	office.hwtest = tested(570, 'warnings', 83, 12);
+	office.hwtests = [tested(12 * 1440, 'failed', 74, 4, ['The test found 3 errors: wrong data from the RAM or the CPU.']), tested(90 * 1440, 'passed', 71, 0)];
 	office.last = last('Boot from local disk', 540);
 	logged(office, 540, ...start, ['MENU', 'Menu choice: Boot from local disk']);
 
@@ -106,6 +120,13 @@ export function fillMachines(s, add) {
 
 	// an image comes while somebody looks
 	setTimeout(() => s.update(['fedora']), 2500);
+}
+
+// the log of the server
+export function serverLog() {
+	const line = (minutes, level, text) => `time=${at(minutes)} level=${level} msg=${text}\n`;
+	return line(9 * 1440, 'INFO', 'starting version=demo interface=eth0 ip=192.0.2.2') + line(1200, 'WARN', '"no signature" of=clonezilla') +
+		line(1190, 'ERROR', 'update entry=clonezilla err="download: the connection was closed after 212 MiB of 480 MiB"') + line(2, 'INFO', '"next boot" mac=00:00:5e:00:53:12 entry=quick-install');
 }
 
 // what a Linux has said since its start

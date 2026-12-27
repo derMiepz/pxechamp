@@ -13,6 +13,7 @@
 ## Commands
 
 - [serve](serve.md): serve the machines and the web UI
+- [stop](stop.md): stop the server
 - [update](update.md): update images once
 - [check](check.md): look for new versions
 - [skill](skill.md): let an AI agent write an image

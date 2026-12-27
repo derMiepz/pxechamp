@@ -5,7 +5,7 @@
 
 set -e
 cd "$(dirname "$0")/../splash"
-for name in Midnight Champ Network; do
+for name in Midnight Champ Network Weeb; do
 	chromium --headless --allow-file-access-from-files --hide-scrollbars --window-size=1024,768 \
 		--screenshot="$PWD/$name.png" "file://$PWD/splash.svg#$name"
 	convert "$name.png" -strip -define png:color-type=2 -define png:compression-level=9 "$name.png"

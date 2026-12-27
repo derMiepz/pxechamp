@@ -416,8 +416,8 @@ func (u *updater) update(j *job, e *Entry) {
 	u.ev.send("run", ev)
 }
 
-// schedule queues every download that is needed each day at the update time (settings).
-func (u *updater) schedule(at func() string) {
+// schedule calls daily each day at the update time (settings).
+func (u *updater) schedule(at func() string, daily func()) {
 	for {
 		h, m := 4, 0
 		fmt.Sscanf(at(), "%d:%d", &h, &m)
@@ -428,7 +428,7 @@ func (u *updater) schedule(at func() string) {
 		}
 		select {
 		case <-time.After(time.Until(next)):
-			u.enqueueEnabled(false)
+			daily()
 		case <-u.resched:
 		}
 	}

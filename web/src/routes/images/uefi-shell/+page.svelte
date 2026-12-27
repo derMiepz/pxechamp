@@ -13,6 +13,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import FileIcon from '@lucide/svelte/icons/file';
+	import PackageOpenIcon from '@lucide/svelte/icons/package-open';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -24,6 +25,12 @@
 
 	let input = $state(), deleting = $state(false), file = $state(null);
 	const remove = () => run(async () => (await api.del(`/uefi-shell/${encodeURIComponent(file.name)}`), await loadShell()), `${file.name} deleted`);
+	let unpacking = $state(false), zip = $state({ files: [], left: [] }); // what comes out of the file
+	const path = (f) => `/uefi-shell/${encodeURIComponent(f.name)}/unpack`;
+	const askUnpack = (f) => run(async () => ((zip = await api.get(path(f))), (file = f), (unpacking = true)));
+	const unpack = () => run(async () => (await api.post(path(file)), await loadShell()), `${file.name} unpacked`);
+	const isZip = (f) => !f.folder && !f.problem && /\.zip$/i.test(f.name), isNsh = (f) => /^startup\.nsh$/i.test(f.name);
+	const nsh = 'Runs by itself on every machine that opens the shell';
 	const program = $derived(shell.files?.find((f) => !f.problem && /\.efi$/i.test(f.name))?.name ?? 'NAME.efi');
 </script>
 
@@ -49,22 +56,34 @@
 							<Item.Content class="min-w-0">
 								<Item.Title class="w-full"><span class="min-w-0 font-mono break-all">{f.name}</span></Item.Title>
 								<Item.Description class="line-clamp-none text-xs">
-									{[!f.folder && bytes(f.size), f.problem, /^startup\.nsh$/i.test(f.name) && 'Runs by itself on every machine that opens the shell'].filter(Boolean).join(' · ')}
+									{[!f.folder && bytes(f.size), f.problem || (isZip(f) && 'The shell cannot open a ZIP'), isNsh(f) && nsh].filter(Boolean).join(' · ')}
 								</Item.Description>
 							</Item.Content>
+							{#if isZip(f)}<Button variant="outline" size="sm" class="max-sm:h-11" onclick={() => askUnpack(f)}>Unpack</Button>{/if}
 							{#if !f.folder}
 								<Button variant="ghost" size="icon" class="max-sm:size-11" title="Delete" aria-label="Delete {f.name}" onclick={() => ((file = f), (deleting = true))}><TrashIcon /></Button>
 							{/if}
 						</Item.Root>
 					{/each}
 				</Item.Group>
-				<p class="text-muted-foreground mt-3 text-sm">In the shell, type <code class="text-foreground font-mono">fs0:</code> and Enter, then <code class="text-foreground font-mono break-words">{program}</code>.</p>
+				<p class="text-muted-foreground mt-3 text-sm">In the shell, type <code class="text-foreground font-mono">fs0:</code> and Enter, then <code class="text-foreground font-mono break-words">{program}</code>. Wrong drive? <code class="text-foreground font-mono">map -r</code> lists them, yours has <code class="text-foreground font-mono">http://</code> in it.</p>
 			{:else}
-				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">Drop files here, like a BIOS update and its flash tool. The shell finds them on <code class="font-mono">fs0:</code>.</p>
+				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">Drop files here, like a BIOS update and its flash tool.</p>
 			{/if}
 		</Card.Content>
 	</Card.Root>
 
 	<FileDrop text="Drop the files here" onfiles={addFiles} />
 	<ConfirmDialog bind:open={deleting} title="Delete {file?.name}?" onconfirm={remove}>Deletes it from the server.</ConfirmDialog>
+	<ConfirmDialog bind:open={unpacking} title="Unpack {file?.name}?" confirm="Unpack" keep="Not now" variant="default" Icon={PackageOpenIcon} onconfirm={unpack}>
+		<ul class="grid max-h-[45vh] gap-1 overflow-y-auto pr-3">
+			{#each zip.files as f (f.name)}
+				<li class="flex items-baseline justify-between gap-3">
+					<span class="min-w-0"><span class="text-foreground font-mono break-all">{f.name}</span>{#if isNsh(f)}<span class="text-warning block text-xs">{nsh}</span>{/if}</span>
+					<span class="shrink-0 text-xs">{bytes(f.size)}</span>
+				</li>
+			{/each}
+			{#if zip.left.length}<li class="mt-2 text-xs break-words">Left out, the shell cannot take them: {zip.left.join(', ')}</li>{/if}
+		</ul>
+	</ConfirmDialog>
 {/if}

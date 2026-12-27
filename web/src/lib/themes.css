@@ -30,6 +30,7 @@
 	  Catppuccin    catppuccin/palette palette.json "latte" / "mocha"
 	  Zed           zed assets/themes/one/one.json "One Light" / "One Dark"
 	  Zed (Ayu)     zed assets/themes/ayu/ayu.json "Ayu Mirage" / "Ayu Light"
+	  Weeb          our own: candy (light), Tokyo at night (dark). Its shapes and friends are in weeb/
 */
 
 /* the sidebar isn't used, it just follows the theme */
@@ -558,4 +559,63 @@
 	--chart-3: #fecf72;
 	--chart-4: #f18779;
 	--chart-5: #95e5cb;
+}
+
+/* --- Weeb: candy pink, lilac, mint and cream / neon at night --- */
+:root[data-theme='weeb'] {
+	--radius: 1rem;
+	--background: #ffeaf4;
+	--foreground: #4a2545;
+	--card: #fffaf5;
+	--card-foreground: #4a2545;
+	--popover: #fffaf5;
+	--popover-foreground: #4a2545;
+	--primary: #d6297f;
+	--primary-foreground: #ffffff;
+	--secondary: #e9defc;
+	--secondary-foreground: #4a2545;
+	--muted: #d6297f14;
+	--muted-foreground: #85577c;
+	--accent: #d3f5e8;
+	--accent-foreground: #4a2545;
+	--destructive: #c4183c;
+	--warning: #a05500;
+	--link: #b81c6a;
+	--success: #12795e;
+	--border: #f5c3dc;
+	--input: #eeb0d0;
+	--ring: #a988ee;
+	--chart-1: #4c74d9;
+	--chart-2: #12795e;
+	--chart-3: #c98a10;
+	--chart-4: #c4183c;
+	--chart-5: #8b5cd6;
+}
+:root[data-theme='weeb'].dark {
+	--background: #150b2b;
+	--foreground: #f7e9ff;
+	--card: #21133f;
+	--card-foreground: #f7e9ff;
+	--popover: #2a194f;
+	--popover-foreground: #f7e9ff;
+	--primary: #ff6ec0;
+	--primary-foreground: #2a0a2e;
+	--secondary: #3a2468;
+	--secondary-foreground: #f7e9ff;
+	--muted: #ff8fd61f;
+	--muted-foreground: #bda6de;
+	--accent: #1c4a5c;
+	--accent-foreground: #f7e9ff;
+	--destructive: #ff6b81;
+	--warning: #ffc56b;
+	--link: #ff8fd0;
+	--success: #5ff0c0;
+	--border: #4c3183;
+	--input: #5b3c99;
+	--ring: #5fe3ff;
+	--chart-1: #5fc8ff;
+	--chart-2: #5ff0c0;
+	--chart-3: #ffd76b;
+	--chart-4: #ff6b81;
+	--chart-5: #c79bff;
 }

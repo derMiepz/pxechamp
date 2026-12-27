@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS clients (
 	last_seen INT NOT NULL, next TEXT NOT NULL,
 	last_entry TEXT NOT NULL, last_at INT NOT NULL, last_result TEXT NOT NULL, last_reason TEXT NOT NULL DEFAULT '',
 	hwtest TEXT NOT NULL DEFAULT '', pass TEXT NOT NULL DEFAULT '', profile TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS logs (
+	mac TEXT NOT NULL, at INT NOT NULL, started INT NOT NULL,
+	label TEXT NOT NULL, result TEXT NOT NULL, reason TEXT NOT NULL, lines BLOB NOT NULL, PRIMARY KEY (mac, at)
 );`
 
 // dropBoots brings databases with names and a boot log of the clients to the schema above.

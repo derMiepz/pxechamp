@@ -14,5 +14,8 @@ export const page = {
 	},
 	get route() {
 		return real.route;
+	},
+	get status() {
+		return real.status;
 	}
 };
