@@ -5,6 +5,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- The boot menu comes up faster on UEFI machines.
 - **Set up with one click:** open the link from `docker logs pxechamp` or
   `sudo journalctl -u pxechamp` and set your password. No code to type.
 - **Run it in the background:** `sudo pxechamp serve --daemon` for the single
