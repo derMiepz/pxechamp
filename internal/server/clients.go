@@ -47,6 +47,9 @@ type client struct {
 	addr      string     // the IP it uses now, "" = not sure; IP is the one it last had in the menu
 	log       []*logLine // of the current or last boot (bootlog.go)
 	logged    time.Time  // when the log last changed
+	logAt     int64      // its key in the database, 0 = not there yet (logs.go)
+	unsaved   bool       // it has changed since it was written
+	started   bool       // it has the start of LastEntry in it
 	inMenu    bool       // the menu was reached in this log
 	pass      *pass      // of the last boot that shows its screen
 	since     time.Time  // when that began, was loaded, or its screen was lost: the page waits for it
@@ -79,6 +82,9 @@ type clients struct {
 	dirty map[string]bool // the MACs whose rows are not in the database yet
 	told  map[string]bool // see tell
 
+	logs   []startLog // not in the database yet
+	pruned time.Time  // when the old ones were last deleted
+
 	consoles *consoles
 }
 
@@ -99,7 +105,10 @@ func newClients(db *sql.DB, ev *events) (*clients, error) {
 		json.Unmarshal([]byte(more), &c.profile)
 		cs.byMAC[c.MAC] = c
 	}
-	return cs, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return cs, cs.loadLogs()
 }
 
 // flush writes the machines that changed, and those of macs. The caller holds mu.
@@ -115,8 +124,10 @@ func (cs *clients) flush(macs ...string) error {
 	for mac := range cs.dirty {
 		c := cs.byMAC[mac]
 		if c == nil {
-			if _, err := tx.Exec(`DELETE FROM clients WHERE mac = ?`, mac); err != nil {
-				return err
+			for _, table := range []string{"clients", "logs"} {
+				if _, err := tx.Exec(`DELETE FROM `+table+` WHERE mac = ?`, mac); err != nil {
+					return err
+				}
 			}
 			continue
 		}
@@ -293,7 +304,7 @@ func (cs *clients) starts(c *client, t target) {
 	c.remember(t.label)
 	c.LastEntry, c.LastAt, c.LastResult, c.LastReason = t.label, time.Now().Unix(), "", ""
 	c.loading, c.failed, c.installer, c.since = slices.Clone(t.files), false, time.Time{}, time.Now()
-	c.restart, c.found = "", nil
+	c.restart, c.found, c.started = "", nil, true
 	if t.label == startSystem {
 		cs.finds(c, &found{State: "starting"}, 20*time.Second)
 	}
@@ -344,6 +355,7 @@ func (cs *clients) installed(mac, system, hostname string, late bool) {
 		if late {
 			c.LastReason = "network"
 		}
+		c.unsaved = true
 		cs.changed(mac)
 	}
 }
@@ -495,7 +507,7 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 	waits := false
 	if !now {
 		c.installer, c.woken, c.found = time.Time{}, time.Time{}, nil
-		c.menuAsked()
+		cs.menuAsked(c)
 		if l := c.restarted; l != nil && !slices.Contains(c.log, l) {
 			c.log = slices.Insert(c.log, 0, l)
 		}

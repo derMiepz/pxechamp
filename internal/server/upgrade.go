@@ -118,6 +118,7 @@ func (app *webApp) upgrade(n newRelease) {
 	err := replaceProgram(n.exe, n.Version, releases+"/download/v"+n.Version+"/"+n.name, n.sum)
 	if err == nil {
 		app.clients.save()
+		app.clients.saveLogs(true)
 		err = errors.Join(startAnew(n.exe, "new"), os.Rename(n.exe+".old", n.exe))
 	}
 	slog.Error("upgrade", "to", n.Version, "err", err)
