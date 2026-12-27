@@ -11,7 +11,7 @@ import (
 
 const hwTestSilent = time.Minute // it reports every 10 seconds
 
-// hwTest is the last hardware test of a machine, as entries/hwtest/autorun reported it.
+// hwTest is a hardware test of a machine, as entries/hwtest/autorun reported it.
 type hwTest struct {
 	State    string    `json:"state"`   // running, passed, warnings, failed, stopped, ended (by itself, without a result)
 	At       time.Time `json:"at"`      // of the last report
@@ -96,11 +96,21 @@ func (app *webApp) handleHWTest(w http.ResponseWriter, r *http.Request) {
 	}
 	old := c.hwTest
 	c.LastSeen, c.hwTest = h.At.Unix(), h
-	if old == nil || old.State != h.State || !slices.Equal(old.Failures, h.Failures) || !slices.Equal(old.Warnings, h.Warnings) || old.At.Unix()/600 != h.At.Unix()/600 {
+	another := old != nil && h.another(old)
+	if another {
+		c.Tests = slices.Insert(c.Tests, 0, old)
+		c.Tests = c.Tests[:min(len(c.Tests), maxTests)]
+	}
+	if old == nil || another || old.State != h.State || !slices.Equal(old.Failures, h.Failures) || !slices.Equal(old.Warnings, h.Warnings) || old.At.Unix()/600 != h.At.Unix()/600 {
 		cs.dirty[mac] = true
 	}
 	cs.tell(mac)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// another: h is not of the same test as old, the report before it. The last report of a test can come twice.
+func (h *hwTest) another(old *hwTest) bool {
+	return h.Seconds < old.Seconds || h.Minutes != old.Minutes || old.State != "running" && (h.State != old.State || h.Seconds != old.Seconds)
 }
 
 // shown is the test for the web UI, nil = there was none.
