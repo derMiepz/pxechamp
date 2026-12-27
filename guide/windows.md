@@ -14,6 +14,7 @@ and newer, for 64 bits. The setup asks for the edition.
 
 - Windows 10 and 11: pick "I don't have a product key", then **Pro**.
 - The machine restarts during the setup. Do not touch the boot menu then, it goes on by itself.
+- Want Server Core? Pick an edition without "(Desktop Experience)".
 - Windows Server runs for 180 days. Do you have a key? Then run this in Windows:
 
   ```text

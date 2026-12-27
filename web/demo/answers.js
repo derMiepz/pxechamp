@@ -297,8 +297,8 @@ const routes = {
 	'POST /api/v1/images/update': (s) => s.update(s.state.images.filter((e) => e.enabled && e.downloads && e.status !== 'pick').map((e) => e.files)),
 	'GET /api/v1/machines': (s) => s.machines.map((m) => m.json()).sort((a, b) => b.last_seen.localeCompare(a.last_seen)),
 	'GET /api/v1/machines/{mac}': (s, { mac }) => {
-		const { boots, installed, hardware } = s.machine(mac);
-		return structuredClone({ boots, installed, hardware });
+		const { boots, installed, hardware, hwtests } = s.machine(mac);
+		return structuredClone({ boots, installed, hardware, hwtests });
 	},
 	'DELETE /api/clients/{mac}': (s, { mac }) => {
 		const m = s.machine(mac);

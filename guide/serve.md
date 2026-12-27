@@ -16,6 +16,7 @@ Options:
   --interface NAME    answer PXE clients on NAME
                       (default: the interface of the default route)
   --entries DIR       load entries from DIR instead of the built-in ones
+  --daemon            run in the background, with the log in DATA/pxechamp.log
   -h, --help          show this help
 
 Downloads the entries that are on and not installed yet at start, then
@@ -23,10 +24,14 @@ updates them daily (04:00, set in the web UI).
 
 Examples:
   sudo pxechamp serve
+  sudo pxechamp serve --daemon
   sudo pxechamp serve --interface eth1 --listen 192.168.1.10:8080
 ```
 
-The first time, look into the log: you need the code there for the [web UI](web.md).
+With `--daemon` it runs in the background until you [stop](stop.md) it. After a reboot, start it again.
+To have it start by itself, install the package.
+
+The first time, open the link from the log to set the password of the [web UI](web.md).
 
 Installed from a package it runs by itself. Its options are in
 `/etc/default/pxechamp`, its log shows `sudo journalctl -u pxechamp`.
