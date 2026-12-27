@@ -68,7 +68,7 @@ func readEntries(dir string) (all []entry, err error) {
 
 // memory is what an image needs, the others 4096 MiB.
 var memory = map[string]int{"ubuntu-desktop": 8192, "ubuntu-desktop-26.04": 8192, "mint": 8192, "cachyos": 8192, "endeavouros": 6144, "manjaro": 8192, "artix": 6144, "bazzite": 5120, "slackware": 2048, "openbsd": 2048, "void": 6144, "nobara": 12288, "gentoo": 4096, "kde-neon": 6144, "omarchy": 10240, "proxmox": 8192, "proxmox-datacenter-manager": 8192, "proxmox-mail-gateway": 8192, "proxmox-backup-server": 8192, "truenas": 8192,
-	"tails": 8192, "parrot": 12288, "opensuse-leap": 6144, "rescuezilla": 5120, "ubuntu-server-24.04": 4608, "fedora": 5120, "fedora-rawhide": 5120,
+	"tails": 8192, "kali": 2048, "parrot": 12288, "opensuse-leap": 6144, "rescuezilla": 5120, "ubuntu-server-24.04": 4608, "fedora": 5120, "fedora-rawhide": 5120,
 	"almalinux-10": 5120, "almalinux-9": 5120, "rockylinux-10": 5120, "rockylinux-9": 5120, "oraclelinux-10": 5120, "hwtest": 3584, "clonezilla": 2048, "zfsbootmenu": 2048,
 	"shredos": 2048, "quick-install": 2048, "alpine": 1024, "archlinux": 3072, "nixos": 3072, "gparted": 3072, "grml": 3072, "opensuse-tumbleweed": 4096,
 	"debian-trixie": 1024, "debian-bookworm": 1024, "debian-forky": 1024, "debian-sid": 1024, "freebsd": 3072, "opnsense": 3072, "memtest": 3072, "netbootxyz": 3072}

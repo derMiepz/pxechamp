@@ -151,6 +151,7 @@ var bootCases = []bootCase{
 	{id: "grml", bios: grmlFiles, uefi: grmlFiles},
 	{id: "gparted", bios: clonezillaFiles, uefi: clonezillaFiles, screen: shows(170, 0, 0)},         // the question for the keyboard
 	{id: "rescuezilla", bios: rescuezillaFiles, uefi: rescuezillaFiles, screen: shows(52, 82, 120)}, // its banner
+	{id: "kali", bios: debianFiles, uefi: debianFiles, screen: kaliShown},
 	{id: "parrot", bios: parrotFiles, uefi: parrotFiles, screen: parrotShown, memMiB: 10240},
 	{id: "tails", bios: tailsFiles, uefi: tailsFiles, screen: shows(53, 132, 228), memMiB: 8192},                          // the buttons of its welcome screen
 	{id: "shredos", bios: []string{"boot/bzImage"}, uefi: []string{"boot/bzImage"}, screen: shows(0, 0, 170), disk: true}, // the list of nwipe
@@ -488,6 +489,9 @@ func anacondaShown(file string) error {
 	}
 	return nil
 }
+
+// kaliShown looks for the graphical installer: its white page.
+func kaliShown(file string) error { return shows(255, 255, 255)(file) }
 
 // parrotShown looks for the picture of the login screen or of the desktop:
 // Parrot does not always log in by itself.

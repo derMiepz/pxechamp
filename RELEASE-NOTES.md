@@ -5,6 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- **Kali Linux** is a new image: pick the graphical or the text installer.
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 The first release. PXEChamp installs any PC over the network, right from

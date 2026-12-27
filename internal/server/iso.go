@@ -164,6 +164,7 @@ var isoSystems = []struct{ like, id string }{
 	{`tumbleweed`, "opensuse-tumbleweed"},
 	{`\bleap\b`, "opensuse-leap"},
 	{`\btails\b`, "tails"},
+	{`\bkali\b`, "kali"},
 	{`parrot`, "parrot"},
 	{`nixos`, "nixos"},
 	{`alpine`, "alpine"},

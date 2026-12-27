@@ -25,6 +25,7 @@ is not the server of the images. All compared on 2026-12-25 and 26.
 | gentoo.asc | 13EBBDBEDE7A12775DFDB1BABB572E0E2D182910 | qa-reports.gentoo.org/output/service-keys.gpg, www.gentoo.org/downloads/signatures | sec-keys/openpgp-keys-gentoo-release in the package tree, from GitHub |
 | gparted.asc | EB1DD5BF6F88820BBCF5356C8E94C9CD163E3FB0 | gparted.org/gpg-verify.php names it (the key is from keyserver.ubuntu.com) | the same page as archive.org saw it on 2021-02-02 |
 | grml.asc | 33CCB136401AFEC843A3876396A87872B7EA3737 | grml.org/download | Debian package debian-keyring |
+| kali.asc | 827C8569F2518CC677FECA1AED65462EC8D5E4C5 | archive.kali.org/archive-keyring.gpg, www.kali.org/blog/new-kali-archive-signing-key | keys.openpgp.org, which has checked devel@kali.org |
 | kde-neon.asc | B74EA2162376765BEAC3AE4345F4C354638D1F29 | neon.kde.org/download names it (the key is from keyserver.ubuntu.com) | a user in discuss.kde.org (2025-10) shows what gpg says about an ISO |
 | manjaro.asc | 3B794DE6D4320FCE594F4171279E7CF5D8D56EC8 | keys.openpgp.org, which has checked build@manjaro.org | a user in forum.manjaro.org (2021-11-23) shows what gpg says about an ISO |
 | mint.asc | 27DEB15644C6B3CF3BD7D291300F846BA25BAE09 | linuxmint-installation-guide.readthedocs.io names it | distribution-gpg-keys (the key is from there) |

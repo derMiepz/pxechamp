@@ -64,8 +64,9 @@ const catalogueESD = "http://dl.delivery.mp.microsoft.com/files/CLIENTCONSUMER_R
 
 // redirects of the upstreams, by HOST/PATH?linkid
 var redirects = map[string]string{
-	"go.microsoft.com/fwlink/?2345730": evalISO + "en-us.iso",
-	"go.microsoft.com/fwlink/?2345827": evalISO + "de-de.iso",
+	"http.kali.org/dists/kali-rolling/main/installer-amd64/current/images/SHA256SUMS?": "https://http.kali.org/dists/kali-dev/main/installer-amd64/20261221+kali1+b1/images/SHA256SUMS",
+	"go.microsoft.com/fwlink/?2345730":                                                 evalISO + "en-us.iso",
+	"go.microsoft.com/fwlink/?2345827":                                                 evalISO + "de-de.iso",
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -125,6 +126,7 @@ func TestResolveEntries(t *testing.T) {
 		"shredos":             "2025.11_32 https://github.com/PartialVolume/shredos.x86_64/releases/download/v2025.11_32_x86-64_0.43.1/shredos-2025.11_32_x86-64_v0.43.1_20261010_lite.iso 84064283c005f6436c735bdb9568c451edb9c965606d2b4a120a7e111b31bbe1",
 		"opnsense":            "26.7 https://pkg.opnsense.org/releases/mirror/OPNsense-26.7-dvd-amd64.iso.bz2 95cafedda6d5b22ce832e249dc2309110fbee19f813ad78cf28bb3d387186bfb",
 		"truenas":             "27.0.1 https://iso.sys.truenas.net/TrueNAS-27/27.0.1/TrueNAS-27.0.1.iso d12b027bd75e93bed0bd98b4f3d7baec2e23a5a7c1780430fe28c5dd58de4502",
+		"kali":                "2026-12-21 https://http.kali.org/dists/kali-dev/main/installer-amd64/20261221+kali1+b1/images/netboot/gtk/netboot.tar.gz 53d75445590d8d0e197c06ca525f4acc056921f45da494f4020b1e5500c8021f",
 		"parrot":              "7.5 https://deb.parrot.sh/parrot/iso/7.5/Parrot-security-7.5_amd64.iso 37336807e077fa709fb4d8db75ada9dce0316b64e0badb046d21e0e99c369f97",
 		"tails":               "7.19.1 https://download.tails.net/tails/stable/tails-amd64-7.19.1/tails-amd64-7.19.1.iso 26722e1b1505997e10a661834f3c7d9c26b9da2970abae4fc27f6b97f2b29c0e",
 		"memtest":             "9.20 https://memtest.org/download/v9.20/mt86plus_9.20.binaries.zip https://memtest.org/download/v9.20/sha256sum.txt",
