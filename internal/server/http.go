@@ -87,6 +87,7 @@ func handler(app *webApp) http.Handler {
 		}
 		w.Write(b.Bytes())
 		app.clients.noteMenu(remoteIP(r))
+		go app.paintAhead(remoteIP(r))
 	})
 	mux.HandleFunc("GET /splash.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")

@@ -63,7 +63,8 @@ type client struct {
 
 	hwTest *hwTest // the last hardware test, nil = none (hwtest.go); those before it: profile.Tests
 
-	splash string // the picture behind its menu, "" = not asked for since the start of the server
+	splash string      // the picture behind its menu, "" = not asked for since the start of the server
+	ahead  chan []byte // gets that picture, painted before the machine asks for it (paintAhead)
 
 	needsKey bool // Secure Boot is on there and our key is not enrolled
 }
