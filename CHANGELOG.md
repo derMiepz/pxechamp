@@ -4,4 +4,6 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+## 0.1.0-beta.1 - 2026-12-27
+
 - First release.

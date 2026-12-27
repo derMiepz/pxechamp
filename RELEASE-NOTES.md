@@ -5,6 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+## 0.1.0-beta.1 - 2026-12-27
+
 The first release. PXEChamp installs any PC over the network, right from
 your browser, without a USB stick. Your router stays as it is.
 
