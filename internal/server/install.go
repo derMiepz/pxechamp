@@ -54,6 +54,7 @@ type installRun struct {
 	offer   installOffer
 	answers string // lines of name=value for install.sh, "" = none, or it has them
 	status  installStatus
+	token   string
 
 	image    string // what is being installed
 	hash     string // of the saved password, for the machine itself: only at the start of the installation, once
@@ -89,7 +90,8 @@ type installOffer struct {
 	Keymaps []string      `json:"keymaps"`
 	Zones   []string      `json:"zones"`
 
-	Password string          `json:"password"` // a random one, "" = there is a saved one
+	Windows  *winInstall     `json:"windows,omitempty"` // it is in Windows Setup
+	Password string          `json:"password"`          // a random one, "" = there is a saved one
 	Defaults installDefaults `json:"defaults"`
 }
 
@@ -103,6 +105,8 @@ type installDefaults struct {
 
 	Scripts []installScript `json:"scripts,omitempty"` // in the order in which they run
 	Script  string          `json:"script,omitempty"`  // the only one, from before there was a list
+
+	AnswerFiles []answerFile `json:"answer_files,omitempty"` // for Windows
 
 	KeyList []sshKey `json:"key_list,omitempty"` // only for the web UI
 }
@@ -152,7 +156,7 @@ type installAnswers struct {
 
 // the same rules as in entries/quick-install/install.sh, which checks everything again
 var (
-	installToken = regexp.MustCompile(`^[A-Za-z0-9]{22}$`)
+	installToken = regexp.MustCompile(`^[A-Za-z0-9]{22,26}$`)
 	installHost  = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 	installUser  = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,30}$`)
 	installTaken = regexp.MustCompile(`^(root|bin|daemon|adm|sys|sudo|wheel|users)$`)
@@ -348,7 +352,10 @@ func scriptWarning(s string) string {
 
 // forWeb is what the web UI gets: without the hash, with what it shows of the keys and scripts.
 func (d installDefaults) forWeb() installDefaults {
-	d.Hash, d.Scripts = "", slices.Clone(d.Scripts)
+	d.Hash, d.Scripts, d.AnswerFiles = "", slices.Clone(d.Scripts), slices.Clone(d.AnswerFiles)
+	for i := range d.AnswerFiles {
+		d.AnswerFiles[i].Text = "" // it can hold passwords
+	}
 	for i, s := range d.Scripts {
 		d.Scripts[i].Warning = scriptWarning(s.Text)
 	}
@@ -661,6 +668,12 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	i := l.runs[token]
 	if r.PostFormValue("new") != "" {
 		offer := readOffer(r)
+		if r.PostForm.Has("boot") {
+			if err := app.winOffer(r, &offer); err != nil {
+				http.Error(w, err.Error(), http.StatusForbidden)
+				return
+			}
+		}
 		if i != nil || offer.MAC == "" || len(l.runs) >= maxInstalls {
 			http.Error(w, "no MAC, a used token, or too many machines wait", http.StatusServiceUnavailable)
 			return
@@ -675,7 +688,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		if offer.Image == "" && slices.ContainsFunc(offer.Systems, func(s menuItem) bool { return s.ID == last }) {
 			offer.Image = last
 		}
-		i = &installRun{until: time.Now().Add(installWaits), offer: offer, status: installStatus{ID: rand.Text(), State: "waiting"}}
+		i = &installRun{until: time.Now().Add(installWaits), offer: offer, token: token, status: installStatus{ID: rand.Text(), State: "waiting"}}
 		for _, s := range offer.Systems {
 			fmt.Fprintf(w, "system=%s|%s\n", s.ID, s.Label)
 		}
@@ -706,9 +719,12 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	switch state := r.PostFormValue("state"); {
 	case s.State == "answered":
 		io.WriteString(w, "state=start\n"+i.answers)
-		s.State, i.answers, i.until = "started", "", time.Now().Add(installKept)
+		s.State, i.answers, i.until = "started", "", time.Now().Add(i.kept())
 	case s.State == "waiting" && r.PostFormValue("keyboard") != "":
 		s.State, i.until, i.password = "keyboard", time.Now().Add(installKept), ""
+		if i.offer.Windows != nil {
+			slog.Info("quick install: somebody goes on in Windows Setup", "mac", i.offer.MAC, "seen", fromHex(r, "text"))
+		}
 	case s.State == "keyboard" && r.PostFormValue("start") != "":
 		i.image, i.until = r.PostFormValue("start"), time.Now().Add(installKept)
 		s.State, s.Hostname, s.Address = "started", r.PostFormValue("hostname"), r.PostFormValue("address")
@@ -736,11 +752,11 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "state=%s\n", state)
 	case slices.Contains([]string{"started", "loading", "writing"}, s.State) && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
-		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(installKept)
+		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {
 			done, system, hostname = i.offer.MAC, plainText(i.system(), 64), plainText(s.Hostname, 64)
 		}
-		if state == "done" && slices.ContainsFunc(i.offer.Systems, func(s menuItem) bool { return s.ID == i.image }) {
+		if state == "done" && i.offer.Windows == nil && slices.ContainsFunc(i.offer.Systems, func(s menuItem) bool { return s.ID == i.image }) {
 			if err := setSetting(app.db, "installed_last", i.image); err != nil {
 				slog.Error("quick install", "err", err)
 			}
@@ -751,6 +767,14 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	if s.State != before || s.Percent != percent {
 		app.upd.ev.send("machine", nil)
 	}
+}
+
+// kept is how long a run lives without a word from its machine.
+func (i *installRun) kept() time.Duration {
+	if i.offer.Windows != nil {
+		return winKept
+	}
+	return installKept
 }
 
 // scriptLines passes the scripts on, a line each: install.sh puts them into the mail that cloud-init reads.
@@ -845,6 +869,13 @@ func (app *webApp) handleInstallStatus(w http.ResponseWriter, r *http.Request) {
 func (app *webApp) fillOffer(i *installRun) error {
 	d, err := loadInstallDefaults(app.db)
 	i.offer.Defaults = d
+	if i.offer.Windows != nil { // the hash is one for Linux
+		d = installDefaults{User: d.User, Keymap: d.Keymap, AnswerFiles: d.AnswerFiles}
+		if i.offer.Windows.Server {
+			d.User = "Administrator"
+		}
+		i.offer.Defaults = d
+	}
 	if err == nil && !d.Saved && i.password == "" && i.status.State == "waiting" {
 		i.password, err = app.randomPassword()
 	}
@@ -853,6 +884,9 @@ func (app *webApp) fillOffer(i *installRun) error {
 
 // addSystems lists the systems that are picked and downloaded.
 func (app *webApp) addSystems(o *installOffer) error {
+	if o.Windows != nil {
+		return nil
+	}
 	states, err := loadStates(app.db)
 	o.Systems = []menuItem{}
 	if e := app.upd.entry("quick-install"); e != nil {
@@ -893,12 +927,16 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 		internal(w, err)
 		return
 	}
-	if a.check(i.offer).refused(w) {
+	check := a.check
+	if i.offer.Windows != nil {
+		check = a.checkWindows
+	}
+	if check(i.offer).refused(w) {
 		return
 	}
 	if a.Confirm {
 		hash := i.offer.Defaults.Hash
-		if a.Password != "" {
+		if a.Password != "" && i.offer.Windows == nil {
 			var err error
 			if hash, err = hashInstall(a.Password); err != nil {
 				internal(w, err)
@@ -911,6 +949,15 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 		ticked := func(s installScript) bool { return slices.Contains(a.Scripts, s.ID) }
 		i.answers = fmt.Sprintf("image=%s\ndisk=%s\nhostname=%s\nuser=%s\nhash=%s\naddress=%s\ngateway=%s\ndns=%s\ntimezone=%s\nkeymap=%s\n%s%s",
 			a.Image, a.Disk, a.Hostname, a.User, hash, a.Address, a.Gateway, a.DNS, a.Timezone, a.Keymap, i.offer.Defaults.scriptLines(ticked), keyLines(a.Keys))
+		if win := i.offer.Windows; win != nil {
+			var err error
+			if own := i.offer.Defaults.answerFile(a.Image); own != nil {
+				i.answers, a.Hostname, a.User = own.Text, own.Name, ""
+			} else if i.answers, err = a.answerFile(win, i.token); err != nil {
+				internal(w, err)
+				return
+			}
+		}
 		i.image = a.Image
 		i.status = installStatus{ID: a.ID, State: "answered", Hostname: a.Hostname, Address: a.Address, User: a.User}
 		i.until = time.Now().Add(installKept)

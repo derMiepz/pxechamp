@@ -358,8 +358,13 @@ func (w windowsFS) Open(name string) (fs.File, error) {
 	case driversCab:
 		b.Write(packDrivers(w.app.about.Data))
 	case "winpeshl.ini", "pxechamp.cmd":
+		share := `\\` + w.app.net.Load().IP + `\` + w.id
+		setup := share + `\setup.exe`
+		if !w.old && hasDrivers(w.app.about.Data) {
+			setup += " /InstallDrivers " + share + `\drivers`
+		}
 		var text strings.Builder
-		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
+		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Setup": setup, "Share": share,
 			"Port": settingOr(w.app.db, "windows_port", "445"), "Password": w.app.share.password}); err != nil {
 			return nil, err
 		}

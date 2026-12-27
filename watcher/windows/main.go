@@ -2,7 +2,8 @@
 
 // The screen of Windows Setup in the web UI: pxechamp.cmd starts this program in WinPE. It connects to PXEChamp as
 // watcher.c does for a Linux and is the SSH server on that connection, for PXEChamp alone. All it can do is send
-// the picture of the desktop and take mouse and keys: no shell, no files. It ends with WinPE.
+// the picture of the desktop and take mouse and keys: no shell, no files. It ends with WinPE. As
+// "pxechamp-screen.exe setup PROGRAM" it is Quick install (install.go).
 package main
 
 import (
@@ -36,6 +37,10 @@ func main() {
 	token, line, _ := strings.Cut(rest, " ")
 	key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(line))
 	if err != nil {
+		return
+	}
+	if len(os.Args) > 2 && os.Args[1] == "setup" {
+		install(addr, token, os.Args[2:])
 		return
 	}
 	config := &ssh.ServerConfig{PublicKeyCallback: func(_ ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {

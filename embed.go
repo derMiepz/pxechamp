@@ -6,5 +6,5 @@ import "embed"
 //
 //go:embed all:web/build entries plugins/tinycore skill/SKILL.md splash/*.png packaging/pxechamp.asc
 //go:embed watcher/dropbear watcher/pxechamp-screen watcher/pxechamp-screen.exe.gz
-//go:embed windows/microsoft-root-2011.pem windows/pxechamp.cmd windows/wimboot windows/winpeshl.ini
+//go:embed windows/microsoft-root-2011.pem windows/pxechamp.cmd windows/wimboot windows/unattend.xml windows/winpeshl.ini windows/zones
 var files embed.FS

@@ -337,7 +337,10 @@ func (cs *clients) installerCame(mac string) {
 func (cs *clients) installed(mac, system, hostname string, late bool) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
-	if c := cs.byMAC[mac]; c != nil && c.quickInstall() {
+	if c := cs.byMAC[mac]; c != nil && !c.quickInstall() { // Windows: it has started from its disk since then
+		c.Installed = &installedOS{system, hostname, time.Now().Unix()}
+		cs.changed(mac)
+	} else if c != nil {
 		c.LastResult, c.LastReason = "installed", ""
 		c.Installed = &installedOS{system, hostname, time.Now().Unix()}
 		if late {

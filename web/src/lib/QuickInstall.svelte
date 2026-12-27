@@ -61,8 +61,9 @@
 	let busy = $state(false);
 
 	const suffix = Math.random().toString(16).slice(2, 6).padEnd(4, '0');
-	const suggested = (image) => `${image.split('-')[0] || 'server'}-${suffix}`;
-	const suggestedUser = (image) => offer?.defaults.user || image.split('-')[0];
+	const windows = $derived(offer?.windows);
+	const suggested = (image) => `${windows ? 'win' : image.split('-')[0] || 'server'}-${suffix}`;
+	const suggestedUser = (image) => (windows ? (windows.server ? 'Administrator' : offer.defaults.user || 'user') : offer?.defaults.user || image.split('-')[0]);
 	// the name and the user follow the system until somebody types others
 	function follows(answers) {
 		const image = answers.image;
@@ -218,8 +219,11 @@
 	const scripts = $derived(offer?.defaults.scripts ?? []);
 	const scriptsOn = $derived(scripts.filter((s) => form.scripts[s.id] ?? s.always));
 
-	const system = $derived(offer?.systems.find((s) => s.id === form.image)?.label);
-	const disk = $derived(offer?.disks.find((d) => d.name === form.disk));
+	// an answer file of one's own says itself which disks it erases
+	const files = $derived((windows && offer.defaults.answer_files) || []);
+	const own = $derived(files.find((f) => `file:${f.id}` === form?.image));
+	const system = $derived(own?.name ?? offer?.systems.find((s) => s.id === form.image)?.label);
+	const disk = $derived(own ? { name: own.disks.join(', '), has: offer.disks.filter((d) => own.disks.includes(d.name)).flatMap((d) => d.has) } : offer?.disks.find((d) => d.name === form.disk));
 	const gb = (n) => `${Math.round(n / 1e9)} GB`;
 	const keymaps = $derived(keymapItems(offer?.keymaps ?? []));
 	const listed = (list) => (list.length ? `${list.length}: ${list.map((x) => x.name).join(', ')}` : 'none');
@@ -231,6 +235,10 @@
 	const lines = $derived.by(() => {
 		if (!form) return {};
 		const random = offer.password && form.password === offer.password;
+		if (own)
+			return {
+				system: { label: 'Answer file', value: own.name, note: own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk', ask: 'What to install', fields: ['image'] }
+			};
 		return {
 			system: { label: 'System', value: system ?? 'Pick one', ask: 'What to install', fields: ['image'] },
 			disk: {
@@ -242,7 +250,7 @@
 				fields: ['disk']
 			},
 			name: { label: 'Name', value: form.hostname, ask: 'Name of the new machine', fields: ['hostname'] },
-			user: { label: 'User', value: form.user, ask: 'Name of the user', fields: ['user'] },
+			...(!windows?.server && { user: { label: 'User', value: form.user, ask: 'Name of the user', fields: ['user'] } }),
 			password: {
 				label: 'Password',
 				value: random ? form.password : form.password ? 'as typed' : offer.defaults.saved ? 'saved in the web UI' : 'Type one',
@@ -251,11 +259,13 @@
 				hint: random ? 'A random one, shown again at the end.' : '',
 				fields: ['password']
 			},
-			keys: { label: 'SSH keys', value: listed(keysOn), ask: `SSH keys of ${form.user}`, hint: 'With a key, SSH takes no password. New ones are only for this installation.', fields: ['moreKeys', 'keysOff'], errors: ['keys'] },
-			network: { label: 'Network', value: form.network === 'dhcp' ? 'DHCP' : form.address, ask: 'Address of the new machine', fields: ['network', 'address', 'gateway', 'dns'] },
+			...(!windows && {
+				keys: { label: 'SSH keys', value: listed(keysOn), ask: `SSH keys of ${form.user}`, hint: 'With a key, SSH takes no password. New ones are only for this installation.', fields: ['moreKeys', 'keysOff'], errors: ['keys'] },
+				network: { label: 'Network', value: form.network === 'dhcp' ? 'DHCP' : form.address, ask: 'Address of the new machine', fields: ['network', 'address', 'gateway', 'dns'] }
+			}),
 			zone: { label: 'Time zone', value: form.timezone || 'Pick one', ask: 'Time zone', fields: ['timezone'] },
 			keyboard: { label: 'Keyboard', value: keymaps.find((k) => k.value === form.keymap)?.label ?? 'Pick one', ask: 'Keyboard of the machine', fields: ['keymap'] },
-			...(scripts.length && {
+			...(!windows && scripts.length && {
 				scripts: { label: 'Scripts', value: listed(scriptsOn), ask: 'Post-install scripts', fields: ['scripts'] }
 			})
 		};
@@ -283,6 +293,8 @@
 	function check(f, confirm = false) {
 		const { network, moreKeys, keysOff, scripts: ticked, ...answers } = f;
 		if (network === 'dhcp') Object.assign(answers, { address: '', gateway: '', dns: '' });
+		const file = files.find((x) => `file:${x.id}` === f.image);
+		if (file) answers.disk = file.disks.join(', ');
 		for (const k in answers) if (k !== 'password') answers[k] = answers[k].trim();
 		answers.keys = keysOf(f)
 			.filter((k) => !keysOff.includes(k.fingerprint))
@@ -327,7 +339,7 @@
 			card?.querySelector('[data-refused]')?.focus();
 		} else if (confirm) {
 			status = { ...status, state: 'answered' };
-			if (form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
+			if (!own && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
 		} else {
 			review = true;
 			armed = false;
@@ -472,7 +484,7 @@
 			<!-- the row of Install, as high: nothing moves, and Keep is where Install was -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<div bind:this={last} role="group" aria-labelledby="last-question" class="flex w-full items-center gap-2" onmousedown={(ev) => armed || ev.preventDefault()}>
-				<p id="last-question" class="min-w-0 flex-1 text-sm leading-tight font-medium break-words sm:text-right {disk.has.length ? 'text-destructive' : ''}">{disk.has.length ? 'Erase' : 'Install on'} {disk.name} in {c.name || c.hostname || offer.machine || mac}?</p>
+				<p id="last-question" class="min-w-0 flex-1 text-sm leading-tight font-medium break-words sm:text-right {disk.has.length ? 'text-destructive' : ''}">{own && !own.disks.length ? 'Start Windows Setup' : `${disk.has.length ? 'Erase' : 'Install on'} ${disk.name}`} in {c.name || c.hostname || offer.machine || mac}?{#if windows}<span class="text-muted-foreground block font-normal">You accept the license terms of Microsoft.</span>{/if}</p>
 				<Button variant={disk.has.length ? 'destructive' : 'default'} size="lg" class="min-w-18 max-sm:h-12" disabled={!armed} loading={busy} onclick={() => send(true)}>{disk.has.length ? 'Erase' : 'Install'}</Button>
 				<Button data-keep variant="outline" size="lg" class="min-w-18 max-sm:h-12" disabled={busy} onclick={() => armed && leaveQuestion()}>{disk.has.length ? 'Keep' : 'Back'}</Button>
 			</div>
@@ -526,6 +538,9 @@
 						<RadioGroup.Root bind:value={draft.image} aria-label={line.ask} class="gap-0">
 							{#each offer.systems as s (s.id)}
 								<Field.Label for="system-{s.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value={s.id} id="system-{s.id}" />{s.label}</Field.Label>
+							{/each}
+							{#each files as f (f.id)}
+								<Field.Label for="system-{f.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value="file:{f.id}" id="system-{f.id}" />Answer file: {f.name}</Field.Label>
 							{/each}
 						</RadioGroup.Root>
 						{@render problem('image')}

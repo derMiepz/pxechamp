@@ -5,6 +5,7 @@
 	import { data, reloadClients, run, updateNow } from '#lib/store.svelte.js';
 	import { ago, bytes, clientName, dateTime, installStates } from '#lib/format.js';
 	import { isBusy, percent, progressText } from '#lib/image.js';
+	import AnswerFiles from '#lib/AnswerFiles.svelte';
 	import AddImage from '#lib/AddImage.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
@@ -200,5 +201,6 @@
 		<InstallDefaults saved={defaults} {reload} />
 		<SSHKeys keys={defaults.key_list} {reload} />
 		<PostInstallScripts scripts={defaults.scripts} {reload} />
+		<AnswerFiles files={defaults.answer_files} {reload} />
 	{/if}
 {/if}

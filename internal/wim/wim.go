@@ -64,6 +64,7 @@ type Image struct {
 	Type     string `xml:"WINDOWS>INSTALLATIONTYPE"` // Client, Server, Server Core or WindowsPE
 	Arch     int    `xml:"WINDOWS>ARCH"`             // 0: 32 bit, 9: 64 bit, 12: ARM
 	Build    int    `xml:"WINDOWS>VERSION>BUILD"`
+	Language string `xml:"WINDOWS>LANGUAGES>DEFAULT"`
 	inner    string // its XML
 	metadata blob
 }

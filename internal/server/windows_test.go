@@ -94,7 +94,7 @@ func TestWindowsBoot(t *testing.T) {
 			ts.want(t, c, "GET", "/files/"+server2025+"/nope", "", 404, "")
 			_, cmd := ts.call(t, c, "GET", "/files/"+server2025+"/pxechamp.cmd", "")
 			_, port, _ := net.SplitHostPort(addr)
-			if want := `net use \\127.0.0.1\` + share2025 + " /tcpport:" + port + " /user:pxechamp " + ts.app.share.password + " >X:\\share.txt 2>&1 && exit\r\n"; !strings.Contains(cmd, want) {
+			if want := `net use \\127.0.0.1\` + share2025 + " /tcpport:" + port + " /user:pxechamp " + ts.app.share.password + " >X:\\share.txt 2>&1 && goto setup\r\n"; !strings.Contains(cmd, want) {
 				t.Errorf("pxechamp.cmd lacks %q:\n%s", want, cmd)
 			}
 			ts.want(t, c, "GET", "/files/"+server2025+"/winpeshl.ini", "", 200, "\\\\127.0.0.1\\"+share2025+"\\setup.exe\r\n")

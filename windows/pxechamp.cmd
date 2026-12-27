@@ -1,6 +1,6 @@
 @echo off
-rem Runs in WinPE before setup: network and share. When it ends, winpeshl.ini starts setup from
-rem the share. Without a share it stays open.
+rem Runs in WinPE before setup: network and share. When it ends, winpeshl.ini starts pxechamp-screen.exe,
+rem and that setup from the share. Without a share it stays open.
 cd /d %SYSTEMROOT%\System32
 md X:\drivers
 expand drivers.cab -F:* X:\drivers >nul
@@ -10,7 +10,7 @@ if exist pxechamp-screen.exe start pxechamp-screen.exe
 echo Connecting to PXEChamp ...
 set n=0
 :map
-net use {{.Share}}{{if ne .Port "445"}} /tcpport:{{.Port}}{{end}} /user:pxechamp {{.Password}} >X:\share.txt 2>&1 && exit
+net use {{.Share}}{{if ne .Port "445"}} /tcpport:{{.Port}}{{end}} /user:pxechamp {{.Password}} >X:\share.txt 2>&1 && goto setup
 set /a n+=1
 rem Without a card ipconfig has a title only, in any language: no colon
 if %n% equ 3 ipconfig | find ":" >nul || goto fail
@@ -19,6 +19,10 @@ rem After error 53 Windows says the same for 30 seconds without a new try, unles
 rem again. Such a try takes 16 seconds, so it counts for five.
 find " 53 " X:\share.txt >nul && (set /a n+=4& net stop workstation /y& net start workstation) >nul 2>&1 || ping -n 3 127.0.0.1 >nul
 goto map
+:setup
+if exist pxechamp-screen.exe exit
+{{.Setup}}
+wpeutil reboot
 :fail
 ipconfig /all
 echo.
