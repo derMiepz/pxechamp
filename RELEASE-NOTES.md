@@ -5,6 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#not-a-linux).
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 The first release. PXEChamp installs any PC over the network, right from

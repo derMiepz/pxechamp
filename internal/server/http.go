@@ -158,6 +158,9 @@ func handler(app *webApp) http.Handler {
 	mux.HandleFunc("POST /client/key", app.handleHasKey)
 	mux.HandleFunc("GET /client/pxechamp.cer", app.handleCert)
 	mux.HandleFunc("GET /client/mmx64.efi", app.handleMokManager)
+	mux.HandleFunc("GET /client/wimboot", func(w http.ResponseWriter, r *http.Request) { // for a Windows PE of the user
+		http.ServeFileFS(w, r, embeddedFiles, "windows/wimboot")
+	})
 	mux.HandleFunc("GET /custom/uefi-shell/{file}", app.handleShellFile)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := getSetting(app.db, "admin_hash"); err != nil {
