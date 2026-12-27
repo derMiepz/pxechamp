@@ -1,0 +1,17 @@
+Without HTTP in the firmware (a setting of its own on many boards) dev->http is NULL, and GRUB hangs there.
+
+--- a/grub-core/net/efi/net.c
++++ b/grub-core/net/efi/net.c
+@@ -1256,6 +1256,12 @@
+       return NULL;
+     }
+ 
++  if (net_interface->io == &io_http && !net_interface->dev->http)
++    {
++      grub_error (GRUB_ERR_NET_NO_CARD, "the firmware has no HTTP");
++      return NULL;
++    }
++
+   efi_net_interface (configure);
+ 
+   ret = grub_zalloc (sizeof (*ret));
