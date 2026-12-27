@@ -9,6 +9,7 @@
 
 	// First start: no admin password yet. The server logged a setup code, so only someone who can
 	// read its log sets the password.
+	let { children } = $props(); // above the card
 	let code = $state('');
 	let password = $state('');
 	let again = $state('');
@@ -36,7 +37,8 @@
 
 <svelte:head><title>Set up · PXEChamp</title></svelte:head>
 
-<div class="flex min-h-[calc(100dvh-3rem)] items-center justify-center">
+<div class="flex min-h-[calc(100dvh-3rem)] flex-col items-center justify-center gap-6">
+	{@render children?.()}
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header class="items-center">
 			<Card.Title class="flex items-center gap-3 text-xl"><Logo /> PXEChamp</Card.Title>
