@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"archive/zip"
 	"cmp"
 	"errors"
 	"fmt"
@@ -228,15 +229,27 @@ func TestWindows11(t *testing.T) {
 // winDrivers has a folder with the VirtIO drivers of network card and disk for Windows 11, from virtio-win.iso.
 const winDrivers = "/var/tmp/pxechamp-drivers"
 
-// TestWindowsDrivers is TestWindows11 with a card that Windows has no driver for, but DATA/drivers.
+// TestWindowsDrivers is TestWindows11 with a card that Windows has no driver for, but the page for drivers.
 func TestWindowsDrivers(t *testing.T) {
 	if _, err := os.Stat(winDrivers); err != nil {
 		t.Skip(err)
 	}
 	n, logs := newWindows(t, win11)
-	if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winDrivers)); err != nil {
+	// as somebody drops it on the page
+	f, err := os.Create(n.path("net card.zip"))
+	if err != nil {
 		t.Fatal(err)
 	}
+	z := zip.NewWriter(f)
+	if err := errors.Join(z.AddFS(os.DirFS(winDrivers)), z.Close(), f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("sudo", "ip", "netns", "exec", ns+"-server", "curl", "-sS", "--fail-with-body", "-b", n.path("cookies"),
+		"-H", "Content-Type: application/octet-stream", "--data-binary", "@"+f.Name(), "http://10.99.0.2:7930/api/drivers/net%20card.zip").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	n.api(t, "POST", "/drivers/net%20card.zip/unpack", "{}")
+	t.Log(n.api(t, "GET", "/drivers", ""))
 	n.windowsNIC = "virtio-net-pci"
 	vm, _ := n.windowsSetup(t, logs, win11, true, n.pc11(t, false)...)
 	n.toImages(t, vm, "tab", "ret")

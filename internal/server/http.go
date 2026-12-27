@@ -129,7 +129,11 @@ func handler(app *webApp) http.Handler {
 			dir = windowsFS{app, e.shareName(data), app.oldWindows(e)}
 		}
 		if id == "start-system" {
-			dir = grubFS{dir, app.net.Load().base, r.URL.Query().Get("net")}
+			machine := r.URL.Query().Get("net")
+			if app.clients.startAlone(remoteIP(r)) {
+				machine = ""
+			}
+			dir = grubFS{dir, app.net.Load().base, machine}
 		}
 		if e.iso != nil && !e.Windows && e.ownFile(name) == nil {
 			var err error

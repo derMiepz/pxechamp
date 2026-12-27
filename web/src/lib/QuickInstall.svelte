@@ -160,7 +160,7 @@
 	});
 
 	let card = $state();
-	// where the QR code at the machine and the page Install lead
+	// where the QR code at the machine and the page Quick install lead
 	const linked = $derived(page.url.hash === '#quick-install');
 
 	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));

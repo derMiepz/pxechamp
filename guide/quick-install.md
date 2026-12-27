@@ -2,7 +2,7 @@
 
 Installs Debian, Ubuntu Server, AlmaLinux or Rocky Linux in about 20 seconds, and Home Assistant OS in about a minute.
 
-1. Open **Install** in the web UI and add a system.
+1. Open **Quick install** in the web UI and add a system.
 2. Restart the machine and pick **Quick install** in the boot menu, or set it as the [next boot](clients.md#next-boot).
 3. Press Enter at the machine. Or scan the QR code and click **Install**.
 
@@ -20,7 +20,7 @@ It needs UEFI, and Secure Boot turned off.
 
 ## Defaults
 
-Set your user, password, keyboard and SSH keys once under **Install**, and every installation uses them.
+Set your user, password, keyboard and SSH keys once under **Quick install**, and every installation uses them.
 
 Passwords go to the machine unencrypted, also with HTTPS. For the time zone, PXEChamp asks `get.geojs.io` on the internet.
 

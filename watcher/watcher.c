@@ -90,14 +90,15 @@ static struct frame grab(int vcsa, int vcsu) {
 	struct winsize ws;
 	struct vt_stat vt;
 	unsigned short himask = 0;
-	int mode = KD_TEXT, tty = open("tty0", O_RDWR | O_NOCTTY | O_NONBLOCK);
+	int mode = KD_TEXT, keys = K_OFF, tty = open("tty0", O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (tty < 0)
 		return f;
 	if (!ioctl(tty, VT_GETSTATE, &vt))
 		f.tty = vt.v_active;
 	ioctl(tty, KDGETMODE, &mode);
+	ioctl(tty, KDGKBMODE, &keys);
 	ioctl(tty, VT_GETHIFONTMASK, &himask);
-	f.graphics = mode != KD_TEXT;
+	f.graphics = mode == KD_TEXT ? 0 : keys == K_XLATE || keys == K_UNICODE ? 2 : 1; // 2: it reads the console, as the Debian installer
 	int ok = !ioctl(tty, TIOCGWINSZ, &ws), n = ws.ws_row * ws.ws_col;
 	if (ok && !f.graphics && n > 0 && n <= CELLS && ws.ws_row <= 200) {
 		int unicode = vcsu >= 0 && pread(vcsu, now, n * 4, 0) == n * 4;

@@ -18,10 +18,10 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import InstallIcon from '@lucide/svelte/icons/hard-drive-download';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
+	import ZapIcon from '@lucide/svelte/icons/zap';
 
 	const e = $derived(data.entries.find((x) => x.id === 'quick-install'));
 	const busy = $derived(e && isBusy(e));
@@ -176,7 +176,7 @@
 			{:else}
 				<Empty.Root>
 					<Empty.Header>
-						<Empty.Media variant="icon"><InstallIcon /></Empty.Media>
+						<Empty.Media variant="icon"><ZapIcon /></Empty.Media>
 						<Empty.Title>No systems yet</Empty.Title>
 						<Empty.Description>Without one, Quick install is not in the boot menu.</Empty.Description>
 					</Empty.Header>

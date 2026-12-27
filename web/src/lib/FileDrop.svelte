@@ -1,5 +1,6 @@
 <script>
 	// Files dropped anywhere on the page. text: what stands over it meanwhile
+	// onfiles(files, entries): entries as the browser has them for folders
 	let { text, onfiles } = $props();
 	let over = $state(0); // the leave of one element comes after the enter of the next
 	const hasFiles = (ev) => ev.dataTransfer?.types.includes('Files');
@@ -7,7 +8,7 @@
 		if (!hasFiles(ev)) return;
 		ev.preventDefault();
 		over = 0;
-		onfiles([...ev.dataTransfer.files]);
+		onfiles([...ev.dataTransfer.files], [...ev.dataTransfer.items].map((i) => i.webkitGetAsEntry()));
 	}
 </script>
 

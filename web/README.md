@@ -65,13 +65,15 @@ All other icons are neutral ones of [Lucide](https://lucide.dev) (ISC licence):
 - **Manjaro** has a logo in Simple Icons, but it is a registered trademark of Manjaro GmbH & Co. KG,
   and we found no rules of its owner that allow this use.
 - **KDE neon** has a logo in Simple Icons, but we found no rules of its project that allow this use.
+- **Kali Linux** has a logo in Simple Icons, but its [policy](https://www.kali.org/docs/policy/trademark/) does not allow to
+  modify it.
 - **Nobara** and **Gentoo** have logos in Simple Icons, but we found no rules of their projects that allow this use.
 - **Void Linux** has a logo in Simple Icons, but we found no rules of its project that allow this use.
 - **OpenBSD** has a logo in Simple Icons, but we found no rules of its project that allow this use.
 - **Slackware** has a logo in Simple Icons, but we found no rules of its project that allow this use.
 - **Artix Linux** has a logo in Simple Icons, but we found no rules of its project that allow this use.
 - **TrueNAS** has a logo in Simple Icons, but we found no rules of its owner that allow one colour.
-- **Windows, Bazzite, Oracle Linux, Clonezilla, GParted, Memtest86+, Rescuezilla, ShredOS, SystemRescue, Start a broken system, the UEFI Shell,
+- **Windows, Bazzite, Oracle Linux, Clonezilla, FreeDOS, GParted, Memtest86+, Rescuezilla, ShredOS, SystemRescue, Start a broken system, the UEFI Shell,
   ZFSBootMenu and netboot.xyz** have none in Simple Icons.
 - **Grml** has none there either, and we found no licence for its
   [logo](https://github.com/grml/mediakit).

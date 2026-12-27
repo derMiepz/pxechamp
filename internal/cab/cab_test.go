@@ -2,6 +2,7 @@ package cab
 
 import (
 	"bytes"
+	"compress/flate"
 	"os"
 	"slices"
 	"strings"
@@ -202,6 +203,55 @@ func TestPack(t *testing.T) {
 		if err != nil || !slices.EqualFunc(got, files, func(a, b File) bool { return a.Name == b.Name && bytes.Equal(a.Data, b.Data) }) {
 			t.Errorf("%d files: got %d, %v", len(files), len(got), err)
 		}
+	}
+}
+
+// mszip makes a cabinet with a file in each of two folders, the first one of two blocks.
+func mszip(t testing.TB, texts ...string) []byte {
+	b := append([]byte("MSCF"), make([]byte, 32)...)
+	b[24], b[25], b[26], b[28] = 3, 1, byte(len(texts)), byte(len(texts))
+	b = append(b, make([]byte, 8*len(texts))...)
+	le.PutUint32(b[16:], uint32(len(b)))
+	for i, text := range texts {
+		b = le.AppendUint32(b, uint32(len(text)))
+		b = append(b, 0, 0, 0, 0, byte(i), 0, 0, 0, 0, 0, 0, 0)
+		b = append(b, 'a'+byte(i), 0)
+	}
+	for i, text := range texts {
+		folder := 36 + 8*i
+		le.PutUint32(b[folder:], uint32(len(b)))
+		le.PutUint16(b[folder+4:], uint16((len(text)+frame-1)/frame))
+		b[folder+6] = 1
+		for at := 0; at < len(text); at += frame {
+			var out bytes.Buffer
+			w, err := flate.NewWriterDict(&out, 9, []byte(text[max(0, at-frame):at]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			part := text[at:min(at+frame, len(text))]
+			w.Write([]byte(part))
+			w.Close()
+			b = append(b, 0, 0, 0, 0)
+			b = le.AppendUint16(b, uint16(out.Len()+2))
+			b = le.AppendUint16(b, uint16(len(part)))
+			b = append(append(b, "CK"...), out.Bytes()...)
+		}
+	}
+	return b
+}
+
+func TestMSZIP(t *testing.T) {
+	long := strings.Repeat("a driver of a network card ", 2000)
+	b := mszip(t, long, "short")
+	files, err := Files(b)
+	if err != nil || len(files) != 2 || string(files[0].Data) != long || files[1].Name != "b" || string(files[1].Data) != "short" {
+		t.Errorf("%d files, %v", len(files), err)
+	}
+	if names, err := Names(b[:100]); err != nil || !slices.Equal(names, []string{"a", "b"}) {
+		t.Errorf("names %q, %v", names, err)
+	}
+	if _, err := Files(b[:len(b)-3]); err == nil {
+		t.Error("one that is cut off is fine")
 	}
 }
 
