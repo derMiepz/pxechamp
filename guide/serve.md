@@ -26,7 +26,7 @@ Examples:
   sudo pxechamp serve --interface eth1 --listen 192.168.1.10:8080
 ```
 
-The first time, look into the log: you need the code there for the [web UI](web.md).
+The first time, open the link from the log to set the password of the [web UI](web.md).
 
 Installed from a package it runs by itself. Its options are in
 `/etc/default/pxechamp`, its log shows `sudo journalctl -u pxechamp`.
