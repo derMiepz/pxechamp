@@ -14,6 +14,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them.
 - Ctrl+S saves a post-install script and the notes of a machine.
+- New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

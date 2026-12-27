@@ -664,7 +664,7 @@ const (
 
 // builtinSplash are the built-in pictures (scripts/splash.sh). An upload always ends in .png,
 // so the names cannot clash.
-var builtinSplash = []string{"Midnight", "Champ", "Network"}
+var builtinSplash = []string{"Midnight", "Champ", "Network", "Weeb"}
 
 var splashName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.png$`)
 

@@ -2,7 +2,7 @@
 	import './layout.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { ModeWatcher } from 'mode-watcher';
+	import { ModeWatcher, theme } from 'mode-watcher';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -46,14 +46,22 @@
 
 <!-- the link in a tab that is open already loads nothing anew -->
 <svelte:window onhashchange={takeCode} />
+
+<!-- the friends of the theme Weeb, loaded only with it -->
+{#snippet friends()}
+	{#if theme.current === 'weeb'}
+		{#await import('#lib/weeb/Weeb.svelte') then { default: Weeb }}<Weeb />{/await}
+	{/if}
+{/snippet}
+
 <ModeWatcher />
 <Toaster />
 
 <Tooltip.Provider>
 	{#if needsSetup()}
-		<main class="p-6">{#key setupCode}<Setup link={setupCode} />{/key}</main>
+		<main class="p-6">{#key setupCode}<Setup link={setupCode}>{@render friends()}</Setup>{/key}</main>
 	{:else if needsLogin()}
-		<main class="p-6"><Login /></main>
+		<main class="p-6"><Login>{@render friends()}</Login></main>
 	{:else if data.auth}
 		<!-- the same width on every page, so the header stays put -->
 		<main class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
@@ -112,6 +120,7 @@
 				</div>
 			</header>
 
+			{@render friends()}
 			{@render children()}
 		</main>
 	{/if}

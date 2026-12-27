@@ -18,6 +18,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - One script for all systems: [post-install scripts](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts)
   get variables such as `$DISTRO` and `$PKG_MANAGER`.
 - **Ctrl+S** saves a script while you edit it.
+- **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

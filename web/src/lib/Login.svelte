@@ -8,6 +8,7 @@
 	import Logo from '#lib/Logo.svelte';
 
 	// Shown by the layout instead of the pages while a login is needed.
+	let { children } = $props(); // above the card
 	let password = $state('');
 	let error = $state('');
 	let busy = $state(false);
@@ -34,7 +35,8 @@
 
 <svelte:head><title>Log in · PXEChamp</title></svelte:head>
 
-<div class="flex min-h-[calc(100dvh-3rem)] items-center justify-center">
+<div class="flex min-h-[calc(100dvh-3rem)] flex-col items-center justify-center gap-6">
+	{@render children?.()}
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header class="items-center">
 			<Card.Title class="flex items-center gap-3 text-xl"><Logo /> PXEChamp</Card.Title>
