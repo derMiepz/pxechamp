@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -148,20 +147,10 @@ func newestDriver(page string) (id, version string) {
 	return id, version
 }
 
-var (
-	infNet   = regexp.MustCompile(`(?im)^\s*Class\s*=\s*"?Net"?\s*(;.*)?$`)
-	infAMD64 = regexp.MustCompile(`(?i)NTamd64`)
-)
-
 // driverFolders returns the folders below dir with a driver of a network card for x86_64.
 func driverFolders(dir string) (dirs []string) {
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() || !strings.EqualFold(filepath.Ext(p), ".inf") || slices.Contains(dirs, filepath.Dir(p)) {
-			return nil
-		}
-		b, _ := os.ReadFile(p)
-		b = bytes.ReplaceAll(b, []byte{0}, nil) // UTF-16, mostly
-		if infNet.Match(b) && infAMD64.Match(b) {
+		if err == nil && d.Type().IsRegular() && isINF(p) && !slices.Contains(dirs, filepath.Dir(p)) && readINF(p).network() {
 			dirs = append(dirs, filepath.Dir(p))
 		}
 		return nil
@@ -169,31 +158,50 @@ func driverFolders(dir string) (dirs []string) {
 	return dirs
 }
 
+// driverFiles returns the files of the driver in dir, by their path there. A folder in it with an .inf is another driver.
+func driverFiles(dir string) (files []string) {
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() && p != dir && hasINF(p) {
+			return fs.SkipDir
+		}
+		switch strings.ToLower(filepath.Ext(p)) {
+		case ".pdb", ".cab", ".zip": // for debugging, or not unpacked
+		default:
+			if rel, err := filepath.Rel(dir, p); err == nil && d.Type().IsRegular() {
+				files = append(files, rel)
+			}
+		}
+		return nil
+	})
+	return files
+}
+
 // packDrivers returns drivers.cab. Each driver has a folder of its own in there: wimboot puts all
 // its files into one, where two drivers could have files of the same name.
 func packDrivers(data string) []byte {
 	var files []cab.File
 	for i, dir := range driverFolders(filepath.Join(data, driversDir)) {
-		list, _ := os.ReadDir(dir)
-		for _, f := range list {
-			if !f.Type().IsRegular() || strings.EqualFold(filepath.Ext(f.Name()), ".pdb") { // for debugging, and large
-				continue
-			}
-			b, err := os.ReadFile(filepath.Join(dir, f.Name()))
+		for _, name := range driverFiles(dir) {
+			b, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil {
 				slog.Warn("windows driver left out", "err", err)
 				continue
 			}
-			files = append(files, cab.File{Name: fmt.Sprintf(`%d\%s`, i+1, f.Name()), Data: b})
+			files = append(files, cab.File{Name: fmt.Sprintf(`%d\%s`, i+1, strings.ReplaceAll(name, "/", `\`)), Data: b})
 		}
 	}
 	return cab.Pack(files)
 }
 
 // hasDrivers tells whether there is any driver for setup.exe.
-func hasDrivers(data string) (found bool) {
-	filepath.WalkDir(filepath.Join(data, driversDir), func(p string, _ fs.DirEntry, err error) error {
-		if err == nil && strings.EqualFold(filepath.Ext(p), ".inf") {
+func hasDrivers(data string) bool { return hasINF(filepath.Join(data, driversDir)) }
+
+func hasINF(dir string) (found bool) {
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && isINF(p) {
 			found = true
 			return fs.SkipAll
 		}
