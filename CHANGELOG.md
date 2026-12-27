@@ -10,6 +10,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The page of a machine shows its last 5 hardware tests, and what got worse.
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
+- Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them.
+- Ctrl+S saves a post-install script and the notes of a machine.
 
 ## 0.1.0-beta.1 - 2026-12-27
 
