@@ -154,7 +154,7 @@ func TestInstallWhole(t *testing.T) {
 	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}})
 	_, body := ts.call(t, c, "GET", path, "")
-	if !strings.Contains(body, `"page":"http://homeassistant.local:8123"`) || strings.Contains(body, "password") {
+	if !strings.Contains(body, `"page":"http://homeassistant.local"`) || strings.Contains(body, "password") {
 		t.Error(body)
 	}
 }

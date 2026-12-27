@@ -686,7 +686,7 @@ func TestQuickInstallWhole(t *testing.T) {
 			page := func() {
 				t.Helper()
 				for {
-					out, err := exec.Command("sudo", "ip", "netns", "exec", ns+"-router", "curl", "-sSL", "-m", "5", "http://"+ip+":8123").CombinedOutput()
+					out, err := exec.Command("sudo", "ip", "netns", "exec", ns+"-router", "curl", "-sSL", "-m", "5", "http://"+ip).CombinedOutput()
 					if err == nil && strings.Contains(string(out), "Home Assistant") {
 						break
 					}
