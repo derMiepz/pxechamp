@@ -813,5 +813,19 @@ label=$(sed -n 's|^/var/lib/cloud(/\.\*)?[[:space:]]*||p' /mnt/etc/selinux/*/con
 mkdir -p /mnt/etc/issue.d
 printf 'IP: \\4\n\n' >/mnt/etc/issue.d/pxechamp.issue
 [ -z "$label" ] || setfattr -n security.selinux -v system_u:object_r:etc_t:s0 /mnt/etc/issue.d /mnt/etc/issue.d/pxechamp.issue
+# variables for the post-install scripts: cloud-init-main.service runs them, in older versions
+# cloud-final.service, which removes the file, so nothing of it stays
+if [ "$scripts" ]; then
+	env=/mnt/etc/systemd/system/cloud-.service.d
+	[ -e /mnt/usr/bin/apt ] && manager=apt || manager=dnf
+	mkdir -p $env
+	cat >$env/pxechamp.conf <<END
+[Service]
+Environment=DISTRO=${image%%-*} DISTRO_VERSION=${image#*-} PKG_MANAGER=$manager
+Environment=INSTALL_USER=$user INSTALL_HOSTNAME=$hostname PXECHAMP_URL=${url%/files/*}
+ExecStartPre=-/bin/sh -c '[ %n != cloud-final.service ] || rm -r ${env#/mnt}'
+END
+	[ -z "$label" ] || setfattr -n security.selinux -v system_u:object_r:systemd_unit_file_t:s0 $env $env/pxechamp.conf
+fi
 umount /mnt || fail "Unmounting $root failed."
 finish

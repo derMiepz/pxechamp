@@ -95,7 +95,11 @@ func serve(args []string) error {
 	go app.upd.run()
 	go app.isos.run()
 	go app.plugins.run()
-	go app.upd.schedule(func() string { return settingOr(app.db, "update_time", "04:00") })
+	go app.upd.schedule(func() string { return settingOr(app.db, "update_time", "04:00") }, func() {
+		app.upd.enqueueEnabled(false)
+		go app.lookForRelease()
+	})
+	go app.firstLook()
 	app.upd.enqueueEnabled(true)
 	go func() {
 		for range time.Tick(30 * time.Second) {
@@ -130,8 +134,10 @@ func (app *webApp) saveClients() {
 		select {
 		case <-tick:
 			app.clients.save()
+			app.clients.saveLogs(false)
 		case <-stop:
 			app.clients.save()
+			app.clients.saveLogs(true)
 			os.Exit(0)
 		}
 	}

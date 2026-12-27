@@ -19,17 +19,18 @@ import (
 // tokenRoutes are the routes open to tokens, with the kind they need: read, or control, which may
 // read too. Every other route is closed to them. web/static/openapi.yaml describes the open ones.
 var tokenRoutes = map[string]string{
-	"GET /api/v1/images":                  "read",
-	"GET /api/v1/events":                  "read",
-	"GET /api/v1/machines":                "read",
-	"GET /api/v1/machines/{mac}":          "read",
-	"GET /api/v1/machines/{mac}/log":      "read",
-	"PUT /api/v1/machines/{mac}":          "control",
-	"POST /api/v1/machines/{mac}/now":     "control",
-	"POST /api/v1/machines/{mac}/restart": "control",
-	"POST /api/v1/machines/{mac}/wake":    "control",
-	"POST /api/v1/images/{id}/update":     "control",
-	"POST /api/v1/images/update":          "control",
+	"GET /api/v1/images":                    "read",
+	"GET /api/v1/events":                    "read",
+	"GET /api/v1/machines":                  "read",
+	"GET /api/v1/machines/{mac}":            "read",
+	"GET /api/v1/machines/{mac}/log":        "read",
+	"GET /api/v1/machines/{mac}/logs/{log}": "read",
+	"PUT /api/v1/machines/{mac}":            "control",
+	"POST /api/v1/machines/{mac}/now":       "control",
+	"POST /api/v1/machines/{mac}/restart":   "control",
+	"POST /api/v1/machines/{mac}/wake":      "control",
+	"POST /api/v1/images/{id}/update":       "control",
+	"POST /api/v1/images/update":            "control",
 }
 
 type apiToken struct {

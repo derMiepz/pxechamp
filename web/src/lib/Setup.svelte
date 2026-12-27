@@ -12,7 +12,7 @@
 
 	// First start: no admin password yet. The server logged a link with a setup code, so only someone
 	// who can read its log sets the password. link: the code of that link, '' = opened without it.
-	let { link } = $props();
+	let { link, children } = $props(); // children: above the card
 	const commands = ['docker logs pxechamp', 'sudo journalctl -u pxechamp'];
 	let copied = $state('');
 	let code = $state(link);
@@ -44,7 +44,8 @@
 
 <svelte:head><title>Set up · PXEChamp</title></svelte:head>
 
-<div class="flex min-h-[calc(100dvh-3rem)] items-center justify-center">
+<div class="flex min-h-[calc(100dvh-3rem)] flex-col items-center justify-center gap-6">
+	{@render children?.()}
 	<Card.Root class="w-full max-w-sm">
 		<Card.Header class="items-center">
 			<Card.Title class="flex items-center gap-3 text-xl"><Logo /> PXEChamp</Card.Title>

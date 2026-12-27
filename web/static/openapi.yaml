@@ -137,6 +137,22 @@ paths:
               schema: {type: array, items: {$ref: "#/components/schemas/LogLine"}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
+  /api/v1/machines/{mac}/logs/{log}:
+    get:
+      tags: [Machines]
+      operationId: machineOldLog
+      summary: Get the log of an earlier boot
+      parameters:
+        - {$ref: "#/components/parameters/mac"}
+        - {name: log, in: path, required: true, description: "`log` in the `boots` of the machine", schema: {type: integer}, example: 1800023280000}
+      responses:
+        "200":
+          description: The lines, the oldest first
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/LogLine"}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /api/v1/images:
     get:
       tags: [Images]
@@ -299,10 +315,11 @@ components:
           items:
             type: object
             properties:
-              label: {type: string, example: SystemRescue 13.04}
+              label: {type: string, description: "Empty: no image was started", example: SystemRescue 13.04}
               at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
               result: {type: string, example: loaded}
-              reason: {type: string, description: Always empty, example: ""}
+              reason: {type: string, description: Why it went wrong, example: ""}
+              log: {type: integer, description: "For `/logs/{log}`, missing: the log is not kept", example: 1800023280000}
         installed:
           type: [object, "null"]
           description: What Quick install put on it

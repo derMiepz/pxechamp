@@ -713,17 +713,18 @@ func TestQuickInstallWhole(t *testing.T) {
 
 // TestQuickInstallScripts installs with post-install scripts from the web UI: the lists of two cloud-configs
 // add up with ours, of a single value the first one counts, and neither broken YAML nor a script that
-// fails keeps the others or the login away. Then from the keyboard, with those that are always on.
+// fails keeps the others or the login away. They get the variables, and nothing of
+// those stays. Then from the keyboard, with those that are always on.
 func TestQuickInstallScripts(t *testing.T) {
 	n := quickInstallNet(t)
 	logs, api := n.quickInstall(t)
 	api(t, "PUT", "/entries/quick-install", `{"picked":["debian-13","almalinux-10"]}`)
 	for _, s := range []struct{ name, kind, text string }{
 		{"broken", "cloud-init", "#cloud-config\npackages: [x\n"},
-		{"one", "cloud-init", "#cloud-config\n# ä\nusers: [{name: second}]\npackages: [tmux]\ntimezone: Asia/Tokyo\nwrite_files:\n  - {path: /etc/one, content: one}\nruncmd:\n  - echo run1 $(id -un) >>/ran\n"},
+		{"one", "cloud-init", "#cloud-config\n# ä\nusers: [{name: second}]\npackages: [tmux]\ntimezone: Asia/Tokyo\nwrite_files:\n  - {path: /etc/one, content: one}\nbootcmd:\n  - echo $DISTRO >/boot-vars\nruncmd:\n  - echo run1 $(id -un) >>/ran\n  - echo $PKG_MANAGER >/run-vars\n"},
 		{"fails", "script", "#!/bin/sh\necho fails >>/ran\necho to the log\nexit 3\n"},
 		{"two", "cloud-init", "#cloud-config\npackages: [git]\ntimezone: America/New_York\nwrite_files:\n  - {path: /etc/two, content: two}\nruncmd:\n  - echo run2 >>/ran\n"},
-		{"works", "script", "#!/bin/sh\necho wörtlich $(cat /etc/one) $(cat /etc/two) >>/ran\n"},
+		{"works", "script", "#!/bin/sh\necho wörtlich $(cat /etc/one) $(cat /etc/two) >>/ran\necho $DISTRO $DISTRO_VERSION $PKG_MANAGER $INSTALL_USER $INSTALL_HOSTNAME $PXECHAMP_URL >/vars\n"},
 		{"left out", "script", "#!/bin/sh\necho left out >>/ran\n"},
 	} {
 		api(t, "POST", "/install/scripts", fmt.Sprintf(`{"name":%q,"type":%q,"text":%q,"always":%v}`, s.name, s.kind, s.text, s.name != "left out"))
@@ -748,7 +749,7 @@ func TestQuickInstallScripts(t *testing.T) {
 	for i, c := range []struct {
 		name, image, vendor string
 		keyboard            bool
-	}{{"debian", "debian-13", "PXEChamp", false}, {"almalinux", "almalinux-10", "QEMU", false}, {"keyboard", "debian-13", "PXEChamp", true}} {
+	}{{"debian", "debian-13", "PXEChamp", false}, {"almalinux", "almalinux-10", "QEMU", false}, {"keyboard", "almalinux-10", "PXEChamp", true}} { // the keyboard: the system installed last
 		t.Run(c.name, func(t *testing.T) {
 			vm, mac, disk := "TestQuickInstallScripts-"+c.name, fmt.Sprintf("52:54:00:99:00:3%d", i), n.path(c.name)
 			if err := exec.Command("truncate", "-s", "20G", disk).Run(); err != nil {
@@ -802,10 +803,14 @@ func TestQuickInstallScripts(t *testing.T) {
 			}
 			logs.waitN(t, "restart", menus+1, 60*time.Second, menu)
 			got := n.waitLogin(t, vm, ip, who)
+			distro, version, _ := strings.Cut(c.image, "-")
+			manager := map[string]string{"debian": "apt", "almalinux": "dnf"}[distro]
+			vars := fmt.Sprintf("%s %s %s %s %s %s $(hostname) http://10.99.0.2:7930", distro, manager, distro, version, manager, who.user)
 			own, err := n.ssh(ip, who, "echo ran=$(cat /ran); echo second=$(id second >/dev/null 2>&1 && echo yes); echo zone=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||'); "+
+				"echo vars=$(cat /boot-vars /run-vars /vars); [ \"$(echo $(cat /boot-vars /run-vars /vars))\" = \""+vars+"\" ] && [ ! -e /etc/systemd/system/cloud-.service.d ] && echo vars=right; "+
 				"echo "+who.password+" | sudo -S sh -c 'cloud-init status --long; grep \"to the log\" /var/log/cloud-init-output.log; sed -n \"/cloud_final_modules/,\\$ p\" /etc/cloud/cloud.cfg; cat /var/lib/cloud/instance/scripts/runcmd /var/lib/cloud/instance/cloud-config.txt; grep -i warn /var/log/cloud-init.log' 2>&1")
 			t.Logf("%v\n%s\n%s", err, got, own)
-			if !strings.HasPrefix(own, want) || !strings.Contains(got, "root=yes") || !strings.Contains(own, "\nto the log\n") || !regexp.MustCompile(`packages:\n- tmux\n- git\n`).MatchString(own) {
+			if !strings.HasPrefix(own, want) || !strings.Contains(got, "root=yes") || !strings.Contains(own, "\nto the log\n") || !strings.Contains(own, "\nvars=right\n") || !regexp.MustCompile(`packages:\n- tmux\n- git\n`).MatchString(own) {
 				t.Errorf("not %q", want)
 			}
 		})

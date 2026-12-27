@@ -4,7 +4,7 @@
 
 <script>
 	// A text that is edited where it stands: a click on it opens a field over it, of the same size.
-	// One line: Enter and leaving the field save. long: a row of a list, with Save and Cancel below it, or Ctrl+Enter.
+	// One line: Enter and leaving the field save. long: a row of a list, with Save and Cancel below it, or Ctrl+Enter. Ctrl+S saves both.
 	import { flushSync } from 'svelte';
 	import { cn } from '#lib/utils.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -51,7 +51,7 @@
 		if (ev.isComposing || busy) return;
 		// later: the same key would close the question
 		if (ev.key === 'Escape') long && changed ? setTimeout(() => (asking = true)) : close();
-		else if (ev.key === 'Enter' && (!long || ev.ctrlKey || ev.metaKey)) {
+		else if ((ev.key === 'Enter' && !long) || (['Enter', 's'].includes(ev.key) && (ev.ctrlKey || ev.metaKey))) {
 			ev.preventDefault();
 			done();
 		}

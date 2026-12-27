@@ -2,7 +2,7 @@
 	import './layout.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { ModeWatcher } from 'mode-watcher';
+	import { ModeWatcher, theme } from 'mode-watcher';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -20,6 +20,7 @@
 	let { children } = $props();
 	const docs = $derived(page.url.pathname.startsWith('/docs'));
 	const settings = $derived(page.url.pathname.startsWith('/settings'));
+	const settingsTitle = $derived(data.upgrade ? `Settings, PXEChamp ${data.upgrade.version} is out` : 'Settings');
 
 	// the main pages as links next to the logo, docs and settings as buttons on the right
 	const mainPages = [
@@ -45,14 +46,22 @@
 
 <!-- the link in a tab that is open already loads nothing anew -->
 <svelte:window onhashchange={takeCode} />
+
+<!-- the friends of the theme Weeb, loaded only with it -->
+{#snippet friends()}
+	{#if theme.current === 'weeb'}
+		{#await import('#lib/weeb/Weeb.svelte') then { default: Weeb }}<Weeb />{/await}
+	{/if}
+{/snippet}
+
 <ModeWatcher />
 <Toaster />
 
 <Tooltip.Provider>
 	{#if needsSetup()}
-		<main class="p-6">{#key setupCode}<Setup link={setupCode} />{/key}</main>
+		<main class="p-6">{#key setupCode}<Setup link={setupCode}>{@render friends()}</Setup>{/key}</main>
 	{:else if needsLogin()}
-		<main class="p-6"><Login /></main>
+		<main class="p-6"><Login>{@render friends()}</Login></main>
 	{:else if data.auth}
 		<!-- the same width on every page, so the header stays put -->
 		<main class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
@@ -100,15 +109,18 @@
 						variant={settings ? 'secondary' : 'outline'}
 						size="icon"
 						href="/settings"
-						title="Settings"
-						aria-label="Settings"
+						title={settingsTitle}
+						aria-label={settingsTitle}
 						aria-current={settings ? 'page' : undefined}
+						class="relative"
 					>
 						<SettingsIcon />
+						{#if data.upgrade}<span class="bg-primary absolute top-0.5 right-0.5 size-2 rounded-full"></span>{/if}
 					</Button>
 				</div>
 			</header>
 
+			{@render friends()}
 			{@render children()}
 		</main>
 	{/if}

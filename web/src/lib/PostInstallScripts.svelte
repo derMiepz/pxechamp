@@ -24,7 +24,17 @@
 
 	// scripts: those of GET /install/defaults, reload gets them anew
 	let { scripts = [], reload } = $props();
-	const firstLines = { script: '#!/bin/sh\n', 'cloud-init': '#cloud-config\n' };
+	const firstLines = {
+		script: `#!/bin/sh
+# Runs once as root, at the first start of the new system.
+# $DISTRO: debian, ubuntu, almalinux or rocky
+# $DISTRO_VERSION: 13, 26.04, 10 ...
+# $PKG_MANAGER: apt or dnf
+# $INSTALL_USER, $INSTALL_HOSTNAME, $PXECHAMP_URL
+
+`,
+		'cloud-init': '#cloud-config\n'
+	};
 	const placeholders = {
 		script: '#!/bin/sh\napt-get update\napt-get install -y htop',
 		'cloud-init': '#cloud-config\npackages: [htop]'
@@ -55,16 +65,27 @@
 		form.type = type;
 		delete errors.text;
 	}
-	async function save(ev) {
-		ev.preventDefault();
+	async function save(stay) {
+		if (busy || !dirty) return;
 		busy = true;
-		const refused = await submit(() => (id ? api.put(`/install/scripts/${id}`, form) : api.post('/install/scripts', { ...form, always: true })));
-		busy = false;
+		const sent = $state.snapshot(form);
+		const refused = await submit(() => (id ? api.put(`/install/scripts/${id}`, sent) : api.post('/install/scripts', { ...sent, always: true })));
 		errors = refused ?? {};
-		if (refused) return focusError(element);
-		await reload();
-		open = false;
-		toast.success('Script saved');
+		if (!refused) {
+			await reload();
+			id ||= scripts.find((s) => s.name === sent.name.trim())?.id ?? '';
+			before = JSON.stringify(sent);
+			open = stay;
+			toast.success('Script saved');
+		}
+		busy = false;
+		if (refused) focusError(element);
+	}
+	// Ctrl+S saves and goes on, instead of the dialog of the browser
+	function onkeydown(ev) {
+		if (!open || ev.key.toLowerCase() !== 's' || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey) return;
+		ev.preventDefault();
+		save(true);
 	}
 	async function setAlways(s, always) {
 		await run(() => api.put(`/install/scripts/${s.id}`, { always }));
@@ -81,6 +102,8 @@
 		await reload();
 	};
 </script>
+
+<svelte:window {onkeydown} />
 
 {#snippet addButton()}<Button onclick={() => edit()}><PlusIcon /> Add script</Button>{/snippet}
 
@@ -158,7 +181,7 @@
 			element?.querySelector(id ? 'textarea, .cm-content' : 'input').focus();
 		}}
 	>
-		<form novalidate onsubmit={save} bind:this={element} class="flex min-w-0 flex-col gap-4">
+		<form novalidate onsubmit={(ev) => (ev.preventDefault(), save(false))} bind:this={element} class="flex min-w-0 flex-col gap-4">
 			<Dialog.Header>
 				<Dialog.Title>{id ? 'Edit script' : 'Add script'}</Dialog.Title>
 			</Dialog.Header>

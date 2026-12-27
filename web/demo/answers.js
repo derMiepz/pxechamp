@@ -1,7 +1,7 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { fillMachines, images, isos, keymaps, keys, messages, scripts, shellFiles, sizes } from './made-up.js';
+import { fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const now = () => new Date().toISOString();
@@ -38,9 +38,11 @@ class Server {
 		const { versions, signed, ...state } = structuredClone(start);
 		this.state = state;
 		this.versions = versions;
-		Object.assign(state, { free: 61.4e9, total: 124e9, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
+		Object.assign(state, { free: 61.4e9, total: 124e9, logs: 1.3e6, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
 		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
 		Object.assign(state.settings, { menu_timeout: 30 });
+		state.build.version = '1.4.1';
+		this.newer = { version: '1.4.2', url: 'https://github.com/wubbl0rz/pxechamp/releases', by: 'web', command: '', busy: false, error: '' };
 		for (const e of state.images) {
 			e.secure_boot = signed.includes(e.id);
 			const on = images[e.id];
@@ -218,7 +220,7 @@ async function sshKey({ key, name }) {
 }
 
 // what a token may do (tokenRoutes in tokens.go): the first ones read, the others need one that controls
-const reads = ['GET /api/v1/machines', 'GET /api/v1/machines/{mac}', 'GET /api/v1/machines/{mac}/log', 'GET /api/v1/images', 'GET /api/v1/events'];
+const reads = ['GET /api/v1/machines', 'GET /api/v1/machines/{mac}', 'GET /api/v1/machines/{mac}/log', 'GET /api/v1/machines/{mac}/logs/{log}', 'GET /api/v1/images', 'GET /api/v1/events'];
 const controls = ['PUT /api/v1/machines/{mac}', 'POST /api/v1/machines/{mac}/now', 'POST /api/v1/machines/{mac}/restart', 'POST /api/v1/machines/{mac}/wake', 'POST /api/v1/images/{id}/update', 'POST /api/v1/images/update'];
 function admit(s, token, route) {
 	const t = s.tokens.find((t) => t.token === token && !(Date.parse(t.expires_at) <= Date.now()));
@@ -278,7 +280,7 @@ const routes = {
 		if (!s.tokens.some((t) => t.id === +id)) throw new Problem(404, 'no such token');
 		s.tokens = s.tokens.filter((t) => t.id !== +id);
 	},
-	'GET /api/state': ({ state: { images, isos, plugins, ...rest } }) => rest,
+	'GET /api/state': ({ newer, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases ? newer : null }),
 	'GET /api/v1/images': ({ state: { images, isos, plugins } }) => ({ images, isos, plugins }),
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
@@ -307,6 +309,19 @@ const routes = {
 		m.see(null);
 	},
 	'GET /api/v1/machines/{mac}/log': (s, { mac }) => s.machine(mac).log,
+	'GET /api/v1/machines/{mac}/logs/{log}': (s, { mac, log }) => {
+		if (!s.machine(mac).logs[log]) throw new Problem(404, 'this log is deleted');
+		return s.machine(mac).logs[log];
+	},
+	'GET /api/log': () => serverLog(),
+	'DELETE /api/logs': (s) => {
+		for (const m of s.machines) {
+			m.log = [];
+			m.logs = {};
+			for (const b of m.boots) delete b.log;
+		}
+		s.state.logs = 0;
+	},
 	'GET /api/clients/{mac}/messages': (s, { mac }) => messages(s.machine(mac)),
 	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
 		const m = s.machine(mac), t = next ? s.target(next) : null;
@@ -372,6 +387,15 @@ const routes = {
 		const name = body.interface || 'eth0';
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);
+	},
+	'POST /api/upgrade': (s) => {
+		if (!s.newer || s.newer.busy) throw new Problem(409, s.newer ? 'the upgrade runs already' : 'there is no newer release');
+		s.newer = { ...s.newer, busy: true };
+		setTimeout(() => {
+			s.state.build.version = s.newer.version;
+			s.newer = null;
+			s.send('images', null);
+		}, 5000);
 	},
 	'POST /api/splash': async (s, p, file) => {
 		const url = URL.createObjectURL(file), image = await createImageBitmap(file).catch(() => null);
