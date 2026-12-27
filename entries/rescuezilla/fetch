@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs in the initramfs, with the network up. Ubuntu itself can only load the whole ISO, into a
+# file system of at most half of the RAM: this loads what is needed of it, into nearly all RAM.
+[ "$1" = prereqs ] && exit
+url=$(sed 's/.* fetch=//; s/ .*//' /proc/cmdline)
+mkdir /net
+mount -t tmpfs -o size=95% tmpfs /net
+mkdir /net/casper
+if ! wget "$url" -O /net/casper/filesystem.squashfs; then
+	. /scripts/functions
+	panic "Rescuezilla did not load: it needs 2.5 GB of RAM, this machine has $(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo) MiB"
+fi
+echo LIVEMEDIA=/net >>/conf/param.conf

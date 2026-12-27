@@ -1,0 +1,15 @@
+{
+ "tag_name": "v13.02+2.4.2",
+ "assets": [
+  {
+   "name": "systemrescue+zfs-13.02+2.4.4-amd64.iso",
+   "browser_download_url": "https://github.com/nchevsky/systemrescue-zfs/releases/download/v13.02%2B2.4.2/systemrescue%2Bzfs-13.02%2B2.4.4-amd64.iso",
+   "digest": "sha256:3e7ee1d70f5718349ee2551262293ca829e3ac05d6a0955e714312f4ac0ac1c7"
+  },
+  {
+   "name": "systemrescue+zfs-13.02+2.4.4-amd64.iso.sha256",
+   "browser_download_url": "https://github.com/nchevsky/systemrescue-zfs/releases/download/v13.02%2B2.4.2/systemrescue%2Bzfs-13.02%2B2.4.4-amd64.iso.sha256",
+   "digest": "sha256:e922939a334af48b0917b7f4e9658fb26afafe1d9f254af71b63d6aeaea77a06"
+  }
+ ]
+}

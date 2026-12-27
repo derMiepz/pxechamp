@@ -1,0 +1,13 @@
+name: Manjaro
+category: install
+tags: [linux, desktop, live]
+arch: [bios, efi]
+keys: [manjaro.asc]
+size: 5500000000
+extract: [boot/vmlinuz-x86_64, boot/initramfs-x86_64.img, manjaro/x86_64/*.sfs]
+screen: graphical
+boot:
+  kernel: boot/vmlinuz-x86_64
+  # http goes over the script of the initramfs that copies the file systems once more in RAM
+  initrd: [boot/initramfs-x86_64.img, {file: http, as: /hooks/miso_pxe_http, mode: 755}]
+  cmdline: misobasedir=manjaro ip=dhcp BOOTIF=01-${netX/mac:hexhyp} miso_http_srv={{.URL}}/ driver=free nouveau.modeset=1 i915.modeset=1 radeon.modeset=1

@@ -1,0 +1,18 @@
+name: Hardware test
+category: tools
+arch: [bios, efi]
+# SystemRescue with the test as its autorun script. memcheck goes over the hook of its initramfs
+# for ISOs booted with memdisk, which this is none of. nomdlvm: leave the disks alone.
+uses: systemrescue
+screen: yes
+boot:
+  kernel: sysresccd/boot/x86_64/vmlinuz
+  initrd: [sysresccd/boot/x86_64/sysresccd.img, {file: memcheck, as: /hooks/memdisk, mode: 755}]
+  cmdline: archisobasedir=sysresccd ip=dhcp archiso_http_srv={{.URL}}/ checksum nomdlvm ar_source={{.URL}} ar_attempts=5 hwtest.mac=${netX/mac}
+options:
+  - {name: 1 min, args: hwtest.minutes=1}
+  - {name: 5 min, args: hwtest.minutes=5}
+  - {name: 20 min, args: hwtest.minutes=20, default: true} # autorun has the same default
+  - {name: 1 h, args: hwtest.minutes=60}
+  - {name: 8 h, args: hwtest.minutes=480}
+  - {name: Info only, args: hwtest.minutes=0}

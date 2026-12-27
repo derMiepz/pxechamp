@@ -1,0 +1,561 @@
+/*
+	Color themes after editors and apps, picked in the settings (mode-watcher sets data-theme on <html>,
+	'' = the defaults; the list is in prefs.svelte.js).
+	Each one has a light and a dark half, the mode (light/dark/system) stays mode-watcher's.
+	Selectors start with :root so they beat the defaults in layout.css no matter the order;
+	.dark adds one more class, so the dark half wins in dark mode.
+
+	Mapping from the originals: background = window/side panels, card = editor area,
+	primary = the main button, ring = focus color, chart-1..5 = blue, green, yellow, red, purple.
+	muted is the hover/selected tone (toggles, outline buttons, table rows, on cards and in dialogs):
+	it must differ from background, card and popover, so mostly a see-through tint.
+	warning/success: the theme's own warning and success colors; Claude has none, it keeps the defaults.
+	Where an original is too pale for small text on its light cards (Ayu Light, Catppuccin Latte's
+	yellow) it's darkened to about the defaults' contrast (amber-600 on white, ~3.2:1). Zed One Light
+	takes its syntax orange (number/boolean #ad6e25): its warning #a48819 reads olive as text.
+	border must still show on bg-muted/50 (card footers, like the one with Save in the settings).
+
+	Sources:
+	  Champ         the Champ products' own "Champion Belt" (from DomainChamp): gold on black leather (dark),
+	                on ivory (light). Primary is the logo's gold (#e8b020, Logo.svelte); links in bronze on
+	                light, the gold is too pale for text there. Error rose and warning orange, to keep both
+	                apart from the gold.
+	  JetBrains     intellij-community platform-resources/themes/islands/ManyIslands{Dark,Light}.theme.json
+	  VS Code       vscode extensions/theme-defaults/themes/{dark,light}_modern.json
+	  VS Code 2026  vscode extensions/theme-defaults/themes/2026-{dark,light}.json
+	  Claude        claude.ai's own CSS variables (--cds-surface-*, --cds-text-*), terracotta from the
+	                tweakcn "claude" preset (whose warm browns don't match claude.ai anymore)
+	  GitHub        @primer/primitives dist/css/functional/themes/{dark,light}.css (background =
+	                bgColor-muted/-inset, card = bgColor-default, so the boxes stand out)
+	  Catppuccin    catppuccin/palette palette.json "latte" / "mocha"
+	  Zed           zed assets/themes/one/one.json "One Light" / "One Dark"
+	  Zed (Ayu)     zed assets/themes/ayu/ayu.json "Ayu Mirage" / "Ayu Light"
+*/
+
+/* the sidebar isn't used, it just follows the theme */
+:root[data-theme]:not([data-theme='']) {
+	--sidebar: var(--card);
+	--sidebar-foreground: var(--card-foreground);
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: var(--primary-foreground);
+	--sidebar-accent: var(--accent);
+	--sidebar-accent-foreground: var(--accent-foreground);
+	--sidebar-border: var(--border);
+	--sidebar-ring: var(--ring);
+}
+
+/* --- Champ: Champion Belt, the theme of all Champ products, primary is the logo's gold --- */
+:root[data-theme='champ'] {
+	--radius: 0.5rem;
+	--background: #f3eee3;
+	--foreground: #231c12;
+	--card: #fdfaf3;
+	--card-foreground: #231c12;
+	--popover: #fdfaf3;
+	--popover-foreground: #231c12;
+	--primary: #e8b020;
+	--primary-foreground: #1a1408;
+	--secondary: #e9e1cf;
+	--secondary-foreground: #231c12;
+	--muted: #5a3f0a14;
+	--muted-foreground: #6e6455;
+	--accent: #fcefc9;
+	--accent-foreground: #231c12;
+	--destructive: #be123c;
+	--warning: #b45309;
+	--link: #8a6414;
+	--success: #2f7d3a;
+	--border: #ddd2bc;
+	--input: #d3c8b3;
+	--ring: #e8b020;
+	--chart-1: #2f6fb0;
+	--chart-2: #2f7d3a;
+	--chart-3: #b8860b;
+	--chart-4: #be123c;
+	--chart-5: #7a4fb0;
+}
+:root[data-theme='champ'].dark {
+	--background: #15120e;
+	--foreground: #ede4d3;
+	--card: #1f1a14;
+	--card-foreground: #ede4d3;
+	--popover: #26201a;
+	--popover-foreground: #ede4d3;
+	--primary: #e8b020;
+	--primary-foreground: #1a1408;
+	--link: #e8b020;
+	--secondary: #2c251c;
+	--secondary-foreground: #ede4d3;
+	--muted: #f5e6c814;
+	--muted-foreground: #a39780;
+	--accent: #3b2e17;
+	--accent-foreground: #ede4d3;
+	--destructive: #f43f5e;
+	--warning: #fb923c;
+	--success: #6fbf73;
+	--border: #3a3226;
+	--input: #463c2e;
+	--ring: #e8b020;
+	--chart-1: #6ea8d9;
+	--chart-2: #6fbf73;
+	--chart-3: #e8b020;
+	--chart-4: #f43f5e;
+	--chart-5: #a98bd6;
+}
+
+/* --- JetBrains: Islands Light / Islands Dark --- */
+:root[data-theme='jetbrains'] {
+	--radius: 0.75rem;
+	--background: #e9eaee;
+	--foreground: #000000;
+	--card: #ffffff;
+	--card-foreground: #000000;
+	--popover: #ffffff;
+	--popover-foreground: #000000;
+	--primary: #3871e1;
+	--primary-foreground: #ffffff;
+	--secondary: #e9eaee;
+	--secondary-foreground: #000000;
+	--muted: #00000010;
+	--muted-foreground: #5f6269;
+	--accent: #e3ebfe;
+	--accent-foreground: #000000;
+	--destructive: #c54e58;
+	--warning: #a56906;
+	--success: #338555;
+	--border: #d1d3d9;
+	--input: #d1d3d9;
+	--ring: #3871e1;
+	--chart-1: #3871e1;
+	--chart-2: #338555;
+	--chart-3: #c28013;
+	--chart-4: #c54e58;
+	--chart-5: #a894f6;
+}
+:root[data-theme='jetbrains'].dark {
+	--background: #26282c;
+	--foreground: #d1d3d9;
+	--card: #191a1c;
+	--card-foreground: #d1d3d9;
+	--popover: #26282c;
+	--popover-foreground: #d1d3d9;
+	--primary: #3871e1;
+	--primary-foreground: #ffffff;
+	--secondary: #33353b;
+	--secondary-foreground: #d1d3d9;
+	--muted: #33353b;
+	--muted-foreground: #9fa2a8;
+	--accent: #233558;
+	--accent-foreground: #d1d3d9;
+	--destructive: #f57e84;
+	--warning: #d59637;
+	--success: #6db083;
+	--border: #40434a;
+	--input: #40434a;
+	--ring: #3871e1;
+	--chart-1: #71a1fe;
+	--chart-2: #6db083;
+	--chart-3: #d59637;
+	--chart-4: #f57e84;
+	--chart-5: #a894f6;
+}
+
+/* --- VS Code: Light Modern / Dark Modern --- */
+:root[data-theme='vscode'] {
+	--radius: 0.25rem;
+	--background: #f8f8f8;
+	--foreground: #3b3b3b;
+	--card: #ffffff;
+	--card-foreground: #3b3b3b;
+	--popover: #f8f8f8;
+	--popover-foreground: #3b3b3b;
+	--primary: #005fb8;
+	--primary-foreground: #ffffff;
+	--secondary: #e5e5e5;
+	--secondary-foreground: #3b3b3b;
+	--muted: #00000010;
+	--muted-foreground: #717171;
+	--accent: #e8e8e8;
+	--accent-foreground: #3b3b3b;
+	--destructive: #e51400;
+	--warning: #bf8803;
+	--success: #388a34;
+	--border: #d4d4d4;
+	--input: #cecece;
+	--ring: #005fb8;
+	--chart-1: #005fb8;
+	--chart-2: #388a34;
+	--chart-3: #bf8803;
+	--chart-4: #e51400;
+	--chart-5: #652d90;
+}
+:root[data-theme='vscode'].dark {
+	--background: #181818;
+	--foreground: #cccccc;
+	--card: #1f1f1f;
+	--card-foreground: #cccccc;
+	--popover: #202020;
+	--popover-foreground: #cccccc;
+	--primary: #0078d4;
+	--primary-foreground: #ffffff;
+	--secondary: #313131;
+	--secondary-foreground: #cccccc;
+	--muted: #2b2b2b;
+	--muted-foreground: #9d9d9d;
+	--accent: #2a2d2e;
+	--accent-foreground: #ffffff;
+	--destructive: #f85149;
+	--warning: #cca700;
+	--success: #89d185;
+	--border: #3c3c3c;
+	--input: #3c3c3c;
+	--ring: #0078d4;
+	--chart-1: #4daafc;
+	--chart-2: #89d185;
+	--chart-3: #cca700;
+	--chart-4: #f85149;
+	--chart-5: #b180d7;
+}
+
+/* --- VS Code 2026: Light 2026 / Dark 2026 (charts from its own charts.* colors) --- */
+:root[data-theme='vscode-2026'] {
+	--radius: 0.375rem;
+	--background: #fafafd;
+	--foreground: #202020;
+	--card: #ffffff;
+	--card-foreground: #202020;
+	--popover: #fafafd;
+	--popover-foreground: #202020;
+	--primary: #0069cc;
+	--primary-foreground: #ffffff;
+	--secondary: #eaeaea;
+	--secondary-foreground: #202020;
+	--muted: #00000014;
+	--muted-foreground: #606060;
+	--accent: #00000014;
+	--accent-foreground: #202020;
+	--destructive: #ad0707;
+	--warning: #d18616;
+	--success: #388a34;
+	--border: #dcdddf;
+	--input: #d8d8d8;
+	--ring: #0069cc;
+	--chart-1: #1a5cff;
+	--chart-2: #388a34;
+	--chart-3: #d18616;
+	--chart-4: #ad0707;
+	--chart-5: #652d90;
+}
+:root[data-theme='vscode-2026'].dark {
+	--background: #191a1b;
+	--foreground: #bfbfbf;
+	--card: #121314;
+	--card-foreground: #bfbfbf;
+	--popover: #202122;
+	--popover-foreground: #bfbfbf;
+	--primary: #297aa0;
+	--primary-foreground: #ffffff;
+	--secondary: #2a2b2c;
+	--secondary-foreground: #cccccc;
+	--muted: #2a2b2c;
+	--muted-foreground: #8c8c8c;
+	--accent: #ffffff14;
+	--accent-foreground: #cccccc;
+	--destructive: #f48771;
+	--warning: #e0b97f;
+	--success: #86cf86;
+	--border: #333536;
+	--input: #333536;
+	--ring: #3994bc;
+	--chart-1: #57a3f8;
+	--chart-2: #86cf86;
+	--chart-3: #e0b97f;
+	--chart-4: #ef8773;
+	--chart-5: #ad80d7;
+}
+
+/* --- Claude (tweakcn preset) --- */
+:root[data-theme='claude'] {
+	/* from claude.ai's CSS (2026): --cds-surface-1 #fff as page, the sidebar #fafafa as cards,
+	   text #000000e6 / #0009 and border #00000014 flattened onto white; primary = terracotta */
+	--radius: 0.5rem;
+	--background: #ffffff;
+	--foreground: #1a1a1a;
+	--card: #fafafa;
+	--card-foreground: #1a1a1a;
+	--popover: #ffffff;
+	--popover-foreground: #1a1a1a;
+	--primary: #c96442;
+	--primary-foreground: #ffffff;
+	--secondary: #0000000f;
+	--secondary-foreground: #1a1a1a;
+	--muted: #0000000f;
+	--muted-foreground: #666666;
+	--accent: #0000000f;
+	--accent-foreground: #1a1a1a;
+	--destructive: #b42318;
+	--border: #dedede;
+	--input: #dcdcdc;
+	--ring: #c96442;
+	--chart-1: #b05730;
+	--chart-2: #9c87f5;
+	--chart-3: #ded8c4;
+	--chart-4: #dbd3f0;
+	--chart-5: #b4552d;
+}
+:root[data-theme='claude'].dark {
+	/* from claude.ai's CSS (2026): --cds-surface-1 #191919 as page, the sidebar #1f1f1f as cards,
+	   --cds-surface-popover #303030, text #ffffffed / #ffffff91 flattened onto the page */
+	--background: #191919;
+	--foreground: #f0f0f0;
+	--card: #1f1f1f;
+	--card-foreground: #f0f0f0;
+	--popover: #303030;
+	--popover-foreground: #f0f0f0;
+	--primary: #d97757;
+	--primary-foreground: #ffffff;
+	--secondary: #ffffff14;
+	--secondary-foreground: #f0f0f0;
+	--muted: #ffffff14;
+	--muted-foreground: #9c9c9c;
+	--accent: #ffffff14;
+	--accent-foreground: #f0f0f0;
+	--destructive: #ef4444;
+	--border: #3a3a3a;
+	--input: #404040;
+	--ring: #d97757;
+	--chart-1: #b05730;
+	--chart-2: #9c87f5;
+	--chart-3: #ded8c4;
+	--chart-4: #dbd3f0;
+	--chart-5: #b4552d;
+}
+
+/* --- GitHub: Light Default / Dark Default (Primer), primary = the green button --- */
+:root[data-theme='github'] {
+	--radius: 0.375rem;
+	--background: #f6f8fa;
+	--foreground: #1f2328;
+	--card: #ffffff;
+	--card-foreground: #1f2328;
+	--popover: #ffffff;
+	--popover-foreground: #1f2328;
+	--primary: #1f883d;
+	--primary-foreground: #ffffff;
+	--secondary: #f6f8fa;
+	--secondary-foreground: #1f2328;
+	--muted: #818b981f;
+	--muted-foreground: #59636e;
+	--accent: #818b981f;
+	--accent-foreground: #1f2328;
+	--destructive: #d1242f;
+	--warning: #9a6700;
+	--success: #1a7f37;
+	--border: #d1d9e0;
+	--input: #d1d9e0;
+	--ring: #0969da;
+	--chart-1: #0969da;
+	--chart-2: #1a7f37;
+	--chart-3: #9a6700;
+	--chart-4: #d1242f;
+	--chart-5: #8250df;
+}
+:root[data-theme='github'].dark {
+	--background: #010409;
+	--foreground: #f0f6fc;
+	--card: #0d1117;
+	--card-foreground: #f0f6fc;
+	--popover: #151b23;
+	--popover-foreground: #f0f6fc;
+	--primary: #238636;
+	--primary-foreground: #ffffff;
+	--secondary: #212830;
+	--secondary-foreground: #f0f6fc;
+	--muted: #656c7633;
+	--muted-foreground: #9198a1;
+	--accent: #656c7633;
+	--accent-foreground: #f0f6fc;
+	--destructive: #f85149;
+	--warning: #d29922;
+	--success: #3fb950;
+	--border: #3d444d;
+	--input: #3d444d;
+	--ring: #1f6feb;
+	--chart-1: #4493f8;
+	--chart-2: #3fb950;
+	--chart-3: #d29922;
+	--chart-4: #f85149;
+	--chart-5: #ab7df8;
+}
+
+/* --- Catppuccin: Latte / Mocha, primary = mauve. Like the style guide: base for the main
+   areas (cards, dialogs), mantle around them (page), surface0/1 for hovers and lines --- */
+:root[data-theme='catppuccin'] {
+	--radius: 0.5rem;
+	--background: #e6e9ef;
+	--foreground: #4c4f69;
+	--card: #eff1f5;
+	--card-foreground: #4c4f69;
+	--popover: #eff1f5;
+	--popover-foreground: #4c4f69;
+	--primary: #8839ef;
+	--primary-foreground: #eff1f5;
+	--secondary: #ccd0da;
+	--secondary-foreground: #4c4f69;
+	--muted: #ccd0da;
+	--muted-foreground: #6c6f85;
+	--accent: #ccd0da;
+	--accent-foreground: #4c4f69;
+	--destructive: #d20f39;
+	--warning: #b77418;
+	--success: #40a02b;
+	--border: #bcc0cc;
+	--input: #acb0be;
+	--ring: #8839ef;
+	--chart-1: #1e66f5;
+	--chart-2: #40a02b;
+	--chart-3: #df8e1d;
+	--chart-4: #d20f39;
+	--chart-5: #8839ef;
+}
+:root[data-theme='catppuccin'].dark {
+	--background: #181825;
+	--foreground: #cdd6f4;
+	--card: #1e1e2e;
+	--card-foreground: #cdd6f4;
+	--popover: #1e1e2e;
+	--popover-foreground: #cdd6f4;
+	--primary: #cba6f7;
+	--primary-foreground: #11111b;
+	--secondary: #313244;
+	--secondary-foreground: #cdd6f4;
+	--muted: #313244;
+	--muted-foreground: #a6adc8;
+	--accent: #313244;
+	--accent-foreground: #cdd6f4;
+	--destructive: #f38ba8;
+	--warning: #f9e2af;
+	--success: #a6e3a1;
+	--border: #45475a;
+	--input: #585b70;
+	--ring: #cba6f7;
+	--chart-1: #89b4fa;
+	--chart-2: #a6e3a1;
+	--chart-3: #f9e2af;
+	--chart-4: #f38ba8;
+	--chart-5: #cba6f7;
+}
+
+/* --- Zed (default): One Light / One Dark, same mapping as Ayu below --- */
+:root[data-theme='zed'] {
+	--radius: 0.375rem;
+	--background: #fafafa;
+	--foreground: #242529;
+	--card: #ebebec;
+	--card-foreground: #242529;
+	--popover: #ebebec;
+	--popover-foreground: #242529;
+	--primary: #5c78e2;
+	--primary-foreground: #ffffff;
+	--secondary: #dfdfe0;
+	--secondary-foreground: #242529;
+	--muted: #dfdfe0;
+	--muted-foreground: #58585a;
+	--accent: #dfdfe0;
+	--accent-foreground: #242529;
+	--destructive: #d36151;
+	--warning: #ad6e25;
+	--success: #669f59;
+	--border: #c9c9ca;
+	--input: #c9c9ca;
+	--ring: #5c78e2;
+	--chart-1: #5c78e2;
+	--chart-2: #669f59;
+	--chart-3: #a48819;
+	--chart-4: #d36151;
+	--chart-5: #950095;
+}
+:root[data-theme='zed'].dark {
+	--background: #282c33;
+	--foreground: #dce0e5;
+	--card: #2f343e;
+	--card-foreground: #dce0e5;
+	--popover: #2f343e;
+	--popover-foreground: #dce0e5;
+	--primary: #74ade8;
+	--primary-foreground: #282c33;
+	--secondary: #363c46;
+	--secondary-foreground: #dce0e5;
+	--muted: #363c46;
+	--muted-foreground: #a9afbc;
+	--accent: #363c46;
+	--accent-foreground: #dce0e5;
+	--destructive: #d07277;
+	--warning: #dec184;
+	--success: #a1c181;
+	--border: #464b57;
+	--input: #464b57;
+	--ring: #74ade8;
+	--chart-1: #74ade8;
+	--chart-2: #a1c181;
+	--chart-3: #dec184;
+	--chart-4: #d07277;
+	--chart-5: #c678dd;
+}
+
+/* --- Ayu (Zed): Ayu Light / Ayu Mirage, accent blue like Zed (chart-5 = its cyan); value 'ayu', label Zed (Ayu) --- */
+:root[data-theme='ayu'] {
+	--radius: 0.375rem;
+	--background: #fcfcfc;
+	--foreground: #5c6166;
+	--card: #ececed;
+	--card-foreground: #5c6166;
+	--popover: #ececed;
+	--popover-foreground: #5c6166;
+	--primary: #3b9ee5;
+	--primary-foreground: #ffffff;
+	--secondary: #dfe0e1;
+	--secondary-foreground: #5c6166;
+	--muted: #dfe0e1;
+	--muted-foreground: #8b8e92;
+	--accent: #dfe0e1;
+	--accent-foreground: #5c6166;
+	--destructive: #c9605f;
+	--warning: #a67732;
+	--success: #688c03;
+	--border: #cfd1d2;
+	--input: #cfd1d2;
+	--ring: #3b9ee5;
+	--chart-1: #3b9ee5;
+	--chart-2: #85b304;
+	--chart-3: #f1ad49;
+	--chart-4: #ef7271;
+	--chart-5: #4dbf99;
+}
+:root[data-theme='ayu'].dark {
+	--background: #242835;
+	--foreground: #cccac2;
+	--card: #353944;
+	--card-foreground: #cccac2;
+	--popover: #353944;
+	--popover-foreground: #cccac2;
+	--primary: #72cffe;
+	--primary-foreground: #242835;
+	--secondary: #43464f;
+	--secondary-foreground: #cccac2;
+	--muted: #43464f;
+	--muted-foreground: #9a9a98;
+	--accent: #43464f;
+	--accent-foreground: #cccac2;
+	--destructive: #f18779;
+	--warning: #fecf72;
+	--success: #d5fe80;
+	--border: #53565d;
+	--input: #53565d;
+	--ring: #72cffe;
+	--chart-1: #72cffe;
+	--chart-2: #d5fe80;
+	--chart-3: #fecf72;
+	--chart-4: #f18779;
+	--chart-5: #95e5cb;
+}

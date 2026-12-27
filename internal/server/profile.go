@@ -1,0 +1,150 @@
+package server
+
+import (
+	"cmp"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+// profile is what is known of a machine for good, in the database as JSON.
+type profile struct {
+	Name  string `json:",omitempty"` // its own one, from the web UI
+	Notes string `json:",omitempty"`
+
+	ID     string   `json:",omitempty"` // of its firmware, "" = not certain (readMachine)
+	MACs   []string `json:",omitempty"` // of its other network cards that it booted from
+	Shared bool     `json:",omitempty"` // another machine has the same ID, so that says nothing
+
+	Boots     []bootedImage `json:",omitempty"` // before the last one, the newest first
+	Installed *installedOS  `json:",omitempty"` // by Quick install
+	Hardware  *hardware     `json:",omitempty"`
+}
+
+type bootedImage struct {
+	Entry, Result string
+	At            int64
+}
+
+type installedOS struct {
+	System, Hostname string
+	At               int64
+}
+
+const (
+	maxMACs  = 8 // of one machine
+	maxBoots = 4 // and the last one
+)
+
+// remember puts the last boot into the history, before next starts. The same again is no news, and a submenu
+// is no boot of its own: the label of its choice begins with it.
+func (c *client) remember(next string) {
+	if c.LastEntry != "" && !strings.HasPrefix(next, c.LastEntry) {
+		c.Boots = slices.Insert(c.Boots, 0, bootedImage{c.LastEntry, c.LastResult, c.LastAt})
+		c.Boots = c.Boots[:min(len(c.Boots), maxBoots)]
+	}
+}
+
+type detailsJSON struct {
+	Boots     []lastJSON     `json:"boots"` // before the last one
+	Installed *installedJSON `json:"installed"`
+	Hardware  *hardwareJSON  `json:"hardware"`
+}
+
+type installedJSON struct {
+	System   string     `json:"system"`
+	Hostname string     `json:"hostname"`
+	At       *time.Time `json:"at"`
+}
+
+type hardwareJSON struct {
+	At   *time.Time    `json:"at"`
+	Rows []hardwareRow `json:"rows"`
+}
+
+// handleClientDetails gives what only the page of a machine shows.
+func (app *webApp) handleClientDetails(w http.ResponseWriter, r *http.Request) {
+	cs := app.clients
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	c := cs.find(parseMAC(r.PathValue("mac")))
+	if c == nil {
+		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
+		return
+	}
+	d := detailsJSON{Boots: []lastJSON{}}
+	for _, b := range c.Boots {
+		d.Boots = append(d.Boots, lastJSON{Label: b.Entry, At: unixTime(b.At), Result: b.Result})
+	}
+	if i := c.Installed; i != nil {
+		d.Installed = &installedJSON{i.System, i.Hostname, unixTime(i.At)}
+	}
+	if h := c.Hardware; h != nil {
+		d.Hardware = &hardwareJSON{unixTime(h.At), h.Rows}
+	}
+	writeJSON(w, d)
+}
+
+// find returns the machine with this MAC, also when it booted from another card since. The caller holds mu.
+func (cs *clients) find(mac string) *client {
+	if c := cs.byMAC[mac]; c != nil || mac == "" {
+		return c
+	}
+	for _, c := range cs.byMAC {
+		if slices.Contains(c.MACs, mac) {
+			return c
+		}
+	}
+	return nil
+}
+
+// identify notes the ID that c told in the menu. A machine that was known by another card becomes c, so that all
+// that asks for the MAC of this boot finds it. A card that moved to another machine takes no history along.
+func (cs *clients) identify(c *client, id string) {
+	if c.ID != "" && c.ID != id {
+		if n := len(c.MACs); n > 0 { // the machine from before stays, with its other card
+			old := *c
+			old.MAC, old.MACs, old.maker, old.pass, old.log = c.MACs[n-1], c.MACs[:n-1], nil, nil, nil
+			if cs.byMAC[old.MAC] == nil {
+				cs.byMAC[old.MAC] = &old
+				cs.changed(old.MAC)
+			}
+			c.Next, c.Name, c.Notes = "", "", ""
+		}
+		c.Hostname, c.LastEntry, c.LastAt, c.LastResult, c.LastReason, c.hwTest = "", "", 0, "", "", nil
+		c.profile = profile{Name: c.Name, Notes: c.Notes}
+	}
+	c.ID = id
+	for _, o := range cs.byMAC {
+		if o == c || id == "" || o.ID != id || o.Shared || c.Shared || o.Name != "" && c.Name != "" && o.Name != c.Name {
+			continue
+		}
+		if cs.consoles.get(o.MAC).lives() { // both run at the same time
+			o.Shared, c.Shared = true, true
+			cs.changed(o.MAC)
+			break
+		}
+		cs.absorb(c, o)
+		break
+	}
+}
+
+// absorb: o is the same machine as c, which has just booted.
+func (cs *clients) absorb(c, o *client) {
+	macs := append(append(c.MACs, o.MACs...), o.MAC)
+	name, notes := cmp.Or(c.Name, o.Name), cmp.Or(c.Notes, o.Notes)
+	c.profile = o.profile
+	c.Name, c.Notes = name, notes
+	c.MACs = slices.DeleteFunc(macs, func(m string) bool { return m == c.MAC })
+	c.MACs = c.MACs[max(len(c.MACs)-maxMACs, 0):]
+	c.Hostname, c.Next, c.hwTest = cmp.Or(c.Hostname, o.Hostname), cmp.Or(c.Next, o.Next), cmp.Or(c.hwTest, o.hwTest)
+	if o.LastAt > c.LastAt {
+		c.LastEntry, c.LastAt, c.LastResult, c.LastReason = o.LastEntry, o.LastAt, o.LastResult, o.LastReason
+	}
+	if o.rebooted.After(c.rebooted) {
+		c.rebooted = o.rebooted
+	}
+	cs.consoles.close(o.MAC)
+	cs.drop(o.MAC)
+}

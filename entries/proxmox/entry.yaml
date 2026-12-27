@@ -1,0 +1,19 @@
+name: Proxmox VE
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+keys: [proxmox.asc]
+extract: [boot/linux26, boot/initrd.img]
+keep_download: proxmox.iso
+shim: efi/boot/bootx64.efi
+screen: graphical
+boot:
+  kernel: boot/linux26
+  initrd: [boot/initrd.img, {file: proxmox.iso, as: /proxmox.iso}]
+  # As in the ISO grub.cfg, plus root: without one the rootfs is a tmpfs, which takes half of the RAM
+  # left beside the initrd, too small for the ISO. The init mounts what is under /dev/. The installer
+  # copies the arguments into the installed system, but not this one (rootfstype=ramfs broke it).
+  cmdline: ro ramdisk_size=16777216 rw quiet splash=silent root=/dev/../proxmox.iso
+options:
+  - {name: Graphical installer, default: true}
+  - {name: Terminal installer, args: proxtui} # as in the ISO grub.cfg

@@ -1,0 +1,31 @@
+# Runs in the initramfs, in the place of the hook of archiso. That one loads only the live system, and the
+# installer needs the image it writes to the disk next to it. All of it goes into RAM, once.
+run_hook() {
+	mount_handler=pxechamp_mount
+}
+
+load() {
+	if ! curl -fL --create-dirs -o "$medium/arch/$arch/$1" "$(getarg archiso_http_srv)arch/$arch/$1"; then
+		echo "The system did not load. It goes into RAM: the guide of PXEChamp (entries) says how much it needs"
+		launch_interactive_shell
+	fi
+}
+
+pxechamp_mount() {
+	medium=/run/archiso/bootmnt
+	mount --mkdir -t tmpfs -o x-initrd.mount,size=90%,mode=0755 httpspace $medium
+	load airootfs.sfs
+	load omarchy-root.sfs.sha256
+	while read -r _ file; do # the image and what it adds for some hardware
+		load "${file#\*}"
+	done <"$medium/arch/$arch/omarchy-root.sfs.sha256"
+	load omarchy-try.sfs
+	if grep -q 0x10de /sys/bus/pci/devices/*/vendor; then # NVIDIA
+		load omarchy-try-nvidia-open.sfs
+	fi
+	archiso_mount_handler "$1"
+	# The installer looks for a disk behind what is mounted at this place, and gives up without one.
+	mkdir -p /run/archiso/httpspace
+	mount --move $medium /run/archiso/httpspace
+	mount --mkdir --bind /run/archiso/httpspace/arch $medium/arch
+}

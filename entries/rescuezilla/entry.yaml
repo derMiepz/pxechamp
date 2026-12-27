@@ -1,0 +1,12 @@
+name: Rescuezilla
+category: rescue
+arch: [bios, efi]
+size: 1700000000
+extract: [casper/vmlinuz, casper/initrd.lz, casper/filesystem.squashfs]
+shim: EFI/BOOT/BOOTx64.EFI
+screen: graphical
+boot:
+  kernel: casper/vmlinuz
+  # fetch goes over the script of the initramfs that looks for an ISO on the disks
+  initrd: [casper/initrd.lz, {file: fetch, as: /scripts/casper-premount/20iso_scan, mode: 755}]
+  cmdline: boot=casper ip=dhcp fetch={{.URL}}/casper/filesystem.squashfs fastboot fsck.mode=skip noprompt edd=on

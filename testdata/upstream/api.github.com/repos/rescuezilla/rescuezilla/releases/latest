@@ -1,0 +1,26 @@
+{
+ "tag_name": "2.6.2",
+ "body": "**Download the 64-bit version of the Rescuezilla 2.6.2 version: [rescuezilla-2.6.2-64bit.resolute.iso](https://github.com/rescuezilla/rescuezilla/releases/download/2.6.2/rescuezilla-2.6.2-64bit.resolute.iso)**",
+ "assets": [
+  {
+   "name": "rescuezilla-2.6.2-64bit.noble.iso",
+   "browser_download_url": "https://github.com/rescuezilla/rescuezilla/releases/download/2.6.2/rescuezilla-2.6.2-64bit.noble.iso",
+   "digest": "sha256:285db0af83213e2297490ca1cfd74ecd607c3b0a2f1d14e11a8412c0b71eea50"
+  },
+  {
+   "name": "rescuezilla-2.6.2-64bit.oracular.iso",
+   "browser_download_url": "https://github.com/rescuezilla/rescuezilla/releases/download/2.6.2/rescuezilla-2.6.2-64bit.oracular.iso",
+   "digest": "sha256:b34dd78e80104a4e3b8b7bd18dfec95ba3719e7919b12b06769c5285e5487664"
+  },
+  {
+   "name": "rescuezilla-2.6.2-64bit.questing.iso",
+   "browser_download_url": "https://github.com/rescuezilla/rescuezilla/releases/download/2.6.2/rescuezilla-2.6.2-64bit.questing.iso",
+   "digest": "sha256:3283cc24ac0c9a2ada5045a8182e5dd628cc5d5f59ae80fea5b6bd34bfb9043a"
+  },
+  {
+   "name": "rescuezilla-2.6.2-64bit.resolute.iso",
+   "browser_download_url": "https://github.com/rescuezilla/rescuezilla/releases/download/2.6.2/rescuezilla-2.6.2-64bit.resolute.iso",
+   "digest": "sha256:20dfdad31d3da56b8dd3978159721f19071916f65e123003a850fdecec85ae3f"
+  }
+ ]
+}

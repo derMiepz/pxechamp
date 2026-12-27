@@ -1,0 +1,7 @@
+name: Memtest86+
+category: tools
+arch: [bios, efi]
+rename: {mt86p_*_x86_64: memtest} # the name has the version in it
+extract: [memtest]
+boot:
+  kernel: memtest

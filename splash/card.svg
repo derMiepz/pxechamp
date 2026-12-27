@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="185" height="210" viewBox="0 0 185 210">
+	<!-- The card under the QR code in the boot menu (qr.go), drawn by scripts/splash.sh -->
+	<style>
+		@font-face { font-family: Geist; font-weight: 100 900; src: url(../web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) }
+	</style>
+	<rect width="185" height="210" rx="10" fill="#e5e7eb" />
+	<text x="92.5" y="197" text-anchor="middle" font-family="Geist" font-weight="500" font-size="14" fill="#101624">Open on your phone</text>
+</svg>

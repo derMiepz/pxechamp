@@ -1,0 +1,17 @@
+# Runs in the initramfs, in the place of the hook of miso. That one loads the file systems into RAM and
+# copies them there once more: this only loads them, 2 GB less.
+run_hook() {
+	mount_handler=pxechamp_mount
+}
+
+pxechamp_mount() {
+	mkdir -p /run/miso/bootmnt
+	mount -t tmpfs -o size=75%,mode=0755 httpspace /run/miso/bootmnt
+	for f in livefs mhwdfs desktopfs rootfs; do
+		if ! curl -fL --create-dirs -o "/run/miso/bootmnt/manjaro/$arch/$f.sfs" "${miso_http_srv}manjaro/$arch/$f.sfs"; then
+			echo "The system did not load. It goes into RAM: the guide of PXEChamp (entries) says how much it needs"
+			launch_interactive_shell
+		fi
+	done
+	miso_mount_handler "$1"
+}

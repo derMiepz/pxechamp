@@ -1,0 +1,13 @@
+name: Gentoo
+category: install
+tags: [linux, live]
+arch: [bios, efi]
+keys: [gentoo.asc]
+size: 1050000000
+extract: [boot/gentoo, boot/gentoo.igz, image.squashfs]
+screen: yes
+boot:
+  kernel: boot/gentoo
+  # its initramfs can not load the system over the network, so iPXE puts it inside
+  initrd: [boot/gentoo.igz, {file: image.squashfs, as: /squashfs.img}]
+  cmdline: dokeymap root=live:/squashfs.img rd.live.dir=/ rd.live.squashimg=squashfs.img cdroot

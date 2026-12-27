@@ -1,0 +1,29 @@
+Lets the remote console (remotecon.c) send its last words before an image takes over: a UEFI kernel
+shuts the network down at once.
+
+Under the licence of the file it changes, GPL2_OR_LATER_OR_UBDL.
+
+diff --git a/src/core/image.c b/src/core/image.c
+index 7df1259..adaebf5 100644
+--- a/src/core/image.c
++++ b/src/core/image.c
+@@ -401,6 +401,9 @@ struct image * find_image_tag ( struct image_tag *tag ) {
+ 	return NULL;
+ }
+ 
++/** For the remote console (net/tcp/remotecon.c), without it there is nothing to do */
++__weak void console_flush ( void ) {}
++
+ /**
+  * Execute image
+  *
+@@ -448,6 +451,9 @@ int image_exec ( struct image *image ) {
+ 		goto err;
+ 	}
+ 
++	/* The remote console sends what it has left */
++	console_flush();
++
+ 	/* Record boot attempt */
+ 	syslog ( LOG_NOTICE, "Executing \"%s\"\n", image->name );
+ 

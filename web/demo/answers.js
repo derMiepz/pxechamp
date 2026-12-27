@@ -1,0 +1,453 @@
+// The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
+import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
+import { Machine } from './machine.js';
+import { fillMachines, images, isos, keymaps, keys, messages, scripts, shellFiles, sizes } from './made-up.js';
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const now = () => new Date().toISOString();
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const pictures = import.meta.glob(['../../splash/*.png', '!**/card.png'], { eager: true, query: '?url', import: 'default' });
+
+export class Problem extends Error {
+	constructor(status, detail, errors) {
+		super(detail);
+		Object.assign(this, { status, detail, errors });
+	}
+}
+// { field: text } of what is wrong with a form
+function refuse(errors) {
+	const list = Object.entries(errors).filter(([, detail]) => detail);
+	if (list.length) throw new Problem(400, 'the form has errors', list.map(([field, detail]) => ({ field, detail })));
+}
+const HOST = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/, USER = /^[a-z_][a-z0-9_-]{0,31}$/;
+const ip4 = (s) => /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split('.').every((n) => n < 256);
+const badUser = (u) => !USER.test(u) && 'the user takes only small letters, digits, - and _, and starts with a letter';
+const badPassword = (p) => p && p.length < 8 && 'the password needs at least 8 characters';
+
+class Server {
+	listeners = new Set();
+	queue = [];
+	keymaps = keymaps;
+	loggedIn = true;
+	uploads = new Map(); // splash pictures of this visit
+	tokens = [
+		{ id: 1, name: 'Home Assistant', kind: 'control', created_at: ago(41 * 1440), expires_at: null, last_used: ago(3) },
+		{ id: 2, name: 'monitoring', kind: 'read', created_at: ago(88 * 1440), expires_at: ago(-2 * 1440), last_used: ago(26 * 60) }
+	];
+	constructor() {
+		const { versions, signed, ...state } = structuredClone(start);
+		this.state = state;
+		this.versions = versions;
+		Object.assign(state, { free: 61.4e9, total: 124e9, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
+		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
+		Object.assign(state.settings, { menu_timeout: 30 });
+		for (const e of state.images) {
+			e.secure_boot = signed.includes(e.id);
+			const on = images[e.id];
+			if (on) Object.assign(e, { enabled: true, status: 'ok' }, e.downloads && { version: on.version ?? versions[e.files], size: on.size, installed_at: ago(on.days * 1440), checked_at: ago(130) }, on.set);
+		}
+		for (const s of this.entry('quick-install').systems) if (['debian-13', 'almalinux-10', 'ubuntu-server-26-04-lts'].includes(s.id)) Object.assign(s, { picked: true, installed_at: ago(2 * 1440) });
+		this.shellFiles = structuredClone(shellFiles);
+		state.isos = [];
+		for (const iso of isos) this.addISO(...iso);
+		this.defaults = { user: '', keys: '', keymap: 'us', saved: false, scripts, key_list: keys };
+		this.machines = [];
+		fillMachines(this, (facts) => {
+			const m = new Machine(this, facts);
+			this.machines.push(m);
+			return m;
+		});
+	}
+	send(kind, data) {
+		for (const l of this.listeners) l(kind, data);
+	}
+	entry(id) {
+		return this.state.images.find((e) => e.id === id);
+	}
+	machine(mac) {
+		const m = this.machines.find((m) => m.mac === mac.toLowerCase());
+		if (!m) throw new Problem(404, `no machine ${mac}`);
+		return m;
+	}
+	label = (e) => (e.version && e.files === e.id && !e.always ? `${e.name} ${e.version}` : e.name);
+	menu = (arch) => this.state.images.filter((e) => e.enabled && (!e.downloads || e.version) && e.arch.includes(arch));
+	// what an id of the menu starts
+	target(id) {
+		const [name] = id.split('/'), entry = this.entry(name);
+		if (!entry) return { label: id, problem: 'is no longer in the menu' };
+		const variant = [...(entry.variants ?? []), ...(entry.advanced ?? [])].find((v) => v.id === id);
+		return { entry, variant, label: this.label(entry) + (variant ? ' · ' + variant.label : ''), problem: !entry.enabled ? 'is not in the menu' : entry.downloads && !entry.version ? 'is not downloaded yet' : '' };
+	}
+
+	// --- downloads: one after the other, 10 to 20 seconds each ---
+	update(ids) {
+		for (const files of new Set(ids)) {
+			if (this.queue.includes(files)) continue;
+			this.queue.push(files);
+			this.users(files).forEach((e) => Object.assign(e, { status: 'queued', progress: null }));
+		}
+		this.send('images', null);
+		this.working ??= this.work().finally(() => (this.working = null));
+	}
+	users = (files) => this.state.images.filter((e) => e.files === files && e.enabled);
+	async work() {
+		await wait(400);
+		while (this.queue.length) {
+			await this.download(this.queue[0]);
+			this.queue.shift();
+		}
+	}
+	async download(files) {
+		const main = this.entry(files), users = () => this.users(files);
+		const news = (p) => {
+			users().forEach((e) => Object.assign(e, { status: 'updating', progress: { id: files, ...p } }));
+			this.send('progress', { id: files, ...p });
+		};
+		const gone = () => !users().length;
+		const old = users()[0]?.version ?? '', next = this.versions[files];
+		news({ phase: 'resolving', done: 0, total: 0 });
+		await wait(1100);
+		const missing = files === 'quick-install' ? main.systems.filter((s) => s.picked && !s.installed_at) : [];
+		const parts = missing.length ? missing.map((s) => ({ file: s.file, size: s.size, system: s })) : old === next ? [] : [{ size: main.download_size || main.size || images[files]?.size || sizes[files] || 6e8 + ((files.length * 7919) % 23) * 1e8 }];
+		for (const p of parts) {
+			const steps = Math.round((10 + Math.random() * 8) * 5);
+			for (let n = 0; n <= steps; n++) {
+				if (gone() || (p.system && !p.system.picked)) break;
+				news({ phase: 'downloading', done: Math.round((p.size * n) / steps), total: Math.round(p.size), file: p.file });
+				await wait(200);
+			}
+			if (p.system?.picked) p.system.installed_at = now();
+		}
+		if (parts.length && !gone()) news({ phase: 'extracting', done: 0, total: 0 }), await wait(1300);
+		const e = users()[0];
+		if (!e) return;
+		const size = files === 'quick-install' ? main.systems.filter((s) => s.picked).reduce((n, s) => n + s.size, 60e6) : (parts[0]?.size ?? e.size);
+		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() });
+		this.settle();
+		this.send('run', { id: files, name: main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
+	}
+	// an ISO of somebody's own: only its name is looked at
+	async addISO(file, size, known) {
+		const name = known ?? (file.replace(/\.iso$/i, '').replace(/[-_.](x86_64|amd64|x64)\b/gi, '').replace(/[-_]+/g, ' ').trim() || 'ISO'), id = `iso-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${file.length.toString(16).padStart(4, '0')}`;
+		const i = { file, id, name, size, total: size, state: 'checking', text: '' };
+		this.state.isos = [...this.state.isos, i].sort((a, b) => a.name.localeCompare(b.name));
+		if (!known) this.state.free -= size, await wait(1800);
+		if (!this.state.isos.includes(i)) return;
+		const windows = /^(win|windows)[\d _-]/i.test(file), none = /bsd/i.test(file), esxi = /esxi|vmware/i.test(file), cd = /^fd\d|haiku|dos|bios|firmware/i.test(file);
+		if (none) Object.assign(i, { state: 'problem', text: "Can't start over the network: this system needs a disk or a USB stick." });
+		else {
+			const server = /server/i.test(file), eleven = windows && !server && !/10/.test(file);
+			if (windows) i.editions = server ? ['Standard', 'Standard (Desktop Experience)', 'Datacenter', 'Datacenter (Desktop Experience)'] : ['Home', 'Education', 'Pro'];
+			Object.assign(i, { state: 'ok', text: windows ? `Should start with ${eleven ? 'UEFI and TPM 2.0' : 'BIOS and UEFI'} · needs about 4 GB of RAM` : cd ? 'Starts like a CD with BIOS, may not work' : esxi ? 'Should start with BIOS and UEFI · needs about 8 GB of RAM' : `Should start with BIOS and UEFI · needs about ${Math.ceil(size / 1e9) + 2} GB of RAM` });
+			const kind = windows ? { category: 'install', tags: ['windows', server ? 'server' : 'desktop'], arch: eleven ? ['efi'] : ['bios', 'efi'], kernel: false, secure_boot: true, screen: 'graphical' } : cd ? { category: 'tools', tags: [], arch: ['bios'], kernel: false, warning: i.text, secure_boot: false, screen: 'no' } : esxi ? { category: 'install', tags: ['server'], arch: ['bios', 'efi'], kernel: false, secure_boot: false, screen: 'no' } : { category: 'install', tags: ['linux'], arch: ['bios', 'efi'], kernel: true, secure_boot: true, screen: 'yes' };
+			const order = ['install', 'rescue', 'security', 'tools'];
+			const at = this.state.images.findIndex((e) => order.indexOf(e.category) > order.indexOf(kind.category) || (e.category === kind.category && e.name.localeCompare(name) > 0));
+			this.state.images.splice(at < 0 ? this.state.images.length : at, 0, { id, name, files: id, downloads: false, enabled: true, args: '', version: '', size, error: '', own: 'iso', iso: file, installed_at: null, checked_at: null, status: 'ok', progress: null, ...kind });
+		}
+		this.send('images', null);
+	}
+	// one by its link: 15 seconds
+	async loadISO(file, host) {
+		const total = 3.1e9, i = { file, id: `iso-link-${file}`, name: file.replace(/\.iso$/i, ''), size: 0, total, state: 'loading', text: `from ${host}` };
+		this.state.isos = [...this.state.isos, i];
+		for (let n = 0; n <= 75; n++) {
+			await wait(200);
+			if (!this.state.isos.includes(i)) return;
+			i.size = Math.round((total * n) / 75);
+			this.send('progress', { id: i.id, phase: 'downloading', done: i.size, total });
+		}
+		this.state.isos = this.state.isos.filter((o) => o !== i);
+		this.addISO(file, total);
+		this.send('images', null);
+	}
+	iso(file) {
+		const i = this.state.isos.find((i) => i.file === file);
+		if (!i) throw new Problem(404, `no ISO ${file}`);
+		return i;
+	}
+	settle() {
+		const q = this.entry('quick-install');
+		if (!q.systems.some((s) => s.picked)) Object.assign(q, { status: 'pick', version: '', size: 0 });
+	}
+	// e has left the menu, so no machine boots it next time
+	takeBack(e) {
+		for (const m of this.machines.filter((m) => m.next.split('/')[0] === e.id)) {
+			m.next = '';
+			m.note('MENU', `Next boot taken back: ${e.name} was removed`);
+			m.news();
+		}
+	}
+	turn(e, on) {
+		if (e.always && !on) throw new Problem(400, `${e.name} is always on`);
+		if (e.iso && !on) throw new Problem(400, `${e.name} is in the menu as long as its ISO is there`);
+		if (on === e.enabled) return;
+		if (!on) this.takeBack(e);
+		if (on) {
+			const same = this.users(e.files)[0];
+			Object.assign(e, { enabled: true, status: 'ok', error: '' }, same && { version: same.version, size: same.size, installed_at: same.installed_at, checked_at: same.checked_at });
+			if (e.downloads && !e.version) this.update([e.files]);
+		} else Object.assign(e, { enabled: false, status: 'off', version: '', size: 0, installed_at: null, checked_at: null, progress: null, error: '' });
+	}
+
+	// --- splash pictures ---
+	async picture(name, kind) {
+		const url = this.uploads.get(name) ?? pictures[`../../splash/${name}.png`];
+		if (kind !== 'loading') return url;
+		// Pixie comes on it while something loads (paint in qr.go)
+		const load = (src) => new Promise((done, failed) => Object.assign(new Image(), { onload: (ev) => done(ev.target), onerror: failed, src }));
+		const [back, pixie] = await Promise.all([load(url), load(pictures['../../splash/pixie.png'])]);
+		const c = Object.assign(document.createElement('canvas'), { width: Math.max(1024, back.width), height: Math.max(768, back.height) }), ctx = c.getContext('2d');
+		ctx.fillRect(0, 0, c.width, c.height);
+		ctx.drawImage(back, (c.width - back.width) / 2, (c.height - back.height) / 2);
+		ctx.drawImage(pixie, c.width - 282, c.height - 92 - pixie.height);
+		return URL.createObjectURL(await new Promise((done) => c.toBlob(done)));
+	}
+}
+
+async function sshKey({ key, name }) {
+	const [type, data, ...comment] = key.trim().split(/\s+/);
+	let raw = '';
+	try {
+		raw = atob(data ?? '');
+	} catch {} // no base64
+	refuse({ key: (!/^(ssh-(ed25519|rsa)|ecdsa-sha2-nistp\d+|sk-[\w@.-]+)$/.test(type) || raw.length < 32) && 'this is not a public key, it starts with ssh-ed25519 or ssh-rsa' });
+	const sum = await crypto.subtle.digest('SHA-256', Uint8Array.from(raw, (c) => c.charCodeAt(0)));
+	const bytes = new Uint8Array(sum), hex = [...bytes.slice(0, 2)].map((b) => b.toString(16).padStart(2, '0')).join('');
+	const called = name || comment.join(' ') || 'key-' + hex;
+	return { line: [type, data, called].join(' ').trim(), type, name: called, fingerprint: 'SHA256:' + btoa(String.fromCharCode(...bytes)).replace(/=+$/, '') };
+}
+
+// what a token may do (tokenRoutes in tokens.go): the first ones read, the others need one that controls
+const reads = ['GET /api/v1/machines', 'GET /api/v1/machines/{mac}', 'GET /api/v1/machines/{mac}/log', 'GET /api/v1/images', 'GET /api/v1/events'];
+const controls = ['PUT /api/v1/machines/{mac}', 'POST /api/v1/machines/{mac}/now', 'POST /api/v1/machines/{mac}/restart', 'POST /api/v1/machines/{mac}/wake', 'POST /api/v1/images/{id}/update', 'POST /api/v1/images/update'];
+function admit(s, token, route) {
+	const t = s.tokens.find((t) => t.token === token && !(Date.parse(t.expires_at) <= Date.now()));
+	if (!t) throw new Problem(401, 'the token is wrong, deleted or expired');
+	if (![...reads, ...controls].includes(route)) throw new Problem(403, 'no such API endpoint, or it is closed to tokens');
+	if (!reads.includes(route) && t.kind !== 'control') throw new Problem(403, 'this token may only read, use one that may control');
+	t.last_used = now();
+}
+
+function saveScript(s, d, body, id) {
+	const i = d.scripts.findIndex((o) => o.id === id), old = d.scripts[i] ?? { id: crypto.randomUUID?.() ?? String(Math.random()), always: true };
+	if (id && i < 0) refuse({ name: 'this script was removed meanwhile' });
+	const script = { ...old, ...body, id: old.id }, first = script.type === 'cloud-init' ? '#cloud-config' : '#!';
+	script.name = (script.name ?? '').trim();
+	if ('text' in body)
+		refuse({
+			name: !script.name ? 'enter a name' : d.scripts.some((o) => o.id !== script.id && o.name === script.name) && 'another script has this name',
+			text: !script.text.startsWith(first) && `the first line starts with ${first}`
+		});
+	i < 0 ? d.scripts.push(script) : (d.scripts[i] = script);
+}
+
+function checkAnswers(a, o) {
+	const [address, bits] = a.address.split('/');
+	refuse({
+		image: !o.systems.some((s) => s.id === a.image) && 'pick a system',
+		disk: !o.disks.some((d) => d.name === a.disk) && 'pick a disk',
+		hostname: !HOST.test(a.hostname) && 'the name of the machine takes only letters, digits and -',
+		user: badUser(a.user),
+		password: !a.password && !o.defaults.saved ? 'enter a password' : badPassword(a.password),
+		address: a.address && !(ip4(address) && bits > 0 && bits < 33) && 'enter an address with its network, like 192.0.2.50/24',
+		gateway: a.gateway && !ip4(a.gateway) && 'this is not an address',
+		dns: a.dns && !a.dns.split(/[ ,]+/).every(ip4) && 'this is not an address',
+		timezone: !a.timezone && 'pick a time zone',
+		keymap: !a.keymap && 'pick a keyboard layout'
+	});
+}
+
+// Every route of the server, which TestDemoRoutes compares. s: the server, p: the parts in {}, body: the JSON of the request
+const routes = {
+	'GET /api/auth': (s) => ({ setup: false, authenticated: s.loggedIn }),
+	'POST /api/setup': (s) => void (s.loggedIn = true),
+	'POST /api/login': (s) => void (s.loggedIn = true),
+	'POST /api/logout': (s) => void (s.loggedIn = false),
+	'PUT /api/password': (s, p, { password }) => {
+		if (password.length < 8) throw new Problem(400, 'the password needs at least 8 characters');
+	},
+	'GET /api/tokens': (s) => s.tokens.map(({ token, ...t }) => t).sort((a, b) => a.name.localeCompare(b.name)),
+	'POST /api/tokens': (s, p, { name, kind, expires_at }) => {
+		refuse({ name: !name?.trim() && 'enter a name', kind: !['read', 'control'].includes(kind) && 'the kind is read or control', expires_at: expires_at && Date.parse(expires_at) <= Date.now() && 'this time is over already' });
+		const secret = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll('+', '-').replaceAll('/', '_');
+		const t = { id: Math.max(0, ...s.tokens.map((o) => o.id)) + 1, name: name.trim(), kind, created_at: now(), expires_at: expires_at ?? null, last_used: null, token: 'pc_demo_' + secret };
+		s.tokens.push(t);
+		return t;
+	},
+	'DELETE /api/tokens/{id}': (s, { id }) => {
+		if (!s.tokens.some((t) => t.id === +id)) throw new Problem(404, 'no such token');
+		s.tokens = s.tokens.filter((t) => t.id !== +id);
+	},
+	'GET /api/state': ({ state: { images, isos, plugins, ...rest } }) => rest,
+	'GET /api/v1/images': ({ state: { images, isos, plugins } }) => ({ images, isos, plugins }),
+	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
+	'PUT /api/entries/{id}': (s, { id }, body) => {
+		const e = s.entry(id);
+		if ('args' in body) e.args = body.args.trim().split(/\s+/).join(' ');
+		for (const y of e.systems ?? []) {
+			const on = body.picked ? body.picked.includes(y.id) : y.id === body.add || (y.picked && y.id !== body.remove);
+			if (!on) Object.assign(y, { picked: false, installed_at: null });
+			else if (!y.picked) (y.picked = true), s.update([e.files]);
+		}
+		if (e.systems) s.settle();
+		if ('enabled' in body) s.turn(e, body.enabled);
+		s.send('images', null);
+	},
+	'POST /api/v1/images/{id}/update': (s, { id }) => s.update([s.entry(id).files]),
+	'POST /api/v1/images/update': (s) => s.update(s.state.images.filter((e) => e.enabled && e.downloads && e.status !== 'pick').map((e) => e.files)),
+	'GET /api/v1/machines': (s) => s.machines.map((m) => m.json()).sort((a, b) => b.last_seen.localeCompare(a.last_seen)),
+	'GET /api/v1/machines/{mac}': (s, { mac }) => {
+		const { boots, installed, hardware } = s.machine(mac);
+		return structuredClone({ boots, installed, hardware });
+	},
+	'DELETE /api/clients/{mac}': (s, { mac }) => {
+		const m = s.machine(mac);
+		m.begin(); // ends what is under way
+		s.machines = s.machines.filter((o) => o !== m);
+		m.see(null);
+	},
+	'GET /api/v1/machines/{mac}/log': (s, { mac }) => s.machine(mac).log,
+	'GET /api/clients/{mac}/messages': (s, { mac }) => messages(s.machine(mac)),
+	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
+		const m = s.machine(mac), t = next ? s.target(next) : null;
+		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
+		if (next !== undefined) m.next = next;
+		if (name !== undefined) m.name = name.trim().slice(0, 64);
+		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
+		m.news();
+	},
+	'GET /api/clients/{mac}/screen': () => null, // see Socket
+	'POST /api/clients/{mac}/keys': (s, { mac }, { keys, tty }) => {
+		const m = s.machine(mac);
+		if (!m.view) throw new Problem(404, 'the machine is not in the boot menu');
+		m.view.key(keys, tty);
+	},
+	'POST /api/clients/{mac}/start': (s, { mac }, { system }) => s.machine(mac).start(system),
+	'GET /api/clients/{mac}/shell': () => null,
+	'GET /api/clients/{mac}/file': () => null, // see Socket
+	'POST /api/v1/machines/{mac}/now': async (s, { mac }) => {
+		const m = s.machine(mac), t = s.target(m.next);
+		if (!m.view?.menu) throw new Problem(409, 'Linux runs there now, reload the page');
+		await wait(300);
+		m.next = '';
+		m.note('MENU', `Next boot: ${t.label}`);
+		m.load(t);
+	},
+	'POST /api/v1/machines/{mac}/restart': (s, { mac }) => s.machine(mac).restart(true),
+	'POST /api/v1/machines/{mac}/wake': (s, { mac }) => {
+		if (s.machine(mac).view) throw new Problem(409, 'the machine is on');
+		s.machine(mac).turnOn();
+	},
+	'GET /api/install/{mac}': (s, { mac }, body, query) => {
+		const i = s.machine(mac).install, a = i?.answers;
+		if (!i || i.state === 'starting') return { id: '', state: 'none', percent: 0, text: '', hostname: '', address: '' };
+		return { id: i.id, state: i.state, percent: i.percent, text: '', hostname: a?.hostname ?? '', address: a?.address ?? '', ...(i.state === 'done' && i.offer.password && { user: a.user, password: i.offer.password }), ...(query.has('offer') && { offer: i.offer }) };
+	},
+	'PUT /api/install/{mac}': (s, { mac }, { id, confirm, ...answers }) => {
+		const m = s.machine(mac), i = m.install;
+		if (!i) throw new Problem(404, 'Quick install does not wait on this machine any more');
+		if (i.state !== 'waiting') throw new Problem(409, 'this installation has started already');
+		checkAnswers(answers, i.offer);
+		if (confirm) m.doInstall(answers);
+	},
+	'GET /api/install/defaults': (s) => s.defaults,
+	'PUT /api/install/defaults': (s, p, { user, password, forget, keymap }) => {
+		refuse({ user: user && badUser(user), password: badPassword(password) });
+		Object.assign(s.defaults, { user, keymap, saved: !!password || (s.defaults.saved && !forget) });
+	},
+	'POST /api/install/keys': async (s, p, body) => {
+		const k = await sshKey(body), d = s.defaults;
+		if (body.check) return k;
+		refuse({ key: d.key_list.some((o) => o.fingerprint === k.fingerprint) && 'this key is in the list already' });
+		d.key_list.push(k);
+	},
+	'DELETE /api/install/keys/{fingerprint}': (s, { fingerprint }) => void (s.defaults.key_list = s.defaults.key_list.filter((k) => k.fingerprint !== fingerprint)),
+	'POST /api/install/scripts': (s, p, body) => saveScript(s, s.defaults, body),
+	'PUT /api/install/scripts/{id}': (s, { id }, body) => saveScript(s, s.defaults, body, id),
+	'DELETE /api/install/scripts/{id}': (s, { id }) => void (s.defaults.scripts = s.defaults.scripts.filter((o) => o.id !== id)),
+	'PUT /api/settings': (s, p, body) => {
+		const web = (body.web_address ?? '').trim();
+		refuse({ web_address: web && !/^(https?:\/\/)?[\w.-]+(:\d+)?\/?$/.test(web) && 'enter an address like https://pxe.example.org' });
+		Object.assign(s.state.settings, body, { web_address: web });
+		const name = body.interface || 'eth0';
+		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
+		s.send('images', null);
+	},
+	'POST /api/splash': async (s, p, file) => {
+		const url = URL.createObjectURL(file), image = await createImageBitmap(file).catch(() => null);
+		if (!image || file.type !== 'image/png') throw new Problem(400, 'this is not a PNG');
+		s.uploads.set(file.name, url);
+		s.state.splash = [...s.state.splash.filter((o) => o.name !== file.name), { name: file.name, size: file.size, width: image.width, height: image.height, built_in: false, on: true }];
+		return { name: file.name };
+	},
+	// the page sends no file, see main.js
+	'POST /api/isos/{file}': (s, { file }, { size }) => {
+		if (s.state.isos.some((i) => i.file === file)) throw new Problem(409, `${file} is there already: delete it first`);
+		s.addISO(file, size);
+	},
+	'POST /api/isos': async (s, p, { url }) => {
+		const link = URL.parse(url.trim());
+		if (!/^https?:$/.test(link?.protocol)) throw new Problem(400, 'This is no link. It starts with https:// or http://');
+		await wait(700);
+		const file = decodeURIComponent(link.pathname.split('/').pop());
+		if (!/\.iso$/i.test(file)) throw new Problem(400, 'This is a web page, not an ISO. Copy the link of the download itself.');
+		if (s.state.isos.some((i) => i.file === file)) throw new Problem(400, `${file} is there already: delete it first`);
+		s.loadISO(file, link.host);
+		return { file };
+	},
+	'PUT /api/isos/{file}': (s, { file }, { name }) => {
+		const i = s.iso(file), e = s.entry(i.id);
+		if (!e) throw new Problem(400, 'only an ISO in the boot menu has a name');
+		if (name.trim() && !/^[\p{L}\d .,()+-]{1,60}$/u.test(name.trim())) throw new Problem(400, 'a name has letters, digits, spaces and .,()+- and at most 60 characters');
+		e.name = name.trim() || i.name;
+		s.send('images', null);
+	},
+	'DELETE /api/isos/{file}': (s, { file }) => {
+		const i = s.iso(file), e = s.entry(i.id);
+		if (e) s.takeBack(e);
+		s.state.isos = s.state.isos.filter((o) => o !== i);
+		s.state.images = s.state.images.filter((e) => e.id !== i.id);
+		if (i.state !== 'loading') s.state.free += i.size;
+		s.send('images', null);
+	},
+	'GET /api/uefi-shell': (s) => s.shellFiles,
+	'POST /api/uefi-shell/{file}': (s, { file }, { size }) => {
+		if (s.shellFiles.some((f) => f.name.toLowerCase() === file.toLowerCase())) throw new Problem(409, `${file} is there already: delete it first`);
+		s.shellFiles = [...s.shellFiles, { name: file, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
+		s.state.free -= size;
+		s.send('images', null);
+	},
+	'DELETE /api/uefi-shell/{file}': (s, { file }) => {
+		s.state.free += s.shellFiles.find((f) => f.name === file)?.size ?? 0;
+		s.shellFiles = s.shellFiles.filter((f) => f.name !== file);
+		s.send('images', null);
+	},
+	'GET /api/splash/{name}': (s, { name }, body, query) => s.picture(name, query.keys().next().value),
+	'PUT /api/splash/{name}': (s, { name }, { on }) => {
+		if (!on && s.state.splash.filter((o) => o.on).length === 1) throw new Problem(400, 'one picture has to stay on');
+		s.state.splash.find((o) => o.name === name).on = on;
+	},
+	'DELETE /api/splash/{name}': (s, { name }) => {
+		s.state.splash = s.state.splash.filter((o) => o.name !== name);
+		if (!s.state.splash.some((o) => o.on)) s.state.splash[0].on = true;
+	}
+};
+
+const patterns = Object.entries(routes).map(([route, answer]) => {
+	const [method, path] = route.split(' ');
+	return { route, method, answer, fixed: !path.includes('{'), path: new RegExp('^' + path.replace(/\{(\w+)\}/g, '(?<$1>[^/]+)') + '$') };
+}).sort((a, b) => b.fixed - a.fixed);
+
+export const server = new Server();
+
+// what the server says to a request; it throws a Problem
+export async function answer(method, url, body, token) {
+	const u = new URL(url, 'http://demo');
+	for (const r of patterns) {
+		const m = r.method === method && u.pathname.match(r.path);
+		if (!m) continue;
+		if (token) admit(server, token, r.route);
+		return r.answer(server, Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)])), body, u.searchParams);
+	}
+	throw new Problem(404, `the demo has no ${method} ${u.pathname}`);
+}

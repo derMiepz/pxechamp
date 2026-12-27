@@ -1,0 +1,47 @@
+PXEChamp's only change to the source of iPXE: a shortcut key of a menu says
+which item was marked.
+
+"item --key a NAME" makes the key a choose NAME, wherever the mark is, and
+"choose" returns only NAME. With this patch the name of the item that was
+marked is in the setting "marked", so the script can mark the same item again
+when the key leads to another view of the menu. Nothing else sets or clears it: a script does "clear marked"
+before "choose". Without the patch it stays empty.
+
+Under the licence of the file it changes, GPL2_OR_LATER_OR_UBDL.
+
+diff --git a/src/hci/tui/menu_ui.c b/src/hci/tui/menu_ui.c
+index b085be1..e885c8f 100644
+--- a/src/hci/tui/menu_ui.c
++++ b/src/hci/tui/menu_ui.c
+@@ -39,6 +39,7 @@ FILE_SECBOOT ( PERMITTED );
+ #include <ipxe/ansicol.h>
+ #include <ipxe/jumpscroll.h>
+ #include <ipxe/dynui.h>
++#include <ipxe/settings.h>
+ 
+ /* Screen layout */
+ #define TITLE_ROW	1U
+@@ -48,6 +49,12 @@ FILE_SECBOOT ( PERMITTED );
+ #define MENU_COLS	( COLS - 2U )
+ #define MENU_PAD	2U
+ 
++/** The item that was marked when a shortcut key chose another one */
++static const struct setting marked_setting = {
++	.name = "marked",
++	.type = &setting_type_string,
++};
++
+ /** A menu user interface */
+ struct menu_ui {
+ 	/** Dynamic user interface */
+@@ -205,6 +212,10 @@ static int menu_loop ( struct menu_ui *ui, struct dynamic_item **selected ) {
+ 				if ( item ) {
+ 					ui->scroll.current = item->index;
+ 					if ( item->name ) {
++						storef_setting ( NULL,
++							&marked_setting,
++							dynui_item ( ui->dynui,
++							    previous )->name );
+ 						chosen = 1;
+ 					} else {
+ 						move = SCROLL_DOWN;

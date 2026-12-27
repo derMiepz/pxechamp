@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="text-scale" content="scale" />
+		<!-- in the static HTML, not set by JS: otherwise the browser asks for /favicon.ico first -->
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="PXEChamp" />
+		<script>
+			// set the dark class and the color theme before the first paint (no SSR, so mode-watcher runs too late).
+			// same storage key and logic as mode-watcher's setInitialMode
+			(() => {
+				const mode = localStorage.getItem('mode-watcher-mode') ?? 'system';
+				const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+				document.documentElement.classList.toggle('dark', dark);
+				document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+				document.documentElement.dataset.theme = localStorage.getItem('mode-watcher-theme') ?? '';
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

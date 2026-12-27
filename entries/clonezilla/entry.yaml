@@ -1,0 +1,14 @@
+name: Clonezilla
+category: rescue
+arch: [bios, efi]
+keys: [clonezilla.asc]
+extract: [live/vmlinuz, live/initrd.img, live/filesystem.squashfs]
+shim: EFI/boot/bootx64.efi
+screen: yes
+screen_args: locales=en_US.UTF-8 keyboard-layouts=NONE # its questions for these draw the text themselves
+boot:
+  kernel: live/vmlinuz
+  initrd: [live/initrd.img]
+  cmdline: boot=live union=overlay username=user config components noswap edd=on nomodeset nodmraid locales= keyboard-layouts= ocs_live_run="ocs-live-general" ocs_live_extra_param="" ocs_live_batch=no net.ifnames=0 fetch={{.URL}}/live/filesystem.squashfs
+options:
+  - {name: Ask for language and keyboard, args: locales= keyboard-layouts=} # wins over screen_args, as it comes last

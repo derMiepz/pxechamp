@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs in the initramfs of Ubuntu and Linux Mint, with the network up. casper itself loads an ISO
+# only into half of the RAM: this loads it into all that is free but 256 MB, and casper takes it as
+# the medium.
+[ "$1" = prereqs ] && exit
+url=$(sed 's/.* fetch=//; s/ .*//' /proc/cmdline)
+mkdir /net
+mount -t tmpfs -o size=$(awk '/^MemAvailable/ {print $2 - 262144}' /proc/meminfo)k tmpfs /net
+if ! wget "$url" -O /net/medium.iso; then
+	rm -f /net/medium.iso
+	. /scripts/functions
+	panic "The system did not load. It goes into RAM, and this machine has $(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo) MiB: the guide of PXEChamp (entries) says how much it needs"
+fi
+echo LIVEMEDIA=/net/medium.iso >>/conf/param.conf
+echo LIVEMEDIA_OFFSET=0 >>/conf/param.conf

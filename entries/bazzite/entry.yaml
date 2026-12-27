@@ -1,0 +1,14 @@
+name: Bazzite
+category: install
+tags: [linux, desktop]
+arch: [bios, efi]
+# the installer of Fedora with the answers in ks; Bazzite itself comes from the internet
+uses: fedora
+screen: graphical
+boot:
+  kernel: vmlinuz
+  initrd: [initrd.img]
+  cmdline: ip=dhcp root=live:{{.URL}}/install.img inst.ks={{.URL}}/ks initrd=initrd.magic
+options:
+  - {name: AMD and Intel graphics, args: bazzite.image=bazzite, default: true}
+  - {name: "NVIDIA graphics, GTX 16 and newer", args: bazzite.image=bazzite-nvidia-open}

@@ -1,0 +1,7 @@
+name: netboot.xyz
+category: tools
+arch: [bios, efi]
+script: |
+  iseq ${platform} efi && chain --autofree --timeout 60000 {{.URL}}/netboot.xyz-snp.efi ||
+  iseq ${platform} pcbios && sanboot {{.URL}}/netboot.xyz.iso ||
+  goto failed

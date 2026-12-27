@@ -1,0 +1,10 @@
+name: UEFI Shell
+category: tools
+always: true
+arch: [efi]
+custom_files: true # iPXE shows them to the shell as a file system
+# after exit the menu starts anew: the shell has left the screen in text mode
+script: |
+  chain --autofree --timeout 60000 {{.URL}}/shellx64.efi || goto failed
+  imgfree
+  chain --replace --autofree --timeout 10000 ${server}/boot.ipxe${own} || goto menu

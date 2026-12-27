@@ -1,0 +1,16 @@
+# The installer asks for the rest. As in the installer of Bazzite, but without its key for Secure Boot and
+# its Flatpaks: Bazzite installs those at its first start.
+%pre
+image=ghcr.io/ublue-os/$(sed 's/.*bazzite.image=//; s/ .*//' /proc/cmdline):stable
+echo "bootc --source-imgref=registry:$image --target-imgref=$image" >/tmp/image.ks
+%end
+%include /tmp/image.ks
+bootloader --append "rootflags=compress=zstd:1"
+
+%post --erroronfail
+user=$(awk -F: '$3 == 1000 {print $1}' /etc/passwd)
+[ -z "$user" ] || usermod --home "/var/home/$user" "$user"
+# What the installer has written there has no label, and then rpm-ostree does not start. restorecon does
+# nothing here, without telling.
+setfiles /etc/selinux/targeted/contexts/files/file_contexts /etc
+%end

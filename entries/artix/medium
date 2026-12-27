@@ -1,0 +1,13 @@
+# Runs in the initramfs, in the place of the hook that looks for an ISO on the disks. The file systems are
+# in the initramfs: they go to where Artix and its installer expect the medium.
+run_hook() {
+	mount_handler=pxechamp_mount
+}
+
+pxechamp_mount() {
+	mkdir -p "$bootmnt"
+	mount -t tmpfs -o size=80%,mode=0755 medium "$bootmnt"
+	mkdir "$bootmnt/LiveOS"
+	mv /livefs.img /rootfs.img "$bootmnt/LiveOS/"
+	artix_mount_handler "$1"
+}

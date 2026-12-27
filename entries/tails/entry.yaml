@@ -1,0 +1,32 @@
+name: Tails
+category: security
+tags: [linux, live]
+arch: [bios, efi]
+keys: [tails.asc]
+size: 1900000000
+note: safer from a USB stick
+extract: [live/vmlinuz, live/initrd.img]
+keep_download: tails.iso
+shim: EFI/BOOT/BOOTX64.EFI
+screen: no # it lets nothing out but through Tor, and hides its MAC: no network of ours beside that
+boot:
+  kernel: live/vmlinuz
+  # its initramfs has no network drivers: iPXE puts the whole ISO into it
+  initrd:
+    - live/initrd.img
+    - {file: memcheck, as: /scripts/init-top/all_generic_ide, mode: 755}
+    - {file: tails.iso, as: /tails.iso}
+  # As in the boot menu of the ISO, except: live-media is the ISO in RAM instead of a removable
+  # disk (the offset makes live-boot set up a loop device for it). initramfs_options: by default the
+  # initramfs gets half of the RAM left beside the initrd, too small for the ISO; without any limit
+  # a machine with too little RAM panics before memcheck can say why.
+  # BOOT_IMAGE and initrd, which the boot loader of the ISO adds: with them Tails finds the
+  # initramfs that wipes the memory at shutdown.
+  cmdline: >-
+    BOOT_IMAGE=/live/vmlinuz initrd=/live/initrd.img boot=live config
+    live-media=/tails.iso live-media-offset=0 initramfs_options=size=75%
+    nopersistence noprompt timezone=Etc/UTC splash noautologin module=Tails slab_nomerge
+    slub_debug=FZ mce=0 vsyscall=none init_on_free=1 mds=full,nosmt page_alloc.shuffle=1
+    randomize_kstack_offset=on efi_pstore.pstore_disable=1 erst_disable
+    spec_store_bypass_disable=on systemd.condition_needs_update=no
+    proc_mem.force_override=ptrace quiet

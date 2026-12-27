@@ -1,0 +1,14 @@
+name: openSUSE Tumbleweed
+category: install
+tags: [linux]
+arch: [bios, efi]
+shim: bootx64.efi
+screen: graphical
+boot:
+  kernel: linux
+  initrd: [initrd]
+  # root is the installer itself. The initrd takes only the one of its own snapshot, and the mirrors have the newest.
+  cmdline: install=https://download.opensuse.org/tumbleweed/repo/oss/ instsys={{.URL}}/root splash=silent
+options:
+  - {name: Graphical installer, default: true}
+  - {name: Text installer, args: textmode=1}

@@ -1,0 +1,15 @@
+name: ZFSBootMenu
+category: tools
+arch: [bios, efi]
+variants: Linux
+rename: # the folder has the version in it
+  "*/vmlinuz-bootmenu": vmlinuz-bootmenu
+  "*/initramfs-bootmenu.img": initramfs-bootmenu.img
+extract: [vmlinuz-bootmenu, initramfs-bootmenu.img]
+screen: yes
+screen_net: true # it has the drivers, but sets up no network
+boot:
+  kernel: vmlinuz-bootmenu
+  initrd: [initramfs-bootmenu.img]
+  # as built into the .EFI files of the release
+  cmdline: quiet loglevel=0 nomodeset

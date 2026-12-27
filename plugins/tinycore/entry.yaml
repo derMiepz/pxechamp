@@ -1,0 +1,10 @@
+# An example. For an image of your own, copy this folder: its name is the ID, like tinycore.
+name: Tiny Core Linux
+category: tools # install, rescue, security or tools
+tags: [linux, live]
+arch: [bios, efi]
+# the files that resolve.js downloads. Without a resolve.js they are beside this file
+boot:
+  kernel: vmlinuz64
+  initrd: [corepure64.gz]
+  cmdline: loglevel=3

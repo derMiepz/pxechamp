@@ -1,0 +1,13 @@
+name: Arch Linux
+category: install
+tags: [linux, live]
+arch: [bios, efi]
+keys: [archlinux.asc]
+extract: [arch/boot/x86_64/vmlinuz-linux, arch/boot/x86_64/initramfs-linux.img, arch/x86_64/airootfs.sfs, arch/x86_64/airootfs.sfs.cms.sig]
+# BOOTIF: with ip=dhcp alone the initramfs does not find the network card
+# cms_verify: it checks the signature of the airootfs that it loads
+screen: yes
+boot:
+  kernel: arch/boot/x86_64/vmlinuz-linux
+  initrd: [arch/boot/x86_64/initramfs-linux.img]
+  cmdline: archisobasedir=arch ip=dhcp BOOTIF=01-${netX/mac:hexhyp} archiso_http_srv={{.URL}}/ cms_verify=y

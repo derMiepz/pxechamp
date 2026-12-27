@@ -1,0 +1,14 @@
+# Runs in the initramfs, in the place of the hook of archiso. That one loads the file system into RAM and
+# copies it there once more: this only loads it, 3.4 GB less.
+run_hook() {
+	mount_handler=pxechamp_mount
+}
+
+pxechamp_mount() {
+	mount --mkdir -t tmpfs -o x-initrd.mount,size=75%,mode=0755 httpspace /run/archiso/bootmnt
+	if ! curl -fL --create-dirs -o "/run/archiso/bootmnt/arch/$arch/airootfs.sfs" "$(getarg archiso_http_srv)arch/$arch/airootfs.sfs"; then
+		echo "The system did not load. It goes into RAM: the guide of PXEChamp (entries) says how much it needs"
+		launch_interactive_shell
+	fi
+	archiso_mount_handler "$1"
+}

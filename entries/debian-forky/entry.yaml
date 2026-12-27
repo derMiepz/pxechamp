@@ -1,0 +1,16 @@
+name: Debian Forky (testing)
+sort: Debian 3
+category: install
+tags: [linux]
+arch: [bios, efi]
+extract: [debian-installer/amd64/linux, debian-installer/amd64/initrd.gz]
+shim: debian-installer/amd64/bootnetx64.efi
+screen: yes
+screen_net: true # it asks for language, country and keyboard first
+boot:
+  kernel: debian-installer/amd64/linux
+  initrd: [debian-installer/amd64/initrd.gz]
+  # the daily build installs testing unless told otherwise
+  cmdline: ip=dhcp suite=forky initrd=initrd.magic
+options:
+  - {name: Rescue mode, args: rescue/enable=true}

@@ -1,0 +1,24 @@
+
+Dist: resolute
+Name: Resolute Raccoon
+Version: 26.04.1 LTS
+Date: Thu, 23 April 2026 00:26:04 UTC
+Supported: 1
+Description: This is the 26.04.1 LTS release
+Release-File: http://archive.ubuntu.com/ubuntu/dists/resolute-updates/Release
+ReleaseNotes: http://archive.ubuntu.com/ubuntu/dists/resolute-updates/main/dist-upgrader-all/current/ReleaseAnnouncement
+ReleaseNotesHtml: http://archive.ubuntu.com/ubuntu/dists/resolute-updates/main/dist-upgrader-all/current/ReleaseAnnouncement.html
+UpgradeTool: http://archive.ubuntu.com/ubuntu/dists/resolute-updates/main/dist-upgrader-all/current/resolute.tar.gz
+UpgradeToolSignature: http://archive.ubuntu.com/ubuntu/dists/resolute-updates/main/dist-upgrader-all/current/resolute.tar.gz.gpg
+
+Dist: stonking
+Name: Stonking Stingray
+Version: 26.10
+Date: Thu, 15 October 2026 00:26:10 UTC
+Supported: 1
+Description: This is the 26.10 release
+Release-File: http://archive.ubuntu.com/ubuntu/dists/stonking-updates/Release
+ReleaseNotes: http://archive.ubuntu.com/ubuntu/dists/stonking-updates/main/dist-upgrader-all/current/ReleaseAnnouncement
+ReleaseNotesHtml: http://archive.ubuntu.com/ubuntu/dists/stonking-updates/main/dist-upgrader-all/current/ReleaseAnnouncement.html
+UpgradeTool: http://archive.ubuntu.com/ubuntu/dists/stonking-updates/main/dist-upgrader-all/current/stonking.tar.gz
+UpgradeToolSignature: http://archive.ubuntu.com/ubuntu/dists/stonking-updates/main/dist-upgrader-all/current/stonking.tar.gz.gpg

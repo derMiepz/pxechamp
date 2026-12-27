@@ -1,0 +1,15 @@
+name: KDE neon
+category: install
+tags: [linux, desktop, live]
+arch: [bios, efi]
+keys: [kde-neon.asc]
+size: 3500000000
+extract: [casper/vmlinuz, casper/initrd]
+keep_download: medium.iso
+shim: EFI/boot/bootx64.efi
+screen: graphical
+boot:
+  kernel: casper/vmlinuz
+  # casper-fetch goes over the script of the initramfs that looks for an ISO on the disks
+  initrd: [casper/initrd, {file: casper-fetch, as: /scripts/casper-premount/20iso_scan, mode: 755}]
+  cmdline: boot=casper apparmor=0 ip=dhcp fetch={{.URL}}/medium.iso fsck.mode=skip

@@ -1,0 +1,14 @@
+name: ShredOS
+category: tools
+arch: [bios, efi]
+note: erases the disks that you pick at its screen
+extract: [boot/bzImage]
+# Nothing may erase a disk with nobody at the machine: no autonuke (nwipe takes --auton, too), no
+# scripts, commands or settings from the network, no shell for the network.
+forbidden_args: [auton, shredos_config, shredos_pre_wipe, shredos_post_wipe, lftp, telnetd, init=]
+screen: yes
+boot:
+  kernel: boot/bzImage
+  # shredos_config: without it ShredOS writes a log to the first FAT or Windows partition at the
+  # start. This one asks a server that has nothing.
+  cmdline: console=tty3 loglevel=3 shredos_config=none:127.0.0.1

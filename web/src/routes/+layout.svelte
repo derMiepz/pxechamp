@@ -1,0 +1,101 @@
+<script>
+	import './layout.css';
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { ModeWatcher } from 'mode-watcher';
+	import { Toaster } from '#lib/components/ui/sonner/index.js';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Logo from '#lib/Logo.svelte';
+	import Login from '#lib/Login.svelte';
+	import Setup from '#lib/Setup.svelte';
+	import { data, run, needsLogin, needsSetup } from '#lib/store.svelte.js';
+	import BookTextIcon from '@lucide/svelte/icons/book-text';
+	import DiscIcon from '@lucide/svelte/icons/disc-3';
+	import InstallIcon from '@lucide/svelte/icons/hard-drive-download';
+	import MonitorIcon from '@lucide/svelte/icons/monitor';
+	import SettingsIcon from '@lucide/svelte/icons/settings';
+
+	let { children } = $props();
+	const docs = $derived(page.url.pathname.startsWith('/docs'));
+	const settings = $derived(page.url.pathname.startsWith('/settings'));
+
+	// the main pages as links next to the logo, docs and settings as buttons on the right
+	const mainPages = [
+		{ href: '/', label: 'Clients', icon: MonitorIcon, active: (p) => p === '/' || p.startsWith('/clients/') },
+		{ href: '/images', label: 'Images', icon: DiscIcon, active: (p) => p.startsWith('/images') },
+		{ href: '/install', label: 'Install', icon: InstallIcon, active: (p) => p.startsWith('/install') }
+	];
+
+	onMount(() => run(async () => {}));
+</script>
+
+<ModeWatcher />
+<Toaster />
+
+<Tooltip.Provider>
+	{#if needsSetup()}
+		<main class="p-6"><Setup /></main>
+	{:else if needsLogin()}
+		<main class="p-6"><Login /></main>
+	{:else if data.auth}
+		<!-- the same width on every page, so the header stays put -->
+		<main class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
+			<header class="flex items-center justify-between gap-2">
+				<div class="flex items-center gap-4 sm:gap-6">
+					<h1 class="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
+						<a href="/" class="flex items-center gap-3">
+							<Logo /> <span class="max-[400px]:sr-only">PXEChamp</span>
+						</a>
+						{#if data.about?.build.dev}
+							<!-- dev build (-tags dev): so it's not mistaken for the real one, and the way to the
+							     dev page. In the logo's gold (Logo.svelte), amber text is unreadable on light themes -->
+							<a href="/dev" title="Dev build, for testing only: test data and tools" class="flex">
+								<Badge class="border-transparent bg-[#e8b020] text-[#1a1408]">DEV</Badge>
+							</a>
+						{/if}
+					</h1>
+					<!-- plain links, not buttons: they're the site's pages. Narrow screens: icons only -->
+					<nav class="flex items-center gap-1 sm:gap-4">
+						{#each mainPages as m (m.href)}
+							{@const active = m.active(page.url.pathname)}
+							<a
+								href={m.href}
+								title={m.label}
+								aria-current={active ? 'page' : undefined}
+								class="flex items-center gap-1.5 text-sm font-medium transition-colors max-sm:p-2 [&_svg]:size-4
+									{active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}"
+							>
+								<m.icon /> <span class="max-sm:sr-only">{m.label}</span>
+							</a>
+						{/each}
+					</nav>
+				</div>
+				<div class="flex gap-2">
+					<Button
+						variant={docs ? 'secondary' : 'ghost'}
+						href="/docs"
+						title="Docs"
+						aria-current={docs ? 'page' : undefined}
+						class="max-sm:size-8 max-sm:px-0"
+					>
+						<BookTextIcon /> <span class="max-sm:sr-only">Docs</span>
+					</Button>
+					<Button
+						variant={settings ? 'secondary' : 'outline'}
+						size="icon"
+						href="/settings"
+						title="Settings"
+						aria-label="Settings"
+						aria-current={settings ? 'page' : undefined}
+					>
+						<SettingsIcon />
+					</Button>
+				</div>
+			</header>
+
+			{@render children()}
+		</main>
+	{/if}
+</Tooltip.Provider>

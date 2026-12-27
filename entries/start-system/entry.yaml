@@ -1,0 +1,13 @@
+name: Start a broken system
+category: rescue
+always: true
+arch: [bios, efi]
+secure_boot: true
+# With Secure Boot the GRUB that Debian has signed, on a small disk with its configuration. Else our own GRUB, with
+# all it needs inside; on BIOS as a program for PXE, then it has the network of iPXE. How it finds PXEChamp: on BIOS
+# root-path, on UEFI PXEChamp writes it into the file (startsystem.go).
+script: |
+  iseq ${platform} pcbios && set netX/root-path ${server} && chain --autofree --timeout 60000 {{.URL}}/start.0 ||
+  iseq ${efi/SecureBoot} 01 && console && sanboot --no-describe {{.URL}}/secure.img?net=${netX/ip}/${netX/netmask} ||
+  iseq ${platform} efi && chain --autofree --timeout 60000 {{.URL}}/start.efi?net=${netX/ip}/${netX/netmask} ||
+  goto failed

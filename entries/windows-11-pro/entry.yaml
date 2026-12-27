@@ -1,0 +1,7 @@
+name: Windows 11 Pro
+category: install
+tags: [windows, desktop]
+arch: [efi]
+windows: true
+size: 6600000000
+note: needs UEFI, TPM 2.0 and your own licence

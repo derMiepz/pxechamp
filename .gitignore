@@ -1,0 +1,30 @@
+# build output
+/build/
+/web/build/*
+!/web/build/.gitkeep
+/web/.svelte-kit/
+/web/node_modules/
+
+# local data and state
+/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+
+# e2e and editor leftovers
+/e2e/out/
+*.swp
+.DS_Store
+
+# go build in the repo root
+/pxechamp
+
+# The maintainer's own, not part of the repository (like vmchamp)
+/.claude/
+/CLAUDE.md
+/docs/
+/mise.toml
+
+# files of a release (scripts/release.sh)
+/dist/

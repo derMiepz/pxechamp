@@ -1,0 +1,17 @@
+name: TrueNAS
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+keys: [truenas.asc]
+size: 2800000000
+extract: [vmlinuz, initrd.img]
+keep_download: truenas.iso
+screen: yes
+boot:
+  kernel: vmlinuz
+  initrd: [initrd.img]
+  # As in the ISO grub.cfg, but live-boot loads the ISO into RAM. The installer wants it at /cdrom
+  # and has mount-cd to look for it on the disks.
+  cmdline: >-
+    gfxpayload=text quiet nomodeset boot=live console=tty0 fetch={{.URL}}/truenas.iso
+    systemd.mount-extra=/run/live/medium:/cdrom:none:bind,ro systemd.mask=mount-cd.service

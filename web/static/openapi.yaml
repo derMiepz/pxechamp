@@ -1,0 +1,437 @@
+# The API that is open to tokens (tokenRoutes in tokens.go), shown under Docs, API.
+# openapi_test.go compares the routes and the fields with the server.
+openapi: 3.1.0
+info:
+  title: PXEChamp API
+  version: "1"
+  description: |
+    For scripts, Home Assistant and Ansible. Make a token under **Docs**, **Tokens** and send it with each request:
+
+    ```sh
+    curl -H "Authorization: Bearer $TOKEN" http://SERVER:7930/api/v1/machines
+    ```
+
+    A **read** token may read, a **control** token may do everything on this page.
+
+    Addresses and fields on this page stay as they are, new fields may come.
+
+    You are logged in, so requests from this page work without a token. Enter one to test what it may do.
+    They are real: a restart restarts the machine.
+servers:
+  - url: /
+security:
+  - token: []
+tags:
+  - name: Machines
+  - name: Images
+  - name: Server
+
+paths:
+  /api/v1/machines:
+    get:
+      tags: [Machines]
+      operationId: listMachines
+      summary: List the machines
+      description: The one seen last comes first.
+      responses:
+        "200":
+          description: The machines
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/Machine"}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/machines/{mac}:
+    get:
+      tags: [Machines]
+      operationId: machineDetails
+      summary: Get the history and the hardware of a machine
+      parameters: [{$ref: "#/components/parameters/mac"}]
+      responses:
+        "200":
+          description: What is known of it
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Details"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [Machines]
+      operationId: setNextBoot
+      summary: Set the next boot, the name or the notes
+      description: The next boot counts once. What you leave out stays as it is. Needs a control token.
+      parameters: [{$ref: "#/components/parameters/mac"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string, description: At most 64 characters, example: Living room}
+                notes: {type: string, description: At most 1000 characters, example: Battery is dead}
+                next:
+                  type: string
+                  description: The `id` of an image, or of one of its `variants` or `advanced` (see the images). Empty takes the next boot back.
+                  example: systemrescue
+      responses:
+        "204": {description: Set}
+        "400": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /api/v1/machines/{mac}/now:
+    post:
+      tags: [Machines]
+      operationId: bootNow
+      summary: Start the next boot now
+      description: Only while the machine shows the boot menu (`screen` is true). Answers when the machine has taken it, after 6 seconds at most. Needs a control token.
+      parameters: [{$ref: "#/components/parameters/mac"}]
+      responses:
+        "204": {description: It starts}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "504": {$ref: "#/components/responses/NoReaction"}
+  /api/v1/machines/{mac}/restart:
+    post:
+      tags: [Machines]
+      operationId: restartMachine
+      summary: Restart a machine
+      description: |
+        Only while a Linux started by PXEChamp runs there (`awaits.here` is true), or Start a broken system asks what to start (`found.state` is `menu`). **What is not saved is lost, and an installation breaks off.**
+        While Quick install runs, a token gets a 409. Needs a control token.
+      parameters: [{$ref: "#/components/parameters/mac"}]
+      responses:
+        "204": {description: It restarts}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "502": {$ref: "#/components/responses/NoReaction"}
+  /api/v1/machines/{mac}/wake:
+    post:
+      tags: [Machines]
+      operationId: turnOnMachine
+      summary: Turn on a machine
+      description: Sends Wake-on-LAN packets. The machine starts its next boot, or shows the boot menu. `wake.came` in the list of machines tells whether it came. Needs a control token.
+      parameters: [{$ref: "#/components/parameters/mac"}]
+      responses:
+        "204": {description: Sent}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "502": {description: The packets could not be sent, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+  /api/v1/machines/{mac}/log:
+    get:
+      tags: [Machines]
+      operationId: machineLog
+      summary: Get the log of the last boot
+      parameters: [{$ref: "#/components/parameters/mac"}]
+      responses:
+        "200":
+          description: The lines, the oldest first
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/LogLine"}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /api/v1/images:
+    get:
+      tags: [Images]
+      operationId: listImages
+      summary: List the images
+      responses:
+        "200":
+          description: The images and your own ISOs
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Images"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /api/v1/images/{id}/update:
+    post:
+      tags: [Images]
+      operationId: updateImage
+      summary: Update an image
+      description: Looks for a newer version and downloads it. The event `run` tells how it ended. Needs a control token.
+      parameters:
+        - {name: id, in: path, required: true, description: The `id` of the image, schema: {type: string}, example: systemrescue}
+      responses:
+        "204": {description: Queued}
+        "400": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+  /api/v1/images/update:
+    post:
+      tags: [Images]
+      operationId: updateAll
+      summary: Update all images
+      description: Needs a control token.
+      responses:
+        "204": {description: Queued}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+  /api/v1/events:
+    get:
+      tags: [Server]
+      operationId: events
+      summary: Listen to events
+      description: |
+        Server-sent events, until you close the connection:
+
+        | Event | When | Data |
+        |---|---|---|
+        | `machine` | a machine did something: get the machines again | `mac`, or null |
+        | `images` | an image may have changed: get the images again | null |
+        | `progress` | an image is being downloaded | as `progress` of the image |
+        | `run` | an update ended | `id`, `name`, `result` (installed, updated, current, failed), `old`, `new`, `error` |
+        | `ping` | every 10 seconds | |
+      responses:
+        "200":
+          description: The events
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: |+
+                event: machine
+                data: {"mac":"52:54:00:12:34:56"}
+
+                event: run
+                data: {"id":"systemrescue","name":"SystemRescue","new":"13.04","old":"13.03","result":"updated"}
+
+        "401": {$ref: "#/components/responses/Unauthorized"}
+
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer, description: Leave it empty to use your login.}
+  parameters:
+    mac: {name: mac, in: path, required: true, description: The MAC of the machine, schema: {type: string}, example: "52:54:00:12:34:56"}
+  responses:
+    Refused: {description: Not possible, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+    Unauthorized: {description: "The token is missing, wrong, deleted or expired", content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+    Forbidden: {description: The token may only read, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+    NotFound: {description: There is none, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+    Conflict: {description: "Not possible now, detail says why", content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+    NoReaction: {description: The machine does not react, content: {application/problem+json: {schema: {$ref: "#/components/schemas/Problem"}}}}
+  schemas:
+    Problem:
+      type: object
+      properties:
+        title: {type: string, example: Conflict}
+        status: {type: integer, example: 409}
+        detail: {type: string, example: pick the next boot first}
+    Machine:
+      type: object
+      properties:
+        mac: {type: string, example: "52:54:00:12:34:56"}
+        hostname: {type: string, example: nas}
+        ip: {type: string, example: 192.168.1.20}
+        arch: {type: string, description: "The firmware: bios or efi", example: efi}
+        maker: {type: string, description: Of the network card, example: Intel Corporate}
+        model: {type: string, example: HPE ProLiant MicroServer Gen10 Plus}
+        serial: {type: string, example: CZ12345678}
+        last_seen: {type: string, format: date-time, example: "2027-01-15T14:30:00Z"}
+        next:
+          type: [object, "null"]
+          description: The next boot
+          properties:
+            id: {type: string, example: hwtest/20-min}
+            label: {type: string, example: Hardware test}
+            variant: {type: string, example: 20 minutes}
+            problem: {type: string, description: Why it would not start now, example: ""}
+        last:
+          type: [object, "null"]
+          description: What it started last
+          properties:
+            label: {type: string, example: SystemRescue 13.04}
+            at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+            result: {type: string, description: "loading, loaded, installed, broken or skipped. Empty: PXEChamp can't tell", example: loaded}
+            reason: {type: string, description: Why it is broken or skipped, example: ""}
+        screen: {type: boolean, description: It shows the boot menu now, example: false}
+        needs_key: {type: boolean, description: Its screen needs the key of PXEChamp, example: false}
+        install:
+          type: object
+          description: Quick install, only while it is on this machine
+          properties:
+            state: {type: string, description: "starting, conflict, waiting, keyboard, answered, started, loading, writing, done or failed", example: writing}
+            percent: {type: integer, example: 40}
+            seconds: {type: integer, description: Since it began to start, example: 30}
+            hostname: {type: string, example: nas}
+            system: {type: string, example: Debian 13}
+            text: {type: string, description: Why it failed, example: ""}
+        hwtest:
+          type: object
+          description: The last hardware test
+          properties:
+            state: {type: string, description: "running, passed, warnings, failed, stopped or ended", example: passed}
+            at: {type: string, format: date-time, example: "2027-01-15T14:30:00Z"}
+            silent: {type: boolean, description: "It runs, but does not report", example: false}
+            minutes: {type: integer, description: How long it shall run, example: 20}
+            seconds: {type: integer, description: How long it has run, example: 1200}
+            temp: {type: integer, description: "Of the CPU in °C, 0: unknown", example: 62}
+            hottest: {type: integer, example: 78}
+            failures: {type: array, items: {type: string}, example: []}
+            warnings: {type: array, items: {type: string}, example: []}
+            disks:
+              type: array
+              items:
+                type: object
+                properties:
+                  health: {type: string, description: "ok, warn, fail or empty: unknown", example: ok}
+                  name: {type: string, example: nvme0n1}
+                  model: {type: string, example: Samsung SSD 980 1TB}
+                  values: {type: string, example: "41 °C, 3 % used, 8120 h"}
+        awaits:
+          type: object
+          description: "What it started last shows its screen, or will"
+          properties:
+            since: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+            seen: {type: boolean, description: It was connected once, example: true}
+            here: {type: boolean, description: "A Linux is connected now, so it can be restarted", example: true}
+            windows: {type: boolean, description: It is Windows Setup, example: false}
+            restart: {type: string, description: "It restarts: from the network, or in the order of its firmware (order)", example: network}
+        found:
+          type: object
+          description: What Start a broken system has found on its disks
+          properties:
+            state: {type: string, description: "starting, menu, started or reboots", example: menu}
+            systems: {type: array, items: {type: string}, example: ["Debian GNU/Linux 13 (hd0,gpt1)"]}
+            own: {type: string, description: "With Secure Boot: the disk that GRUB came from, not one of the machine", example: hd0}
+            seconds: {type: integer, description: "Until the only one starts by itself. Not there: it waits for somebody to pick one", example: 4}
+        name: {type: string, description: The one you gave it, example: Living room}
+        notes: {type: string, example: Battery is dead}
+        macs: {type: array, description: Of its other network cards, items: {type: string}, example: ["52:54:00:12:34:57"]}
+        off: {type: boolean, description: "It is most likely off. An installed system that runs looks the same", example: false}
+        wake:
+          type: object
+          description: "It was turned on here, until it is in the boot menu, for an hour at most"
+          properties:
+            at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+            came: {type: string, description: "network: it asked for the network, disk: it started from its disk. Empty: not yet", example: network}
+    Details:
+      type: object
+      properties:
+        boots:
+          type: array
+          description: "What it started before the last one, the newest first"
+          items:
+            type: object
+            properties:
+              label: {type: string, example: SystemRescue 13.04}
+              at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+              result: {type: string, example: loaded}
+              reason: {type: string, description: Always empty, example: ""}
+        installed:
+          type: [object, "null"]
+          description: What Quick install put on it
+          properties:
+            system: {type: string, example: Debian 13}
+            hostname: {type: string, example: nas}
+            at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+        hardware:
+          type: [object, "null"]
+          description: As the last hardware test read it
+          properties:
+            at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+            rows:
+              type: array
+              items:
+                type: object
+                properties:
+                  label: {type: string, example: RAM}
+                  value: {type: string, example: "32 GB, 2 of 4 slots used"}
+    LogLine:
+      type: object
+      properties:
+        at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+        source: {type: string, example: MENU}
+        text: {type: string, example: "Menu choice: SystemRescue 13.04"}
+        bad: {type: boolean, description: Something went wrong, example: false}
+    Choice:
+      type: object
+      properties:
+        id: {type: string, example: hwtest/20-min}
+        label: {type: string, example: 20 minutes}
+    Image:
+      type: object
+      properties:
+        id: {type: string, example: systemrescue}
+        name: {type: string, example: SystemRescue}
+        category: {type: string, example: rescue}
+        tags: {type: array, items: {type: string}, example: [linux, live]}
+        always: {type: boolean, description: It can't be removed, example: false}
+        arch: {type: [array, "null"], items: {type: string}, description: "The firmware it starts on, null: any", example: [bios, efi]}
+        downloads: {type: boolean, description: It has files to download, example: true}
+        kernel: {type: boolean, description: It takes extra kernel arguments, example: true}
+        variants: {type: array, description: Pick one of these as the next boot, items: {$ref: "#/components/schemas/Choice"}}
+        advanced: {type: array, description: More choices for the next boot, items: {$ref: "#/components/schemas/Choice"}}
+        systems:
+          type: array
+          description: The systems of Quick install
+          items:
+            type: object
+            properties:
+              id: {type: string, example: debian-13}
+              name: {type: string, example: Debian 13}
+              file: {type: string, example: debian-13.qcow2}
+              size: {type: integer, description: Bytes, example: 340000000}
+              picked: {type: boolean, description: It is kept up to date, example: true}
+              installed_at: {type: [string, "null"], format: date-time, example: "2027-01-15T04:00:00Z"}
+        enabled: {type: boolean, description: It is in the menu, example: true}
+        version: {type: string, example: "13.04"}
+        size: {type: integer, description: Bytes, example: 1200000000}
+        error: {type: string, description: Of the last update, example: ""}
+        args: {type: string, description: The extra kernel arguments, example: ""}
+        own: {type: string, description: "plugin or iso when the image is your own, missing for the built-in ones", example: plugin}
+        iso: {type: string, description: "The file, when it is your own ISO", example: ""}
+        same: {type: string, description: "Of your own ISO: the image with the same system", example: ""}
+        installed_at: {type: [string, "null"], format: date-time, example: "2027-01-14T04:00:00Z"}
+        checked_at: {type: [string, "null"], format: date-time, example: "2027-01-15T04:00:00Z"}
+        status: {type: string, description: "off, ok, pick (no system is picked), pending (never downloaded), queued, updating or failed", example: ok}
+        progress:
+          type: [object, "null"]
+          properties:
+            id: {type: string, example: systemrescue}
+            phase: {type: string, description: "waiting, resolving, downloading, extract-waiting or extracting", example: downloading}
+            done: {type: integer, description: Bytes, example: 600000000}
+            total: {type: integer, description: Bytes, example: 1200000000}
+            file: {type: string, description: The system of Quick install, example: ""}
+        files: {type: string, description: The image whose files it starts, example: systemrescue}
+        download_size: {type: integer, description: "Bytes, about, of a big download", example: 0}
+        note: {type: string, example: ""}
+        login: {type: string, description: User and password of the image, example: ""}
+        problem: {type: string, description: Why it is not in the menu, example: ""}
+        warning: {type: string, example: ""}
+        secure_boot: {type: boolean, description: It starts with Secure Boot on, example: true}
+        screen: {type: string, description: "The web UI can show its screen: yes, graphical or no", example: yes}
+    Images:
+      type: object
+      properties:
+        images: {type: array, items: {$ref: "#/components/schemas/Image"}}
+        isos:
+          type: array
+          description: Your own ISOs. Those that can start are in images, too, and in the menu
+          items:
+            type: object
+            properties:
+              file: {type: string, example: ubuntu-26.04.1-desktop-amd64.iso}
+              id: {type: string, description: Its ID in images, example: iso-ubuntu-26-04-1-desktop-amd64-1f3a}
+              name: {type: string, example: Ubuntu 26.04.1 LTS}
+              size: {type: integer, description: Bytes, example: 6482409472}
+              total: {type: integer, description: "Bytes when it is copied to the end, 0: not known", example: 6482409472}
+              state: {type: string, description: "loading (by its link), failed, copying, checking, ok or problem", example: ok}
+              text: {type: string, description: "Whether it can start. Without a Linux it starts like a CD, which may not work", example: Should start with BIOS and UEFI · needs about 9 GB of RAM}
+              warnings: {type: array, items: {type: string}, example: []}
+              editions: {type: array, description: Of a Windows, items: {type: string}, example: []}
+              same: {type: string, description: The image with the same system that keeps itself current, example: ubuntu-desktop}
+        plugins:
+          type: array
+          description: Images of your own that have a fault. The others are in images
+          items:
+            type: object
+            properties:
+              id: {type: string, description: The name of the folder, example: my-linux}
+              problem: {type: string, example: "entry.yaml:3: field colour not found"}

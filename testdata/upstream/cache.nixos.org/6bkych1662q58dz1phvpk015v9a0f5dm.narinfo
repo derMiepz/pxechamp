@@ -1,0 +1,9 @@
+StorePath: /nix/store/6bkych1662q58dz1phvpk015v9a0f5dm-linux-6.18.70
+URL: nar/0yrlsvz1l6x9zznzzx7py7b0xp2k8l7k7rgl47h21p21r9q4i9av.nar.zst
+Compression: zstd
+FileHash: sha256:09pm6bzamid8vgwkj3c9anaf7dmcbcj1qnlil3b4wbyqnvk8j7p0
+FileSize: 14856441
+NarHash: sha256:0yrlsvz1l6x9zznzzx7py7b0xp2k8l7k7rgl47h21p21r9q4i9av
+NarSize: 23274944
+Deriver: 6y6yjj3926ji3h1z66ad55y9qxhpz8f0-linux-6.18.70.drv
+Sig: cache.nixos.org-1:NGH0MQf1hLLqg3/qbdTZnQ7gpHiXsA+unoMbj2Stz1oLTU54cWj9eRCVBxWDkiqi+x274T6jAODHg1smX3j3AQ==

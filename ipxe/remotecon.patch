@@ -1,0 +1,19 @@
+Links PXEChamp's console over TCP (remotecon.c, a file of its own) into iPXE when
+config/local/console.h defines CONSOLE_REMOTE.
+
+Under the licence of the file it changes, GPL2_OR_LATER_OR_UBDL.
+
+diff --git a/src/config/config.c b/src/config/config.c
+index e89b0a9..27534c6 100644
+--- a/src/config/config.c
++++ b/src/config/config.c
+@@ -64,6 +64,9 @@ REQUIRE_OBJECT ( pc_kbd );
+ #ifdef CONSOLE_SYSLOG
+ REQUIRE_OBJECT ( syslog );
+ #endif
++#ifdef CONSOLE_REMOTE
++REQUIRE_OBJECT ( remotecon );
++#endif
+ #ifdef CONSOLE_SYSLOGS
+ REQUIRE_OBJECT ( syslogs );
+ #endif

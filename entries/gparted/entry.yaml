@@ -1,0 +1,11 @@
+name: GParted Live
+category: tools
+arch: [bios, efi]
+keys: [gparted.asc]
+extract: [live/vmlinuz, live/initrd.img, live/filesystem.squashfs]
+shim: EFI/boot/bootx64.efi
+screen: graphical
+boot:
+  kernel: live/vmlinuz
+  initrd: [live/initrd.img]
+  cmdline: boot=live union=overlay username=user config components loglevel=3 noswap net.ifnames=0 nosplash ocs_1_cpu_udev scsi_mod.use_blk_mq=0 nvme.poll_queues=1 fetch={{.URL}}/live/filesystem.squashfs

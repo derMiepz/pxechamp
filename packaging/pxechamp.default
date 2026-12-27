@@ -1,0 +1,3 @@
+# Options of "pxechamp serve", for example "--listen :8080 --interface eth1", see pxechamp-serve(1).
+# Then: sudo systemctl restart pxechamp
+OPTIONS=""

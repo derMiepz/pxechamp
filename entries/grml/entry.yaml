@@ -1,0 +1,12 @@
+name: Grml
+category: rescue
+tags: [linux, live]
+arch: [bios, efi]
+keys: [grml.asc, debian.asc]
+extract: [boot/grmlfullamd64/vmlinuz, boot/grmlfullamd64/initrd.img, live/grml-full-amd64/grml-full-amd64.squashfs]
+shim: debian-installer/amd64/bootnetx64.efi # not of the ISO, see resolve.js
+screen: yes
+boot:
+  kernel: boot/grmlfullamd64/vmlinuz
+  initrd: [boot/grmlfullamd64/initrd.img]
+  cmdline: boot=live live-media-path=/live/grml-full-amd64/ apm=power-off nomce noprompt noeject fetch={{.URL}}/live/grml-full-amd64/grml-full-amd64.squashfs

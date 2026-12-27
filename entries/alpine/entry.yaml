@@ -1,0 +1,14 @@
+name: Alpine Linux
+category: install
+tags: [linux, live]
+login: root, without a password
+arch: [bios, efi]
+keys: [alpine.asc]
+extract: [boot/vmlinuz-lts, boot/initramfs-lts, boot/modloop-lts]
+# resolve.js adds alpine_repo, the packages of this release.
+# BOOTIF: with several network cards, the one that booted
+screen: yes
+boot:
+  kernel: boot/vmlinuz-lts
+  initrd: [boot/initramfs-lts]
+  cmdline: ip=dhcp BOOTIF=01-${netX/mac:hexhyp} modules=loop,squashfs quiet modloop={{.URL}}/boot/modloop-lts

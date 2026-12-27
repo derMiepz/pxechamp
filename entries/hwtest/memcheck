@@ -1,0 +1,14 @@
+#!/usr/bin/ash
+# shellcheck shell=dash
+# Runs in the initramfs, before SystemRescue loads itself into RAM (twice while it copies): with
+# less than this the kernel panics there, without a word about the reason.
+run_hook() {
+	local need=3300 have
+	have=$(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
+	[ "$have" -ge $need ] && return
+	printf '\033[2J\033[H\n  Hardware test: too little memory\n\n'
+	printf '  It needs a machine with 3.5 GB of RAM, this one has %s MiB.\n' "$have"
+	printf '  Memtest86+ tests the RAM of small machines.\n\n  Press Enter to restart.\n'
+	read -r _
+	reboot -f
+}

@@ -1,0 +1,5 @@
+systemd-sysusers pxechamp.conf
+if [ "$1" = 1 ]; then # installed, not upgraded
+	systemctl enable pxechamp.service >/dev/null 2>&1 || :
+	[ ! -d /run/systemd/system ] || systemctl start pxechamp.service || :
+fi

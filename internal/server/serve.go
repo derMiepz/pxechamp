@@ -1,0 +1,175 @@
+package server
+
+import (
+	"bufio"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/wubbl0rz/pxechamp/internal/dhcp"
+)
+
+const serveUsage = `Usage: pxechamp serve [options]
+
+Serve ProxyDHCP, TFTP, the boot files and the web UI until stopped.
+Needs root or CAP_NET_BIND_SERVICE for the ports below 1024.
+
+Options:
+  --data DIR          keep data in DIR (default /var/lib/pxechamp)
+  --listen ADDR       serve HTTP on ADDR (default :7930)
+  --interface NAME    answer PXE clients on NAME
+                      (default: the interface of the default route)
+  --entries DIR       load entries from DIR instead of the built-in ones
+  -h, --help          show this help
+
+Downloads the entries that are on and not installed yet at start, then
+updates them daily (04:00, set in the web UI).
+
+Examples:
+  sudo pxechamp serve
+  sudo pxechamp serve --interface eth1 --listen 192.168.1.10:8080
+`
+
+func serve(args []string) error {
+	var data, listen, ifname, dir *string
+	rest, err := parseFlags(os.Stdout, "serve", serveUsage, args, func(fs *flag.FlagSet) {
+		data = fs.String("data", defaultData, "")
+		listen = fs.String("listen", defaultListen, "")
+		ifname = fs.String("interface", "", "")
+		dir = fs.String("entries", "", "")
+	})
+	if err != nil {
+		return err
+	}
+	if len(rest) > 0 {
+		return usageError{"serve", "serve takes no arguments, not " + rest[0]}
+	}
+	entries, err := loadEntries(*dir)
+	if err != nil {
+		return err
+	}
+	if _, _, err := net.SplitHostPort(*listen); err != nil {
+		return fmt.Errorf("--listen %s: %w", *listen, err)
+	}
+	pxe := *ifname != "" || !devBuild // dev builds: PXE only on an interface given on purpose
+	app, err := newWebApp(about{*listen, *data, pxe}, entries, devPassword)
+	if err != nil {
+		return err
+	}
+	app.flagIface = *ifname
+	if err := app.applyInterface(); err != nil {
+		return err
+	}
+	n := app.net.Load()
+	slog.Info("starting", "version", version(), "interface", n.Interface, "ip", n.IP, "http", *listen, "data", *data, "pxe", pxe)
+	if app.auth.setupCode != "" {
+		slog.Info("setup: open the web UI and set the admin password with this code", "url", n.base+"/", "code", app.auth.setupCode)
+	}
+	app.startDev()
+	go app.secureKey() // made now, so that the first boot does not wait for it
+	app.takeBackLost()
+	go app.upd.run()
+	go app.isos.run()
+	go app.plugins.run()
+	go app.upd.schedule(func() string { return settingOr(app.db, "update_time", "04:00") })
+	app.upd.enqueueEnabled(true)
+	go func() {
+		for range time.Tick(30 * time.Second) {
+			app.followAddress()
+		}
+	}()
+	go app.saveClients()
+	go app.followShare()
+	return serveHTTP(*listen, app)
+}
+
+// saveClients writes the clients twice a minute, and when the process is told to stop.
+func (app *webApp) saveClients() {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	for tick := time.Tick(30 * time.Second); ; {
+		select {
+		case <-tick:
+			app.clients.save()
+		case <-stop:
+			app.clients.save()
+			os.Exit(0)
+		}
+	}
+}
+
+// startPXE starts ProxyDHCP and TFTP on an interface and returns how to stop them.
+func startPXE(name string, ip net.IP, base string, uefi func() string, own func() []byte, cs *clients) (func(), error) {
+	d67, err := dhcp.New(name, 67, ip, base, uefi, cs.sawDHCP)
+	if err != nil {
+		return nil, err
+	}
+	d4011, err := dhcp.New(name, 4011, ip, base, uefi, cs.sawDHCP)
+	if err != nil {
+		d67.Close()
+		return nil, err
+	}
+	conn, err := net.ListenPacket("udp4", net.JoinHostPort(ip.String(), "69"))
+	if err != nil {
+		d67.Close()
+		d4011.Close()
+		return nil, err
+	}
+	t := tftpServer(own, cs)
+	for _, serve := range []func() error{d67.Serve, d4011.Serve, func() error { return t.Serve(conn) }} {
+		go func() {
+			if err := serve(); err != nil {
+				slog.Error("pxe", "interface", name, "err", err)
+			}
+		}()
+	}
+	return func() { d67.Close(); d4011.Close(); t.Shutdown() }, nil
+}
+
+// defaultInterface reads the interface of the IPv4 default route.
+func defaultInterface() (string, error) {
+	f, err := os.Open("/proc/net/route")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	s := bufio.NewScanner(f)
+	for s.Scan() {
+		if f := strings.Fields(s.Text()); len(f) > 2 && f[1] == "00000000" {
+			return f[0], nil
+		}
+	}
+	return "", errors.New("no default route, so no interface to serve on\n  pxechamp serve --interface NAME")
+}
+
+func interfaceIP(name string) (net.IP, error) {
+	n, err := interfaceNet(name)
+	if err != nil {
+		return nil, err
+	}
+	return n.IP, nil
+}
+
+func interfaceNet(name string) (*net.IPNet, error) {
+	iface, err := net.InterfaceByName(name)
+	if err != nil {
+		return nil, fmt.Errorf("interface %s: %w", name, err)
+	}
+	addrs, err := iface.Addrs()
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
+			return &net.IPNet{IP: n.IP.To4(), Mask: n.Mask}, nil
+		}
+	}
+	return nil, fmt.Errorf("interface %s has no IPv4 address", name)
+}

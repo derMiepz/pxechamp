@@ -1,0 +1,13 @@
+{
+ "tag_name": "v3.1.0",
+ "assets": [
+  {
+   "name": "sha256.sig",
+   "browser_download_url": "https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0/sha256.sig"
+  },
+  {
+   "name": "sha256.txt",
+   "browser_download_url": "https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0/sha256.txt"
+  }
+ ]
+}

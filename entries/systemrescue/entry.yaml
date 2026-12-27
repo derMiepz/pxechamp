@@ -1,0 +1,12 @@
+name: SystemRescue
+category: rescue
+tags: [linux, live]
+arch: [bios, efi]
+keys: [systemrescue.asc]
+note: needs 4 GB of RAM
+extract: [sysresccd/**]
+screen: yes
+boot:
+  kernel: sysresccd/boot/x86_64/vmlinuz
+  initrd: [sysresccd/boot/x86_64/sysresccd.img]
+  cmdline: archisobasedir=sysresccd ip=dhcp archiso_http_srv={{.URL}}/ checksum

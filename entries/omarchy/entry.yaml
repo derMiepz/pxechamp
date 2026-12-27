@@ -1,0 +1,13 @@
+name: Omarchy
+category: install
+tags: [linux, desktop, live]
+arch: [bios, efi]
+keys: [omarchy.asc]
+size: 6500000000
+extract: [arch/boot/x86_64/vmlinuz-linux-omarchy, arch/boot/x86_64/initramfs-linux-omarchy.img, arch/x86_64/airootfs.sfs, arch/x86_64/omarchy-root.sfs*, arch/x86_64/omarchy-layer.*, arch/x86_64/omarchy-try.sfs, arch/x86_64/omarchy-try-nvidia-open.sfs]
+screen: graphical
+boot:
+  kernel: arch/boot/x86_64/vmlinuz-linux-omarchy
+  # http goes over the script of the initramfs that loads only the live system, not what it installs
+  initrd: [arch/boot/x86_64/initramfs-linux-omarchy.img, {file: http, as: /hooks/archiso_pxe_http, mode: 755}]
+  cmdline: archisobasedir=arch ip=dhcp BOOTIF=01-${netX/mac:hexhyp} archiso_http_srv={{.URL}}/ copytoram=n loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 disablehooks=plymouth plymouth.enable=0 xe.enable_panel_replay=0 initramfs_async=0 intel_idle.states_off=0x3fc

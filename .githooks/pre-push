@@ -1,0 +1,6 @@
+#!/bin/sh
+# nothing private gets pushed
+none=0000000000000000000000000000000000000000
+while read -r _ sha _ _; do
+	[ "$sha" = $none ] || scripts/release.sh private "$sha" || exit 1
+done

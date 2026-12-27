@@ -1,0 +1,46 @@
+# The .deb and the .rpm, made by packaging/Dockerfile in a folder with everything named here.
+# 0.1.0-beta.1 becomes 0.1.0~beta.1, which sorts before 0.1.0.
+name: pxechamp
+arch: "${ARCH}"
+version: "${VERSION}"
+version_schema: semver
+section: net
+maintainer: wubbl0rz <30373916+wubbl0rz@users.noreply.github.com>
+homepage: https://github.com/wubbl0rz/pxechamp
+license: GPL-3.0-only
+description: |-
+  network boot server with images that keep themselves current
+  ProxyDHCP and TFTP beside the router, a boot menu of installers and rescue
+  systems, and a web UI. It starts right after the installation.
+overrides:
+  deb:
+    depends: [systemd | systemd-standalone-sysusers | systemd-sysusers]
+    scripts:
+      postinstall: deb/postinst
+      preremove: deb/prerm
+      postremove: deb/postrm
+  rpm:
+    depends: [systemd]
+    scripts:
+      postinstall: rpm/post
+      preremove: rpm/preun
+      postremove: rpm/postun
+contents:
+  - {src: "pxechamp-linux-${ARCH}", dst: /usr/bin/pxechamp, expand: true, file_info: {mode: 0755}}
+  - {src: pxechamp.service, dst: /usr/lib/systemd/system/pxechamp.service, file_info: {mode: 0644}}
+  - {src: pxechamp.sysusers, dst: /usr/lib/sysusers.d/pxechamp.conf, file_info: {mode: 0644}}
+  - {src: pxechamp.default, dst: /etc/default/pxechamp, type: config|noreplace, file_info: {mode: 0644}}
+  - {src: files/man1/*.gz, dst: /usr/share/man/man1/, file_info: {mode: 0644}}
+  - {src: files/man7/*.gz, dst: /usr/share/man/man7/, file_info: {mode: 0644}}
+  - {src: files/completions/bash, dst: /usr/share/bash-completion/completions/pxechamp, file_info: {mode: 0644}}
+  - {src: files/completions/fish, dst: /usr/share/fish/vendor_completions.d/pxechamp.fish, file_info: {mode: 0644}}
+  - {src: files/completions/zsh, dst: /usr/share/zsh/vendor-completions/_pxechamp, packager: deb, file_info: {mode: 0644}}
+  - {src: files/completions/zsh, dst: /usr/share/zsh/site-functions/_pxechamp, packager: rpm, file_info: {mode: 0644}}
+  - {src: copyright, dst: /usr/share/doc/pxechamp/copyright, packager: deb, file_info: {mode: 0644}}
+  - {src: THIRD-PARTY.txt.gz, dst: /usr/share/doc/pxechamp/THIRD-PARTY.txt.gz, packager: deb, file_info: {mode: 0644}}
+  - {src: LICENSE, dst: /usr/share/licenses/pxechamp/LICENSE, type: license, packager: rpm, file_info: {mode: 0644}}
+  - {src: THIRD-PARTY.txt.gz, dst: /usr/share/licenses/pxechamp/THIRD-PARTY.txt.gz, type: license, packager: rpm, file_info: {mode: 0644}}
+deb:
+  compression: zstd
+rpm:
+  compression: zstd

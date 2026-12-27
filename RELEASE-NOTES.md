@@ -1,0 +1,87 @@
+# Release notes
+
+What each PXEChamp release brings, newest first: what you need to know,
+then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
+
+## Unreleased
+
+The first release. PXEChamp installs any PC over the network, right from
+your browser, without a USB stick. Your router stays as it is.
+
+```bash
+docker run -d --name pxechamp --network host --restart unless-stopped \
+  --cap-drop ALL --cap-add NET_BIND_SERVICE \
+  -v pxechamp:/var/lib/pxechamp ghcr.io/wubbl0rz/pxechamp
+docker logs pxechamp                           # has the setup code for http://SERVER:7930/
+```
+
+Or with apt or dnf: [install](https://github.com/wubbl0rz/pxechamp#-install).
+
+### ⚠️ Before you start
+
+- **It answers machines in your network right away.** Turn off any other
+  PXE server.
+- **The boot menu, the images and your files for them need no login.**
+  Everybody in your network can load them.
+- **Without HTTPS your passwords are sent unencrypted:** [https](https://github.com/wubbl0rz/pxechamp/blob/master/guide/https.md).
+
+### 💿 Images that keep themselves current
+
+**Images**, **Add image**, then turn on [network boot](https://github.com/wubbl0rz/pxechamp/blob/master/guide/machines.md) in the
+BIOS setup of the machine and restart it.
+
+- Debian, Ubuntu, Fedora, Proxmox, FreeBSD, SystemRescue and more: [images](https://github.com/wubbl0rz/pxechamp/blob/master/guide/entries.md).
+- It looks for updates every day. If one fails, you keep the old version.
+- The machines are x86-64, with BIOS or UEFI. The server can be arm64.
+
+### ⚡ Quick install
+
+**Install**, add a system, then pick **Quick install** in the boot menu.
+
+- Debian, Ubuntu Server, AlmaLinux or Rocky Linux on the disk in about
+  20 seconds, with your user, SSH keys and scripts.
+- **It erases the disk.** If there is something on it, it asks first.
+
+### 🖥️ The screen of each machine in your browser
+
+**Clients**, click a machine, **Screen**.
+
+- Use the installer with your keyboard and mouse, also from a phone. Drop
+  a file on the screen to copy it there.
+- **Next boot** and **Reboot** start another image, **Turn on** wakes a
+  machine that is off. **Console** is a root shell.
+- Everybody with the PXEChamp password can watch and type. You can turn
+  the screen off in the settings.
+
+### 🪟 Windows
+
+- Windows 11 Pro, Windows 10 Pro and Windows Server 2025, in English. You
+  need your own licence.
+- Another language or edition? Drop its ISO on the page **Images**. More:
+  [windows](https://github.com/wubbl0rz/pxechamp/blob/master/guide/windows.md).
+
+### 🩹 Start a broken system
+
+Pick **Start a broken system** as the next boot. It finds the systems on
+your disk and starts one without its own boot loader. Then repair that.
+
+### 📀 Your own ISOs and images
+
+- Drop an ISO on the page **Images**, or paste its link under **Add
+  image**. PXEChamp says whether it can start.
+- Your own kernel is a folder with an `entry.yaml`, and an AI agent can
+  write it for you: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md).
+
+### 🔒 Secure Boot
+
+- It can stay on. The boot menu shows which images need it off.
+- To see the boot menu in the browser too, [enroll the key](https://github.com/wubbl0rz/pxechamp/blob/master/guide/network.md#enroll-the-key)
+  once at the machine.
+
+### 📦 Which file?
+
+- **Most people need none:** use Docker, apt or dnf.
+- **By hand:** `pxechamp-VERSION-linux-ARCH` is the program, one file; or
+  take the `.deb` or `.rpm`.
+- `SHA256SUMS` and `SHA256SUMS.asc` check a download. The rest is for
+  licences and the website.

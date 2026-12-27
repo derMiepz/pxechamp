@@ -1,0 +1,17 @@
+name: Oracle Linux 10
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+keys: [oraclelinux.asc]
+note: needs a CPU from about 2013 or newer (x86-64-v3)
+extract: [images/pxeboot/vmlinuz, images/pxeboot/initrd.img, images/install.img]
+shim: EFI/BOOT/BOOTX64.EFI
+screen: graphical
+boot:
+  kernel: images/pxeboot/vmlinuz
+  initrd: [images/pxeboot/initrd.img]
+  cmdline: ip=dhcp root=live:{{.URL}}/images/install.img initrd=initrd.magic
+options:
+  - {name: Graphical installer, default: true}
+  - {name: Text installer, args: inst.text}
+  - {name: Rescue mode, args: inst.rescue}

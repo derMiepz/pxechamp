@@ -1,0 +1,117 @@
+// Who and what is in the demo. Nobody has these: the MACs and addresses are those for examples (RFC 7042, RFC 5737).
+const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+// the images that are on at first: their size, how old they are, and a version that is not the newest one
+export const images = {
+	'quick-install': { size: 1.87e9, days: 2 },
+	'debian-trixie': { size: 54e6, days: 9 },
+	fedora: { size: 1.1e9, days: 30, set: { version: '', size: 0, installed_at: null, checked_at: null } },
+	mint: { size: 3.3e9, days: 16 },
+	archlinux: { size: 1.4e9, days: 24 },
+	alpine: { size: 224e6, days: 40, version: '3.25.0' },
+	'ubuntu-server-26.04': { size: 2.9e9, days: 12 },
+	systemrescue: { size: 1.2e9, days: 5 },
+	hwtest: { size: 1.2e9, days: 5 },
+	clonezilla: { size: 480e6, days: 21, set: { status: 'failed', error: 'download: the connection was closed after 212 MiB of 480 MiB' } },
+	memtest: { size: 1.1e6, days: 60 },
+	netinfo: {}, local: {}, 'uefi-shell': {}
+};
+
+// what is off at first and much smaller than the others
+export const sizes = { tinycore: 22e6 };
+
+// ISOs of somebody's own, their names and sizes: one starts, one perhaps, one can not
+export const isos = [['lubuntu-26.04-desktop-amd64.iso', 3.4e9, 'Lubuntu 26.04 LTS'], ['FD14LIVE.iso', 316e6, 'FreeDOS 1.4'], ['ghostbsd-26.1-amd64.iso', 2.9e9, 'GhostBSD 26.1']];
+
+// for the UEFI Shell
+export const shellFiles = [['AfuEfix64.efi', 655e3], ['E7D25AMS.1K0', 33.6e6], ['startup.nsh', 62]].map(([name, size]) => ({ name, size, problem: '', folder: false }));
+
+export const keymaps = ['be', 'br', 'ch', 'cz', 'de', 'dk', 'es', 'fi', 'fr', 'gb', 'hr', 'hu', 'it', 'latam', 'nl', 'no', 'pl', 'pt', 'ro', 'se', 'si', 'sk', 'tr', 'us'];
+
+export const keys = [{ line: 'ssh-ed25519 AAAADEMO alex@laptop', type: 'ssh-ed25519', name: 'alex@laptop', fingerprint: 'SHA256:DemoDemoDemoDemoDemoDemoDemoDemoDemoDemo001' }];
+
+export const scripts = [
+	{ id: 'updates', name: 'Install updates', type: 'cloud-init', text: '#cloud-config\npackage_update: true\npackage_upgrade: true\n', always: true },
+	{ id: 'htop', name: 'htop and tmux', type: 'script', text: '#!/bin/sh\napt-get update\napt-get install -y htop tmux\n', always: false }
+];
+
+const nvme = { health: 'ok', name: 'nvme0n1', model: 'Demo SSD 1TB', values: '41 °C, 3 % used, 8120 h' };
+const old = { health: 'warn', name: 'sda', model: 'Demo HDD 4TB', values: '36 °C, 12 bad sectors, 31044 h' };
+
+// add makes a machine that is off; below it does what it did last
+export function fillMachines(s, add) {
+	const mac = (n) => `00:00:5e:00:53:${n}`, last = (label, minutes, result = '', reason = '') => ({ label, at: at(minutes), result, reason });
+	const logged = (m, minutes, ...lines) => {
+		m.log = lines.map(([source, text, bad = false], i) => ({ at: at(minutes - i / 20), source, text, bad }));
+		m.last_seen = at(minutes);
+	};
+	const start = [['DHCP', 'UEFI firmware asked for a boot file: snponly-signed-shim.efi'], ['TFTP', 'snponly-signed-shim.efi sent, 1.0 MiB in 180ms'], ['DHCP', 'iPXE asked for a boot file: boot.ipxe'], ['MENU', 'Menu loaded']];
+	const running = (m, id, minutes, test) => {
+		const t = s.target(id);
+		m.last = last(t.label, minutes, 'loaded');
+		logged(m, minutes, ...start, ['MENU', 'Menu choice: ' + t.label], ['HTTP', 'vmlinuz sent, 15.5 MiB in 1s'], ['HTTP', 'initrd.img sent, 78.0 MiB in 6s'], ['LINUX', 'Its screen is here']);
+		m.runs(t.entry, t.variant, test);
+	};
+
+	// starts while somebody looks, and somebody there picks Debian
+	const fresh = add({ mac: mac('10'), ip: '192.0.2.31', model: 'Dell OptiPlex 7090', maker: 'Dell', serial: 'DEMO010' });
+	fresh.boot(3000);
+	const visitor = setInterval(() => {
+		const menu = fresh.view?.items && fresh.view;
+		if (!menu) return;
+		if (menu.used || menu.left > 22) return menu.used && clearInterval(visitor);
+		clearInterval(visitor);
+		const to = menu.items.findIndex((i) => i.entry?.id === 'debian-trixie');
+		const go = setInterval(() => {
+			if (fresh.view !== menu || (menu.used && menu.at !== step)) return clearInterval(go);
+			if (step === to) return clearInterval(go), menu.key('\r');
+			menu.key('\x1b[B');
+			step++;
+		}, 450);
+		let step = 0;
+	}, 500);
+
+	const desk = add({ mac: mac('11'), ip: '192.0.2.32', hostname: 'mint', model: 'Lenovo ThinkPad T14', maker: 'Lenovo', serial: 'DEMO011' });
+	running(desk, 'mint', 6, true);
+
+	const quick = add({ mac: mac('12'), ip: '192.0.2.33', model: 'HP EliteDesk 800 G6', maker: 'HP', serial: 'DEMO012' });
+	quick.install = { state: 'starting', percent: 0, began: Date.now() };
+	running(quick, 'quick-install', 2);
+
+	const menu = add({ mac: mac('13'), ip: '192.0.2.34', hostname: 'lab-1', model: 'Lenovo ThinkCentre M720q', maker: 'Lenovo', serial: 'DEMO013' });
+	logged(menu, 1, ...start);
+	menu.splash = 'Midnight';
+	menu.last = last('Boot from local disk', 7 * 60);
+	menu.menu(0);
+
+	const nas = add({ mac: mac('14'), ip: '192.0.2.20', hostname: 'nas', model: 'HPE ProLiant MicroServer Gen10 Plus', maker: 'HPE', serial: 'DEMO014', disks: [old, nvme] });
+	nas.boots = [last('Boot from local disk', 1500), last(s.target('quick-install').label, 4 * 1440, 'installed')];
+	nas.installed = { system: 'Debian 13', hostname: 'nas', at: at(4 * 1440) };
+	running(nas, 'hwtest/8-h', 165, { minutes: 480, seconds: 9900, temp: 71, hottest: 74, failures: [], warnings: ['The disk has bad sectors, so back it up: sda.'], disks: nas.disks });
+
+	const broken = add({ mac: mac('15'), ip: '192.0.2.35', arch: 'bios', hostname: 'old-thinkpad', model: 'Lenovo ThinkPad T430', maker: 'Lenovo', serial: 'DEMO015' });
+	Object.assign(broken, { name: 'Laptop in the attic', notes: 'Battery is dead' });
+	const clonezilla = s.target('clonezilla').label;
+	broken.last = last(clonezilla, 190, 'broken', 'initrd.img: 12.4 MiB of 78.0 MiB');
+	logged(broken, 190, ['DHCP', 'BIOS firmware asked for a boot file: undionly.kpxe'], ['TFTP', 'undionly.kpxe sent, 92 KiB in 90ms'], ...start.slice(2), ['MENU', 'Menu choice: ' + clonezilla], ['HTTP', 'vmlinuz sent, 11.6 MiB in 400ms'], ['HTTP', 'initrd.img stopped at 12.4 MiB of 78.0 MiB', true]);
+
+	const office = add({ mac: mac('16'), ip: '192.0.2.36', hostname: 'office-pc', model: 'Dell OptiPlex 7050', maker: 'Dell', serial: 'DEMO016' });
+	office.last = last('Boot from local disk', 540);
+	logged(office, 540, ...start, ['MENU', 'Menu choice: Boot from local disk']);
+
+	const attic = add({ mac: mac('17'), ip: '192.0.2.37', hostname: 'workshop', model: 'Fujitsu Esprimo Q558', maker: 'Fujitsu', serial: 'DEMO017' });
+	attic.last = last(s.target('start-system').label, 1);
+	logged(attic, 1, ...start, ['MENU', 'Menu choice: ' + attic.last.label]);
+	attic.asks(['Debian GNU/Linux 12 (bookworm) (hd0,gpt2)', 'Linux Mint 22.3 (hd1,msdos1)', 'Windows (hd0,gpt1)']);
+
+	// an image comes while somebody looks
+	setTimeout(() => s.update(['fedora']), 2500);
+}
+
+// what a Linux has said since its start
+export function messages(m) {
+	if (!m.awaits?.here) return '';
+	const lines = ['Linux version 7.1.4 (build@demo) #1 SMP PREEMPT_DYNAMIC', 'Command line: quiet splash', 'x86/fpu: Supporting XSAVE feature 0x001: x87 floating point registers', `DMI: ${m.model}`, 'tsc: Detected 2900.000 MHz processor', 'smp: Brought up 1 node, 8 CPUs', 'Memory: 16012480K/16384000K available',
+		'pci 0000:00:1f.6: [8086:15bb] type 00 class 0x020000', 'nvme nvme0: 8/0/0 default/read/poll queues', 'e1000e 0000:00:1f.6 eth0: (PCI Express:2.5GT/s:Width x1) ' + m.mac, 'e1000e 0000:00:1f.6 eth0: NIC Link is Up 1000 Mbps Full Duplex', 'systemd[1]: Detected architecture x86-64.', 'systemd[1]: Reached target network.target - Network.', 'systemd[1]: Started getty@tty1.service - Getty on tty1.', 'This is a demo: nothing here is real.'];
+	return lines.map((l, i) => `[${(i * 0.731 + 0.004).toFixed(6).padStart(12)}] ${l}`).join('\n') + '\n';
+}

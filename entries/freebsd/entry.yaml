@@ -1,0 +1,11 @@
+name: FreeBSD
+category: install
+tags: [bsd]
+arch: [bios, efi]
+keys: [freebsd.asc]
+freebsd: true
+# console: back to the first screen mode. Else iPXE does that under the running loader, and the
+# kernel draws in the wrong mode (UEFI).
+script: |
+  console ||
+  sanboot {{.URL}}/freebsd.iso || goto failed

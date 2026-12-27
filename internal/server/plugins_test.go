@@ -1,0 +1,285 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// writePlugin writes files of the plugin id into data.
+func writePlugin(t *testing.T, data, id string, files map[string]string) {
+	t.Helper()
+	for name, text := range files {
+		writeCustom(t, data, map[string]string{"image-plugins/" + id + "/" + name: text})
+	}
+}
+
+const ownYAML = "name: Mine\ncategory: tools\nboot:\n  kernel: vmlinuz\n  initrd: [sub/initrd]\n  cmdline: ks={{.URL}}/ks.cfg s={{.URL}}/seed/\n"
+
+func ownFiles() map[string]string {
+	return map[string]string{"entry.yaml": ownYAML, "vmlinuz": "kernel", "sub/initrd": "initrd", "ks.cfg": "ks", "seed/user-data": "seed", "secret": "secret"}
+}
+
+// A plugin comes, changes, breaks and goes while the server runs.
+func TestPlugins(t *testing.T) {
+	ts := newTestApp(t)
+	c, data, p := ts.loggedIn(t), ts.app.about.Data, ts.app.plugins
+	writePlugin(t, data, "mine", ownFiles())
+	p.scan()
+	if ts.row(t, "mine") != "off" || strings.Contains(ts.menu(t), "item mine ") {
+		t.Fatalf("not off at first: %s", ts.row(t, "mine"))
+	}
+	var list struct{ Images []entryJSON }
+	_, body := ts.call(t, c, "GET", "/api/v1/images", "")
+	json.Unmarshal([]byte(body), &list)
+	for _, e := range list.Images {
+		if own := e.ID == "mine" || e.ID == "tinycore"; own != (e.Own == "plugin") {
+			t.Errorf("%s: own %q", e.ID, e.Own)
+		}
+	}
+	ts.want(t, c, "PUT", "/api/entries/mine", `{"enabled":true}`, 204, "")
+	if m := ts.menu(t); !strings.Contains(m, "item mine Mine\n") || !strings.Contains(m, "/files/mine/vmlinuz ks=http://10.0.0.2/files/mine/ks.cfg s=http://10.0.0.2/files/mine/seed/ ") {
+		t.Fatalf("menu:\n%s", m)
+	}
+	for path, want := range map[string]int{"vmlinuz": 200, "sub/initrd": 200, "ks.cfg": 200, "seed/user-data": 200, "seed/none": 404,
+		"secret": 404, "entry.yaml": 404, "seed/..%2fsecret": 400} {
+		if status, _ := ts.call(t, http.DefaultClient, "GET", "/files/mine/"+path, ""); status != want {
+			t.Errorf("%s: %d, want %d", path, status, want)
+		}
+	}
+	if to, ok := ts.app.target("mine", "efi"); !ok || to.problem != "" {
+		t.Errorf("as the next boot: %+v", to)
+	}
+
+	writePlugin(t, data, "mine", map[string]string{"entry.yaml": ownYAML + "colour: red\n"})
+	p.scan()
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"plugins":[{"id":"mine","problem":"entry.yaml:7: field colour not found"}]`)
+	if strings.Contains(ts.menu(t), "item mine ") {
+		t.Error("broken, but in the menu")
+	}
+	writePlugin(t, data, "mine", map[string]string{"entry.yaml": strings.Replace(ownYAML, "Mine", "Better", 1)})
+	p.scan()
+	if !strings.Contains(ts.menu(t), "item mine Better\n") { // still on
+		t.Error("repaired, but not in the menu")
+	}
+
+	// taken out of the menu the folder stays, and without the folder nothing does
+	ts.want(t, c, "PUT", "/api/entries/mine", `{"enabled":false}`, 204, "")
+	if _, err := os.Stat(filepath.Join(p.dir, "mine/vmlinuz")); err != nil {
+		t.Error(err)
+	}
+	install(t, data, "mine", "1")
+	os.RemoveAll(filepath.Join(p.dir, "mine"))
+	p.scan()
+	states, _ := loadStates(ts.app.db)
+	if _, there := states["mine"]; there || ts.app.upd.entry("mine") != nil || installed(data, "mine") != "" {
+		t.Error("something of it is left")
+	}
+}
+
+// The faults, each with its place.
+func TestPluginFaults(t *testing.T) {
+	ts := newTestApp(t)
+	data, p := ts.app.about.Data, ts.app.plugins
+	js := "function resolve() { return {} }"
+	boot := "name: X\nboot: {kernel: k}\n"
+	want := map[string]string{}
+	for _, c := range []struct {
+		id    string
+		files map[string]string
+		want  string
+	}{
+		{"no-yaml", map[string]string{"k": ""}, "entry.yaml"},
+		{"syntax", map[string]string{"entry.yaml": "name: X\n  boot: y: z\n"}, "entry.yaml:"},
+		{"category", map[string]string{"entry.yaml": "name: X\nscript: exit\ncategory: games\n"}, `entry.yaml:3: category "games" is none of install,`},
+		{"no-file", map[string]string{"entry.yaml": boot}, `entry.yaml:2: boot has the file "k", which is not beside entry.yaml`},
+		{"option", map[string]string{"entry.yaml": boot + "options: [{name: A}]\n", "k": ""}, "entry.yaml:3: option \"A\""},
+		{"template", map[string]string{"entry.yaml": "name: X\nscript: '{{.Nope}}'\n"}, "entry.yaml:2: script: "},
+		{"js", map[string]string{"entry.yaml": boot, "resolve.js": "\nfunction resolve( {\n"}, "resolve.js:"},
+		{"always", map[string]string{"entry.yaml": boot + "always: true\n", "resolve.js": js}, "only for built-in images"},
+		{"uses", map[string]string{"entry.yaml": boot + "uses: no-yaml\n"}, "uses no-yaml, which is no built-in image"},
+		{"debian-trixie", map[string]string{"entry.yaml": boot, "resolve.js": js}, "a built-in image has this ID"},
+		{"Big", map[string]string{"entry.yaml": boot, "k": ""}, "only small letters"},
+		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "PXEChamp uses this ID itself"},
+		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "PXEChamp uses this ID itself"},
+		{"good", map[string]string{"entry.yaml": boot, "k": ""}, ""},
+	} {
+		writePlugin(t, data, c.id, c.files)
+		if c.want != "" {
+			want[c.id] = c.want
+		}
+	}
+	writePlugin(t, data, "link-out", map[string]string{"entry.yaml": boot})
+	os.Symlink("/etc/passwd", filepath.Join(p.dir, "link-out/k"))
+	os.Symlink("good", filepath.Join(p.dir, "linked"))
+	want["link-out"], want["linked"] = "k: a link out of the folder", "this is a link"
+	os.WriteFile(filepath.Join(p.dir, "README"), nil, 0o644) // no folder: nobody's business
+	p.scan()
+	for _, f := range p.faults() {
+		if want[f.ID] == "" || !strings.Contains(f.Problem, want[f.ID]) || strings.Contains(f.Problem, "main.") {
+			t.Errorf("%s: %q, want %q", f.ID, f.Problem, want[f.ID])
+		}
+		delete(want, f.ID)
+	}
+	if len(want) > 0 {
+		t.Errorf("no fault: %v", want)
+	}
+	if ts.app.upd.entry("good") == nil || ts.app.upd.entry("debian-trixie").plugin {
+		t.Error("the good one is missing, or a built-in one was replaced")
+	}
+	os.RemoveAll(filepath.Join(p.dir, "debian-trixie"))
+	p.scan()
+	if ts.app.upd.entry("debian-trixie") == nil {
+		t.Error("the built-in image went with the plugin")
+	}
+}
+
+// The labels of the menu itself are no ID.
+func TestMenuLabels(t *testing.T) {
+	ts := newTestApp(t, &Entry{ID: "x", Name: "x", Script: "exit"})
+	labels := map[string]bool{}
+	for _, own := range []string{"", "?own=1"} {
+		_, m := ts.call(t, http.DefaultClient, "GET", "/boot.ipxe"+own, "")
+		for _, l := range regexp.MustCompile(`(?m)^:([a-z-]+)$`).FindAllStringSubmatch(m, -1) {
+			if l[1] != "x" {
+				labels[l[1]] = true
+			}
+		}
+	}
+	for l := range labels {
+		if !slices.Contains(menuLabels, l) {
+			t.Errorf("menuLabels lacks %s", l)
+		}
+	}
+}
+
+// The example is there at first, works, and does not come back.
+func TestExamplePlugin(t *testing.T) {
+	ts := newTestApp(t)
+	data, e := ts.app.about.Data, ts.app.upd.entry("tinycore")
+	if e == nil || ts.row(t, "tinycore") != "off" {
+		t.Fatal("no example, or it is on")
+	}
+	withTransport(t, upstream{})
+	r, err := resolve(context.Background(), e, func(string) {})
+	if err != nil || r.Version != "17.1" || len(r.Files) != 2 || r.Files[1].Name != e.Boot.Initrd[0].File || r.Files[0].Name != e.Boot.Kernel {
+		t.Errorf("%+v %v", r, err)
+	}
+	os.RemoveAll(filepath.Join(pluginDir(data), "tinycore"))
+	if p := newPlugins(data, ts.app.upd, nil); len(p.known) != 0 {
+		t.Error("the example is back")
+	}
+}
+
+// check and update know the plugins. update turns one on that has nothing to download, and extracts again
+// when extract was changed.
+func TestPluginCommands(t *testing.T) {
+	up := newTestUpstream(t)
+	data := t.TempDir()
+	run := func(cmd func([]string) error, id string) error { return cmd([]string{"--data", data, id}) }
+	writePlugin(t, data, "mine", ownFiles())
+	writePlugin(t, data, "broken", map[string]string{"entry.yaml": "name: X\n"})
+	if err := run(checkCmd, "mine"); err != nil {
+		t.Errorf("check: %v", err)
+	}
+	if run(checkCmd, "broken") != errReported || run(updateCmd, "broken") != errReported {
+		t.Error("nothing wrong with the broken one")
+	}
+	if err := run(updateCmd, "mine"); err != nil {
+		t.Errorf("update: %v", err)
+	}
+	tool := testEntryDir(t, up.URL, toolYAML)
+	js, _ := os.ReadFile(filepath.Join(tool, "tool/resolve.js"))
+	tgz := makeTar(t, bootFiles, "gz")
+	up.release("1.0", "tool-1.0.tar.gz", tgz, sum256(tgz))
+	for _, yaml := range []string{toolYAML, strings.Replace(toolYAML, "[boot/**]", "[boot/**, docs/readme]", 1)} {
+		writePlugin(t, data, "tool", map[string]string{"entry.yaml": yaml, "resolve.js": string(js)})
+		if err := run(updateCmd, "tool"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(data, "entries/tool/current/docs/readme")); err != nil {
+		t.Error(err)
+	}
+	db, err := openDB(filepath.Join(data, "pxechamp.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if states, _ := loadStates(db); !states["mine"].Enabled || !states["tool"].Enabled {
+		t.Errorf("not on: %+v", states)
+	}
+}
+
+// The skill has every field and function there is and no other, and its examples load.
+func TestSkill(t *testing.T) {
+	s := skill()
+	if strings.Contains(s, "{{tinycore") || strings.Count(s, "\n") > 500 {
+		t.Error("the example is not in it, or it is too long")
+	}
+	section := func(from, to string) string {
+		_, rest, ok := strings.Cut(s, from)
+		text, _, ok2 := strings.Cut(rest, to)
+		if !ok || !ok2 {
+			t.Fatalf("no part from %q to %q", from, to)
+		}
+		return text
+	}
+	same := func(what, text, name string, want []string) {
+		t.Helper()
+		var got []string
+		for _, row := range regexp.MustCompile("(?m)^\\| (`[^|]*) \\|").FindAllStringSubmatch(text, -1) {
+			for _, m := range regexp.MustCompile("`("+name+")[(`]").FindAllStringSubmatch(row[1], -1) {
+				got = append(got, m[1])
+			}
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s:\nskill %v\ncode  %v", what, got, want)
+		}
+	}
+	tagged := func(v any, tag string, without ...string) (names []string) {
+		for _, f := range reflect.VisibleFields(reflect.TypeOf(v)) {
+			if n := f.Tag.Get(tag); n != "" && n != "-" && !slices.Contains(without, n) {
+				names = append(names, n)
+			}
+		}
+		return names
+	}
+	same("entry.yaml", section("\n## entry.yaml\n", "\n## "), `[a-z_]+`, tagged(Entry{}, "yaml", "always", "custom_files"))
+	js := section("\n## resolve.js\n", "\n| function |")
+	same("resolve()", js, `[A-Za-z0-9]+`, tagged(Resolved{}, "json"))
+	functions := []string{"log"}
+	for o, fns := range (hostAPI{}).objects() {
+		for f := range fns {
+			functions = append(functions, o+"."+f)
+		}
+	}
+	same("functions", section("\n| function |", "\nAn error"), `[a-z.A-Z]+`, functions)
+
+	data := t.TempDir()
+	blocks := regexp.MustCompile("(?s)```yaml\n(.*?)```").FindAllStringSubmatch(s, -1)
+	if len(blocks) != 3 {
+		t.Fatalf("%d examples", len(blocks))
+	}
+	guide, _ := os.ReadFile("guide/custom.md")
+	blocks = append(blocks, regexp.MustCompile("(?s)```yaml\n(.*?)```").FindStringSubmatch(string(guide)))
+	for i, b := range blocks {
+		id := string(rune('a' + i))
+		if strings.Contains(b[1], "extract:") {
+			writePlugin(t, data, id, map[string]string{"resolve.js": "function resolve() {}"})
+		}
+		writePlugin(t, data, id, map[string]string{"entry.yaml": b[1], "vmlinuz": "", "vmlinuz64": "", "initrd.img": "", "corepure64.gz": ""})
+		if _, err := loadPlugin(pluginDir(data), id, nil); err != nil {
+			t.Errorf("example %d: %v", i, err)
+		}
+	}
+}

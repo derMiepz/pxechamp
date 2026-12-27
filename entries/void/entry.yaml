@@ -1,0 +1,13 @@
+name: Void Linux
+category: install
+tags: [linux, desktop, live]
+login: anon, or root to install it with void-installer, the password of both is voidlinux
+arch: [bios, efi]
+size: 1450000000
+extract: [boot/vmlinuz, boot/initrd, LiveOS/squashfs.img]
+screen: graphical
+boot:
+  kernel: boot/vmlinuz
+  # its initramfs can not load the system over the network, so iPXE puts it inside
+  initrd: [boot/initrd, {file: LiveOS/squashfs.img, as: /squashfs.img}]
+  cmdline: root=live:/squashfs.img init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=us locale.LANG=en_US.UTF-8 rd.live.overlay.overlayfs=1

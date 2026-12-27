@@ -1,0 +1,8 @@
+name: OpenBSD
+category: install
+tags: [bsd]
+arch: [bios, efi]
+# the CD holds only the loader and a kernel with the installer inside, which then runs in RAM
+script: | # console: see freebsd
+  console ||
+  sanboot {{.URL}}/openbsd.iso || goto failed

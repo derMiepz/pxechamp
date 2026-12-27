@@ -1,0 +1,7 @@
+name: Windows 10 Pro
+category: install
+tags: [windows, desktop]
+arch: [bios, efi]
+windows: true
+size: 4200000000
+note: Microsoft ended its support in October 2025, needs your own licence

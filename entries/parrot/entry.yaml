@@ -1,0 +1,12 @@
+name: Parrot Security
+category: security
+tags: [linux, live]
+login: press Enter at the login screen, there is no password
+arch: [bios, efi]
+size: 7800000000
+extract: [live/vmlinuz, live/initrd.img, live/filesystem.squashfs]
+screen: graphical
+boot:
+  kernel: live/vmlinuz
+  initrd: [live/initrd.img, {file: memcheck, as: /scripts/init-top/all_generic_ide, mode: 755}]
+  cmdline: boot=live hostname=parrot quiet splash components noautomount noeject fetch={{.URL}}/live/filesystem.squashfs

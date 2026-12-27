@@ -1,0 +1,9 @@
+name: Network info
+category: tools
+always: true
+arch: [bios, efi]
+secure_boot: true
+script: |
+  route
+  prompt Press any key to go back to the menu
+  goto menu

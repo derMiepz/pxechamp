@@ -1,0 +1,11 @@
+name: NixOS
+category: install
+tags: [linux, live]
+arch: [bios, efi]
+size: 560000000
+extract: [bzImage, initrd]
+# the initrd has the whole live system; resolve.js adds the kernel arguments that belong to it
+screen: yes
+boot:
+  kernel: bzImage
+  initrd: [initrd]

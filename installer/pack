@@ -1,0 +1,39 @@
+#!/bin/sh
+# Runs in the container of the Dockerfile: puts the programs, their libraries, the firmware of common
+# network cards and the keymaps into /out/initrd.img.
+set -e
+r=/root-fs
+mkdir -p $r/bin $r/sbin $r/etc $r/proc $r/sys $r/dev $r/run $r/tmp $r/mnt $r/root $r/lib/firmware $r/lib64 $r/lib/x86_64-linux-gnu $r/keymaps
+for p in busybox blkid lsblk qemu-img setfattr wipefs; do
+	p=$(command -v $p)
+	cp -L "$p" $r/bin/
+	for l in $(ldd "$p" | grep -o '/[^ ]*'); do
+		case $l in /lib64/*) cp -L "$l" $r/lib64/ ;; *) cp -L "$l" $r/lib/x86_64-linux-gnu/ ;; esac
+	done
+done
+tar -xzf /gum.tar.gz -C $r/bin --strip-components 1 --no-same-owner --wildcards '*/gum' # static
+for a in $(busybox --list); do [ -e $r/bin/"$a" ] || ln -s busybox $r/bin/"$a"; done
+ln -s / $r/usr
+ln -s /bin/busybox $r/sbin/modprobe # the kernel calls it
+cp /usr/lib/klibc/bin/ipconfig $r/bin/
+cp /lib/klibc-*.so $r/lib/
+cp -r /lib/firmware/bnx2 /lib/firmware/bnx2x /lib/firmware/rtl_nic /lib/firmware/tigon $r/lib/firmware/
+find $r/lib/firmware/bnx2x -type f ! -name '*-7.13.21.0.fw' -delete # those are of older kernels
+# the console keymaps of the most used layouts, by their XKB names, which cloud-init wants, too
+for k in us gb de ch fr be es it pt nl dk no se fi pl cz sk hu si hr ro tr br latam; do
+	ckbcomp -layout $k 2>/dev/null | loadkeys -b -u - >$r/keymaps/$k 2>/dev/null || rm -f $r/keymaps/$k
+done
+# their names: "de German"
+sed -n '/^! layout/,/^$/s/^  \([a-z]*\) *\(.*\)/\1 \2/p' /usr/share/X11/xkb/rules/base.lst | while read -r k name; do
+	[ ! -e "$r/keymaps/$k" ] || echo "$k $name"
+done >$r/layouts
+# the time zones that every distribution knows by these names
+(cd /usr/share/zoneinfo && find Africa America Antarctica Asia Atlantic Australia Europe Indian Pacific Etc/UTC ! -type d) | LC_ALL=C sort >$r/zones
+echo 'root:x:0:0::/root:/bin/sh' >$r/etc/passwd
+install -m 755 /init $r/init
+# the same input gives the same file
+find $r -exec touch -h -d @0 {} +
+mkdir -p /out
+cd $r
+find . | LC_ALL=C sort | cpio -o -H newc -R 0:0 --reproducible --quiet | zstd -19 -q >/out/initrd.img
+dpkg-query -W >/out/packages.txt

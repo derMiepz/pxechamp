@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html class="pt-0">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+	<meta name="author" content="KDE Neon team">
+	<meta name="description" content="KDE neon is the latest and greatest of KDE community software.">
+    <meta name="keywords" content="KDE, neon, community, Ubuntu, LTS">	
+	<title>KDE neon</title>
+	<!-- IE up to 9, excluding 10, ignoring this rubbish. -->
+	<!--[if IE]><link href="media/favicon.ico" rel="shortcut icon" /><![endif]-->
+	<!-- IE11/Chrome/Opera/Safari -->
+	<link href="media/192x192.png" rel="icon" sizes="192x192" />
+	<!-- iOS -->
+	<link href="media/180x180.png" rel="apple-touch-icon" sizes="180x180" />
+	<!-- Sane Browsers -->
+	<link href="media/128x128.svg" rel="icon" sizes="128x128" />
+	<link href="media/64x64.svg" rel="icon" sizes="64x64" />
+	<link href="media/32x32.svg" rel="icon" sizes="32x32" />
+	<link href="media/24x24.svg" rel="icon" sizes="24x24" />
+	<link href="media/16x16.svg" rel="icon" sizes="16x16" />
+	<link href="https://cdn.kde.org/aether-devel/bootstrap.css" rel="stylesheet" type="text/css" />
+	<script src="https://cdn.kde.org/aether-devel/bootstrap.js" defer></script>
+	<link href="/css/neon-layout.css?ver=1" rel="stylesheet" type="text/css" />
+	
+	<link href="content/download.css" rel="stylesheet" type="text/css" /></head>
+<body class="KStandardSiteStyle">
+	<header id="KGlobalHeader" class="header clearfix"> 
+		<nav id="" class="navbar navbar-expand-lg align-items-center" >
+			<a href="index" class="brand-logo" id="KNeonLogo">
+			<img src="content/neon-logo.svg" alt="KDE Neon Logo" class="KNeonLogo" />KDE neon</a>
+			
+			<button class="navbar-toggler navbar-toggler-right align-items-center" type="button" data-toggle="collapse" data-target="#KNeonNavbar" aria-controls="KNeonNavbar" aria-expanded="false" aria-label="Toggle navigation">
+				<span class="navbar-toggler-icon"></span>
+			</button>
+			
+			<div class="collapse navbar-collapse flex-row-reverse" id="KNeonNavbar">
+				<ul class="navbar-nav">
+					<li class="nav-item">
+						<a class="nav-link" href="/faq">FAQ</a>
+					</li>
+					<li class="nav-item">
+						<a class="nav-link" href="/develop">Developer Edition</a>
+					</li>
+					<li class="nav-item">
+						<a class="nav-link" href="https://kde.slimbook.es" class="button">KDE Slimbook</a>
+					</li>
+					<li class="nav-item">
+						<a class="nav-link" href="/download" class="button">Download KDE neon</a>
+					</li>
+				</ul>
+			</div>
+		</nav>
+     </header>
+<main class="KLayout">
+    <section class="container" id="KNeonArticle">
+        <div class="row text-center">
+            <article>
+                <h1 id="live">Live Images</h1>
+                <p>
+                    Live images are ideal for people who want a clean installation. Use a live image to replace your existing system, install alongside existing operating systems, or simply try KDE neon without affecting your computer.
+                </p>
+                <p>
+                    <strong>If you intend to use KDE neon in a VirtualBox VM, please turn on 3D acceleration in the machine settings.</strong>
+                </p>
+            </article>
+
+            <div class="col-12 col-md-4 edition">
+                <img src="content/download/userMedia.svg" class="splashImage" />
+                <h3>User Edition<sup class="tag">64-bit</sup></h3>
+                <p class="text-center edition__description">Featuring the latest officially released KDE software on a stable base. Ideal for adventurous KDE enthusiasts.</p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/desk/user/20261025-1825/neon-user-desk-20261025-1825.iso">KDE neon Desktop User Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/desk/user/20261025-1825/neon-user-desk-20261025-1825.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/desk/user/20261025-1825/neon-user-desk-20261025-1825.iso.torrent">Torrent</a>
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/mobile/user/20261025-0728/neon-user-mobile-20261025-0728.iso">KDE neon Mobile User Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/mobile/user/20261025-0728/neon-user-mobile-20261025-0728.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/mobile/user/20261025-0728/neon-user-mobile-20261025-0728.iso.torrent">Torrent</a>
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/big/user/20261025-0729/neon-user-big-20261025-0729.iso">KDE neon Bigscreen User Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/big/user/20261025-0729/neon-user-big-20261025-0729.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/big/user/20261025-0729/neon-user-big-20261025-0729.iso.torrent">Torrent</a>
+                </p>
+            </div>
+            <div class="col-12 col-md-4 edition">
+                <img src="content/download/developerMedia.svg" class="splashImage" />
+                <h3>Testing Edition<sup class="tag">64-bit</sup></h3>
+                <p class="text-center edition__description">Featuring pre-release KDE software built the same day from bugfix branches. As named, good for testing as there is some QA in readiness for promotion to user edition. Will contain some bugs.</p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/desk/testing/20261025-0443/neon-testing-desk-20261025-0443.iso">KDE neon Desktop Testing Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/desk/testing/20261025-0443/neon-testing-desk-20261025-0443.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/desk/testing/20261025-0443/neon-testing-desk-20261025-0443.iso.torrent">Torrent</a>
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/mobile/testing/20261025-1543/neon-testing-mobile-20261025-1543.iso">KDE neon Mobile Testing Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/mobile/testing/20261025-1543/neon-testing-mobile-20261025-1543.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/mobile/testing/20261025-1543/neon-testing-mobile-20261025-1543.iso.torrent">Torrent</a>
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/big/testing/20261025-1903/neon-testing-big-20261025-1903.iso">KDE neon Bigscreen Testing Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/big/testing/20261025-1903/neon-testing-big-20261025-1903.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/big/testing/20261025-1903/neon-testing-big-20261025-1903.iso.torrent">Torrent</a>
+                </p>
+            </div>
+            <div class="col-12 col-md-4 edition">
+                <img src="content/download/unstableMedia.svg" class="splashImage" />
+                <h3>Unstable Edition<sup class="tag">64-bit</sup></h3>
+                <p class="text-center edition__description">Featuring pre-release KDE software built the same day from new feature branches. Good for testing. There is no QA. Will contain many bugs.</p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/desk/unstable/20261024-2158/neon-unstable-desk-20261024-2158.iso">KDE neon Desktop Unstable Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/desk/unstable/20261024-2158/neon-unstable-desk-20261024-2158.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/desk/unstable/20261024-2158/neon-unstable-desk-20261024-2158.iso.torrent">Torrent</a>
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/mobile/unstable/20261024-1248/neon-unstable-mobile-20261024-1248.iso">KDE neon Mobile Unstable Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/mobile/unstable/20261024-1248/neon-unstable-mobile-20261024-1248.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/mobile/unstable/20261024-1248/neon-unstable-mobile-20261024-1248.iso.torrent">Torrent</a>
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/big/unstable/20261024-1320/neon-unstable-big-20261024-1320.iso">KDE neon Bigscreen Unstable Edition Live/Install Image</a>
+                </div>
+                <p class="edition__links">
+                    <a href="https://files.kde.org/neon/images/big/unstable/20261024-1320/neon-unstable-big-20261024-1320.iso.sig">PGP signature</a>
+                    &middot;
+                    <a href="https://files.kde.org/neon/images/big/unstable/20261024-1320/neon-unstable-big-20261024-1320.iso.torrent">Torrent</a>
+                </p>
+            </div>
+
+            <div class="col-12">
+                <h3>Developer Edition<sup class="tag">64-bit</sup></h3>
+                <p class="text-center">
+                    KDE neon Desktop Unstable Edition plus development libraries pre-installed.
+                </p>
+                <div class="downloadButton">
+                    <a href="https://files.kde.org/neon/images/dev/unstable/20260831-1139/neon-unstable-dev-20260831-1139.iso">KDE neon Desktop Developer Edition Live/Install Image</a>
+                </div>
+                <br />
+                <a href="https://files.kde.org/neon/images/dev/unstable/20260831-1139/neon-unstable-dev-20260831-1139.iso.sig">PGP signature for verification</a>
+                <br />
+                <a href="https://files.kde.org/neon/images/dev/unstable/20260831-1139/neon-unstable-dev-20260831-1139.iso.torrent">Torrent file</a>
+            </div>
+<!--
+            <article>
+                <div class="text-center">
+                    <a href="http://srcfiles.neon.kde.org/" target="_blank" style="color: #909c9c;">Download Source ISOs</a>
+                </div>
+            </article>
+-->
+            <article>
+                <p>Install using KDE ISO Image Writer.</p>
+                <p>Download the ISO file, use KDE ISO Image Writer (or on Mac we recommend ROSA Image Writer) to make a bootable USB drive with the ISO file and reboot using that USB drive.
+                <ul>
+                    <li> <a href="https://apps.kde.org/isoimagewriter/" class="internal">KDE ISO Image Writer</a>
+                    </li>
+                    <li> <a href="http://wiki.rosalab.ru/ru/images/3/33/RosaImageWriter-2.6.2-osx.dmg" class="internal" title="RosaImageWriter-2.6.2-osx.dmg">ROSA Image Writer for Mac OS X</a>
+                    </li>
+                </ul>
+                <p>GPG signatures signed by <a href="https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x45F4C354638D1F29">KDE
+                neon ISO Signing Key</a> (0x45F4C354638D1F29) are available alongside the ISOs for verification.</p>
+            </article>
+
+            <article>
+                <h1 id="live">KDE neon in Containers</h1>
+                <p>
+                    <a href="https://community.kde.org/Neon/Containers"><img src="images/containers.jpg" class="splashImage" width="400" /></a>
+                    Containers are great for testing or developing on KDE software without the need to re-install your operating system or a virtual machine. We build ours daily and you can use <b>distrobox</b> to install it.  They run with <b>docker</b> and <b>podman</b> and other container managers.
+                    <div class="downloadButton">
+                        <a href="https://community.kde.org/Neon/Containers">Container Images Documentation</a>
+                    </div>
+                </p>
+            </article>
+
+            <article>
+                <h1 id="snap">Snap Packages</h1>
+                <p>
+                    <a href="https://snapcraft.io/publisher/kde"><img src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" class="splashImage" /></a>
+                    Most KDE apps now are available as Snap packages which can be installed on any Linux distro. These are made using KDE neon technology.
+                </p>
+                <p>
+                    Snap comes ready to use on KDE neon.
+                </p>
+                <p>
+                    For other distros you may need to <a href='https://snapcraft.io/docs/snap-tutorials'>set up Snap on your system</a>, you can then install packages from the Store or through Plasma Discover.
+                </p>
+                <div class="downloadButton">
+                    <a href="https://snapcraft.io/publisher/kde">KDE on the Snap Store</a>
+                </div>
+            </article>
+
+            <!--
+            <article>
+                <div class="text-left">
+                    <p>Special Case Editions:</p>
+                    <ul>
+                        <li><a href="https://files.kde.org/neon/images/ko/current/">Korean Testing Edition Live/Install Image</a> pre-configured with Korean locale.</li>
+                        <li><a href="https://files.kde.org/neon/images/pinebook-remix-nonfree/">Pinebook Remix Images</a> build with some non-free drivers for the ARM based Pinebook laptop.</li>
+                    </ul>
+                </div>
+            </article>
+            -->
+        </div>
+    </section>
+</main>
+
+	<footer id="kFooter" class="footer">
+		<section id="kFooterIncome" class="container">
+			<div id="kDonateForm">
+				<div class="center">
+				<h2 class="h5 mt-2 mb-3">Donate to KDE <a href="https://kde.org/community/donations/index.php#money" target="_blank">Why Donate?</a></h2>
+				<form action="https://www.paypal.com/en_US/cgi-bin/webscr" method="post" onsubmit="return amount.value>=2||window.confirm(&quot;Your donation is smaller than 2€. This means that most of your donation\nwill end up in processing fees. Do you want to continue?&quot;);"><input type="hidden" name="cmd" value="_donations">
+					<input type="hidden" name="lc" value="GB">
+					<input type="hidden" name="item_name" value="Development and communication of KDE software">
+					<input type="hidden" name="custom" value="//kde.org/index/donation_box">
+					<input type="hidden" name="currency_code" value="EUR">
+					<input type="hidden" name="cbt" value="Return to kde.org">
+					<input type="hidden" name="return" value="https://kde.org/community/donations/thanks_paypal">
+					<input type="hidden" name="notify_url" value="https://kde.org/community/donations/notify.php">
+					<input type="hidden" name="business" value="kde-ev-paypal@kde.org">
+					<label class="sr-only" for="donateAmountField">Amount</label><input type="text" name="amount" value="20.00" id="donateAmountField" data-kpxc-id="donateAmountField"> €
+					<button type="submit" id="donateSubmit">Donate via PayPal</button>
+				</form>
+				<a class="mt-3 d-inline-block h6" href="https://kde.org/community/donations/others" target="_blank">Other ways to donate</a>
+				</div>
+			</div>
+			<div id="kMetaStore">
+				<div class="center">
+				<h2 class="h5 mb-3 mt-2">Visit the KDE MetaStore</h2>
+				<p class="h6">Show your love for KDE! Purchase books, mugs, apparel, and more to support KDE.</p>
+				<a href="https://kde.org/stuff/metastore" class="button">Click here to browse</a>
+				</div>
+			</div>
+		</section>
+		<section id="kLinks" class="container pb-4">
+			<div class="row">
+				<nav class="col-sm">
+				<h3>Products</h3>
+				<a href="https://kde.org/plasma-desktop" hreflang="">Plasma</a>
+				<a href="https://apps.kde.org/" hreflang="">KDE applications</a>
+				<a href="https://develop.kde.org/products/frameworks/">KDE Frameworks</a>
+				<a href="https://plasma-mobile.org/overview/">Plasma Mobile</a>
+				<a href="https://neon.kde.org/">KDE Neon</a>
+				</nav>
+				<nav class="col-sm">
+				<h3>Develop</h3>
+				<a href="https://techbase.kde.org/">Techbase Wiki</a>
+				<a href="https://api.kde.org/">API Documentation</a>
+				<a href="https://doc.qt.io/" rel="noopener" target="_blank">Qt Documentation</a>
+				<a href="https://inqlude.org/" rel="noopener" target="_blank">Inqlude Documentation</a>
+				<a href="https://kde.org/goals">KDE Goals</a>
+				<a href="https://invent.kde.org/">Source Code</a>
+				</nav>
+				<nav class="col-sm">
+				<h3>News &amp; Press</h3>
+				<a href="https://kde.org/announcements/">Announcements</a>
+				<a href="https://dot.kde.org/">KDE.news</a>
+				<a href="https://planet.kde.org/">Planet KDE</a>
+				<a href="https://kde.org/screenshots">Screenshots</a>
+				<a href="https://kde.org/contact/">Press Contacts</a>
+				<a href="https://kde.org/stuff">Miscellaneous Stuff</a>
+				<a href="https://kde.org/thanks">Thanks</a>
+				</nav>
+				<nav class="col-sm">
+				<h3>Resources</h3>
+				<a href="https://community.kde.org/Main_Page">Community Wiki</a>
+				<a href="https://userbase.kde.org/">UserBase Wiki</a>
+				<a href="https://kde.org/support/">Support</a>
+				<a href="https://kde.org/download/">Download KDE Software</a>
+				<a href="https://kde.org/code-of-conduct/">Code of conduct</a>
+				<a href="https://kde.org/privacypolicy">Privacy Policy</a>
+				<a href="https://kde.org/privacypolicy-apps">Applications Privacy Policy</a>
+				</nav>
+				<nav class="col-sm">
+				<h3>Destinations</h3>
+				<a href="https://store.kde.org/">KDE Store</a>
+				<a href="https://ev.kde.org/">KDE e.V.</a>
+				<a href="https://kde.org/community/whatiskde/kdefreeqtfoundation">KDE Free Qt Foundation</a>
+				<a href="https://timeline.kde.org/">KDE Timeline</a>
+				<a href="https://manifesto.kde.org/">KDE Manifesto</a>
+				<a href="https://kde.org/support/international/">International Websites</a>
+				</nav>
+			</div>
+		</section>
+		<div id="kSocial" class="container kSocialLinks"><a class="shareMatrix" href="https://webchat.kde.org/#/rooms/#kde:kde.org" rel="nofollow">Share on Matrix</a>
+			<a class="shareFacebook" href="https://www.facebook.com/kde/" rel="nofollow">Post on Facebook</a>
+			<a class="shareTwitter" href="https://twitter.com/kdecommunity" rel="nofollow">Share on Twitter</a>
+			<a class="shareTheads" href="https://www.threads.net/@kdecommunity" rel="nofollow">Share on Threads</a>
+			<a class="shareMastodon" href="https://floss.social/@kde" rel="me nofollow">Share on Mastodon</a>
+			<a class="shareLinkedIn" href="https://www.linkedin.com/company/29561/" rel="nofollow">Share on Reddit</a>
+			<a class="shareReddit" href="https://www.reddit.com/r/kde/" rel="nofollow">Share on Reddit</a>
+			<a class="shareYouTube" href="https://www.youtube.com/channel/UCF3I1gf7GcbmAb0mR6vxkZQ" rel="nofollow">Share on YouTube</a>
+			<a class="sharePeerTube" href="https://tube.kockatoo.org/a/kde_community/video-channels" rel="nofollow">Share on Peertube</a>
+			<a class="shareVK" href="https://vk.com/kde_ru" rel="nofollow">Share on VK</a>
+			<a class="shareInstagram" href="https://www.instagram.com/kdecommunity/" rel="nofollow">Share on Instagram</a>
+		</div>
+		<div id="kLegal" class="container">
+			<div class="d-flex flex-wrap mb-0 py-3 h6"><small lang="en">Maintained by <a href="mailto:kde-www@kde.org">KDE Webmasters</a> (public mailing list).</small>
+				<small class="ml-auto text-right">KDE<sup>®</sup> and <a href="https://kde.org/media/images/trademark_kde_gear_black_logo.png">the K Desktop Environment<sup>®</sup> logo</a> are registered trademarks of <a href="https://ev.kde.org/" title="Homepage of the KDE non-profit Organization">KDE e.V.</a> | <a href="https://www.kde.org/community/whatiskde/impressum">Legal</a></small>
+			</div>
+		</div>
+	</footer>	
+</body>
+</html>

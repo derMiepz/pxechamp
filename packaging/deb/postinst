@@ -1,0 +1,16 @@
+#!/bin/sh
+# as debhelper makes it (dh_installsysusers, dh_installsystemd)
+set -e
+case "$1" in configure | abort-upgrade | abort-deconfigure | abort-remove) ;; *) exit 0 ;; esac
+[ "$1" != configure ] || systemd-sysusers pxechamp.conf
+deb-systemd-helper unmask pxechamp.service >/dev/null || true
+if deb-systemd-helper --quiet was-enabled pxechamp.service; then
+	deb-systemd-helper enable pxechamp.service >/dev/null || true
+else
+	deb-systemd-helper update-state pxechamp.service >/dev/null || true
+fi
+if [ -d /run/systemd/system ]; then
+	systemctl --system daemon-reload >/dev/null || true
+	if [ -n "$2" ]; then action=restart; else action=start; fi
+	deb-systemd-invoke $action pxechamp.service >/dev/null || true
+fi

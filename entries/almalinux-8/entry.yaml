@@ -1,0 +1,18 @@
+name: AlmaLinux 8
+sort: AlmaLinux 3
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+keys: [almalinux.asc]
+rename: {images/pxeboot/vmlinuz: vmlinuz, images/pxeboot/initrd.img: initrd.img, images/install.img: install.img, EFI/BOOT/BOOTX64.EFI: BOOTX64.EFI}
+extract: [vmlinuz, initrd.img, install.img]
+shim: BOOTX64.EFI
+screen: graphical
+boot:
+  kernel: vmlinuz
+  initrd: [initrd.img]
+  cmdline: ip=dhcp root=live:{{.URL}}/install.img initrd=initrd.magic
+options:
+  - {name: Graphical installer, default: true}
+  - {name: Text installer, args: inst.text}
+  - {name: Rescue mode, args: inst.rescue}

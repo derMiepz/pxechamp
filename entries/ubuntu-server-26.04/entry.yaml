@@ -1,0 +1,18 @@
+name: Ubuntu Server 26.04 LTS
+sort: Ubuntu 1
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+keys: [ubuntu.asc]
+size: 2900000000
+extract: [casper/vmlinuz, casper/initrd]
+keep_download: medium.iso
+# the drivers of Nvidia, 1 GB: the installer gets them from the internet
+cut: pool/restricted/l
+shim: EFI/boot/bootx64.efi
+screen: yes
+boot:
+  kernel: casper/vmlinuz
+  # casper-fetch goes over the script of the initramfs that looks for an ISO on the disks
+  initrd: [casper/initrd, {file: casper-fetch, as: /scripts/casper-premount/20iso_scan, mode: 755}]
+  cmdline: ip=dhcp fetch={{.URL}}/medium.iso fsck.mode=skip

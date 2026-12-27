@@ -1,0 +1,36 @@
+# Web UI
+
+Open `http://SERVER:7930/`. The first time, it asks for a code. You find it in the log of `pxechamp serve`:
+
+```text
+msg="setup: open the web UI and set the admin password with this code" url=http://192.168.1.10:7930/ code=1234-5678
+```
+
+Forgot your password? Run `sudo pxechamp passwd`.
+
+## Images
+
+Click **Add image** and pick what you want in the boot menu. PXEChamp downloads it and looks for updates every day.
+Or drop [your own ISO](custom.md#your-own-iso) on the page.
+
+Click an image to update it now, add [kernel arguments](entries.md#kernel-arguments) or remove it. **Remove** deletes its files.
+
+A yellow triangle means that something went wrong. Point at it to see what. After a failed update you still have the old version.
+
+## API
+
+Under **Docs**, **Tokens** you make a token for scripts: Read only sees things, Control can also set the next boot, start it, turn on and reboot machines and update images. Without HTTPS it is sent unencrypted. A new password does not end tokens, delete them there.
+
+```sh
+curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"next":"systemrescue"}' http://SERVER:7930/api/v1/machines/52:54:00:12:34:56
+```
+
+## Settings
+
+- **Menu timeout**: how long the boot menu waits before the machine starts from its disk. With 0 it waits forever.
+- **Splash pictures**: the background of the boot menu. PNG, 1024 x 768. Turn on several to get a random one at each boot.
+
+Monitoring? `/healthz` answers `ok` without a login.
+
+The logos of the images belong to their projects. Debian logo: Copyright (c) 1999 Software in the Public Interest, Inc.
+([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)).

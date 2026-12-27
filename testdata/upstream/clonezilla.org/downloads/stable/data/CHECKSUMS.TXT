@@ -1,0 +1,24 @@
+### MD5SUMS:
+14c388d83c70473d67753c651d63d8d4  clonezilla-live-3.3.5-12-amd64.iso
+b6aab61f5cbf3efec30d29eb1fbb14f5  clonezilla-live-3.3.5-12-amd64.zip
+
+### SHA1SUMS:
+c710095cf5da55053187c81d8a192ea785782eb6  clonezilla-live-3.3.5-12-amd64.iso
+9f109f7d2657d4e5bb5aa54acfc4bec9a89e77d6  clonezilla-live-3.3.5-12-amd64.zip
+
+### SHA256SUMS:
+d8f41acfa1cd7c97e6f1d6a661aaa5cfe951066667f3913a326993d1640a4a1c  clonezilla-live-3.3.5-12-amd64.iso
+9a0dade24ef0a8c8320d0389936b16fc0d08f05bb684be679c80ae96570e17dd  clonezilla-live-3.3.5-12-amd64.zip
+
+### SHA512SUMS:
+54771617d230bd33d97743a03b4d41d608a3e1db946bd2d43f1ddcf14f65122e9c427409111c57a5a7d5157607abe2c8026ad7d4f1adc6cc208e0f67fb916dc9  clonezilla-live-3.3.5-12-amd64.iso
+ee76d829bd2a656f9f2f00dec0765e38d54884ce7c6770e2d6dc4cf5fcace64068f0ea0752cfc279f6334cf5fde65f54db9a4684b2f2f73fe6fff4e3d28aa74a  clonezilla-live-3.3.5-12-amd64.zip
+
+### B2SUMS:
+b4c02e5753cf385af3e149a2a4cf166fadd116efb8010aa1a73bef8f0d40e055eba5782107277b12d186c4696a73d131465d672e3bc9836a86187ef60e789ac1  clonezilla-live-3.3.5-12-amd64.iso
+f24ddbd26cf2eafe53a3586b5bc215e86a2aad6ff602433821e000b0eeff4087d368ca617be73d01d48dfa732b6a732e9956cc866197c1da7d444f8ff7c7ae05  clonezilla-live-3.3.5-12-amd64.zip
+
+### B3SUMS:
+6c86be919657f27f2e153b9bf4bc6893f90a8c8c88eeba5d76f76cf87f4978c0  clonezilla-live-3.3.5-12-amd64.iso
+eff25387de65695bbb351a7e17078056bdffa8ae311cc84c0963ff0186832496  clonezilla-live-3.3.5-12-amd64.zip
+

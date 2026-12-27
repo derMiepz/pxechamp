@@ -1,0 +1,332 @@
+// A made-up machine: it boots, shows the menu, loads and runs something, and tells all of it as a real one does.
+import { GREY, WHITE, paint } from './shell.js';
+import { startSystem } from './systems.js';
+
+const MENU = 84, LINES = 37, TEAL = '0;38;2;0;170;170', MARKED = '0;38;2;26;20;8;48;2;232;176;32';
+const now = () => new Date().toISOString();
+const words = 'apple bird boat bread bush cake chip cloud crab fern flag fog frog juice kiwi lake leaf moon pen plum rice rose ruby snow'.split(' ');
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+const password = () => `${any(words)}-${any(words)}-${any(words)}-${10 + Math.floor(Math.random() * 90)}`;
+class Over extends Error {}
+
+export class Machine {
+	log = [];
+	view = null; // the menu, what it loads, or the system that runs
+	last = null;
+	next = '';
+	name = '';
+	notes = '';
+	macs = [];
+	boots = []; // before the last one
+	installed = null;
+	hardware = null;
+	awaits = null;
+	wake = null;
+	found = null; // by Start a broken system
+	sockets = new Set();
+	run = 0;
+	constructor(server, facts) {
+		Object.assign(this, { server, arch: 'efi', hostname: '', model: '', serial: '', maker: '', disks: [], last_seen: now(), ...facts });
+	}
+	news() {
+		this.server.send('machine', {});
+	}
+	note(source, text, bad = false) {
+		this.last_seen = now();
+		this.log.push({ at: now(), source, text, bad });
+		this.news();
+	}
+	json() {
+		const { mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, awaits, wake, name, notes, macs, found } = this;
+		const t = this.next ? this.server.target(this.next) : null, i = this.install;
+		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, off: !this.view && !found && Date.now() - Date.parse(last_seen) > 5 * 60_000, needs_key: false,
+			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu,
+			install: i ? { state: i.state, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
+	}
+
+	// --- the screen ---
+	see(view) {
+		this.view?.end?.();
+		this.view = view;
+		this.show();
+		this.news();
+	}
+	show = () => {
+		for (const s of this.sockets) s.show();
+	};
+	// the picture behind the menu, as the server names it
+	picture = (kind) => `/api/splash/${encodeURIComponent(this.splash)}?${kind}`;
+
+	// what is under way ends when something else begins: sleep throws then
+	begin() {
+		const mine = ++this.run;
+		return (ms) => new Promise((done, stop) => setTimeout(() => (this.run === mine ? done() : stop(new Over())), ms));
+	}
+	do(job) {
+		job(this.begin()).catch((e) => {
+			if (!(e instanceof Over)) throw e;
+		});
+	}
+
+	boot(first = 1500, waits = false) {
+		this.do(async (sleep) => {
+			await sleep(first);
+			this.splash = any(this.server.state.splash.filter((p) => p.on)).name;
+			this.install = this.found = undefined;
+			if (this.wake) this.wake.came = 'network';
+			const [firmware, file] = this.arch === 'bios' ? ['BIOS', 'undionly.kpxe'] : ['UEFI', 'snponly-signed-shim.efi'];
+			this.note('DHCP', `${firmware} firmware asked for a boot file: ${file}`);
+			this.note('TFTP', `${file} sent, 1.0 MiB in 180ms`);
+			await sleep(1600);
+			this.note('DHCP', 'iPXE asked for a boot file: boot.ipxe');
+			this.awaits = this.wake = null;
+			this.note('MENU', 'Menu loaded');
+			const wish = this.next;
+			this.next = '';
+			const t = wish ? this.server.target(wish) : null;
+			if (t && !t.problem) return this.note('MENU', `Next boot: ${t.label}`), this.load(t);
+			if (t) (this.last = { label: t.label, at: now(), result: 'skipped', reason: `${t.entry?.name ?? t.label}${t.variant ? ' · ' + t.variant.label : ''} ${t.problem}` }), this.note('MENU', `Next boot skipped: ${t.label} ${t.problem}`, true);
+			if (!wish && waits) this.note('MENU', 'The menu waits');
+			this.menu(!wish && waits ? 600 : this.server.state.settings.menu_timeout);
+		});
+	}
+	// as remember in profile.go
+	remember(next) {
+		if (this.last && !next.startsWith(this.last.label)) this.boots = [{ ...this.last }, ...this.boots].slice(0, 4);
+	}
+	// what the hardware test reads
+	readHardware() {
+		const rows = { CPU: ['Demo CPU, 4 cores, 8 threads'], RAM: ['16 GB, 1 of 2 slots used'], 'RAM slots': ['DIMM 1: 16 GB DDR4 3200 MT/s', 'DIMM 2: empty'], Disks: this.disks.map((d) => `${d.name}: ${d.model}`), Graphics: ['Demo graphics'], Network: [`eno1: ${this.mac}`], Mainboard: [this.model], BIOS: ['1.0, 2026-01-15'], 'Secure Boot': ['off'], TPM: ['2.0'] };
+		this.hardware = { at: now(), rows: Object.entries(rows).flatMap(([label, values]) => values.map((value) => ({ label, value }))) };
+	}
+	turnOn() {
+		this.wake = { at: now(), came: '' };
+		this.news();
+		this.boot(4000, true);
+	}
+	// web: somebody clicked Reboot, else it does so by itself
+	restart(web) {
+		const linux = !this.view?.menu;
+		this.awaits = { since: now(), seen: true, here: false, restart: 'network' };
+		if (this.found) this.found = { state: 'reboots', systems: [] };
+		this.see(null);
+		if (linux && web) this.note(this.found ? 'MENU' : 'LINUX', 'Rebooted in the web UI');
+		this.boot(4000, web);
+	}
+	menu(seconds) {
+		this.see(new Menu(this, seconds));
+	}
+	load(t) {
+		this.do(async (sleep) => {
+			const { entry, variant, label } = t, local = entry?.id === 'local';
+			this.remember(label);
+			this.install = undefined;
+			this.last = { label: local ? entry.name : label, at: now(), result: '', reason: '' };
+			if (local || (!entry?.downloads && !entry?.iso)) {
+				this.awaits = null;
+				if (entry?.id === 'netinfo') return this.see(new Info(this));
+				if (entry?.id === 'start-system') this.found = { state: 'starting', systems: [] };
+				this.see(null);
+				if (this.found) await sleep(4000), this.asks(['Fedora Linux 44 (hd0,gpt3)', 'Windows (hd0,gpt1)']);
+				return;
+			}
+			this.last.result = 'loading';
+			if (entry.id === 'quick-install') this.install = { state: 'starting', percent: 0, began: Date.now() };
+			if (entry.screen !== 'no') this.awaits = { since: now(), seen: false, here: false };
+			const files = /^debian-/.test(entry.id) ? [['linux', 11.6], ['initrd.gz', 39.8]] : entry.id === 'quick-install' ? [['linux', 11.8], ['initrd.img', 21.4], ['kernel-image.udeb', 2.1], ['ext4-modules.udeb', 0.4], ['nic-modules.udeb', 3.3], ['scsi-modules.udeb', 1.2]] : [['vmlinuz', 15.5], ['initrd.img', 78]];
+			const view = new Loading(this);
+			this.see(view);
+			await sleep(700);
+			for (const [name, size] of files) {
+				view.lines.push(`${this.server.state.server.base}/files/${entry.files}/${name}... `);
+				for (let p = 0; p < 100; p += 220 / Math.max(size, 8)) {
+					view.percent = Math.floor(p);
+					this.show();
+					await sleep(140);
+				}
+				view.percent = null;
+				view.lines.push(view.lines.pop() + 'ok');
+				this.show();
+				this.note('HTTP', `${name} sent, ${size.toFixed(1)} MiB in ${Math.max(1, Math.round(size / 12))}s`);
+			}
+			await sleep(400);
+			this.last.result = 'loaded';
+			if (this.awaits) this.awaits.since = now();
+			this.see(null);
+			await sleep(1800);
+			this.runs(entry, variant);
+		});
+	}
+	// a system runs. test: a hardware test that goes on, or true: it runs for a while already
+	runs(entry, variant, test) {
+		const system = startSystem(this, entry, variant?.id.split('/')[1], this.show, test);
+		if (!system) return this.news();
+		this.awaits = { since: now(), seen: true, here: true };
+		this.see(system);
+		if (!test) this.note('LINUX', 'Its screen is here');
+	}
+
+	// --- Start a broken system: its GRUB asks which one (startsystem.go) ---
+	asks(systems) {
+		this.found = { state: 'menu', systems };
+		this.note('MENU', 'Found on the disks: ' + systems.join(', '));
+	}
+	start(system) {
+		if (!this.found?.systems.includes(system)) return;
+		this.do(async (sleep) => {
+			await sleep(900);
+			this.found = { state: 'started', systems: [system] };
+			this.note('MENU', 'Picked here: ' + system);
+		});
+	}
+
+	// --- Quick install ---
+	offerInstall() {
+		const q = this.server.entry('quick-install'), d = this.server.defaults;
+		const systems = q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
+		const image = systems[0]?.id ?? '';
+		Object.assign((this.install ??= { began: Date.now() }), { id: password(), state: 'waiting', percent: 0, proposed: `${image.split('-')[0]}-${Math.random().toString(16).slice(2, 6)}` });
+		this.install.offer = { machine: this.model, mac: this.mac, image, address: this.ip + '/24', gateway: '192.0.2.1', dns: '192.0.2.1', systems, disks: this.drives ?? [{ name: 'sda', size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }],
+			keymaps: this.server.keymaps, zones: Intl.supportedValuesOf('timeZone'), password: d.saved ? '' : password(), defaults: d };
+		this.show();
+		this.news();
+	}
+	doInstall(answers) {
+		const i = this.install, { password: typed, ...rest } = answers;
+		i.answers = rest;
+		if (typed !== i.offer.password) i.offer.password = ''; // what somebody typed is kept nowhere
+		this.do(async (sleep) => {
+			const began = Date.now(), to = (state, percent = 0) => (Object.assign(i, { state, percent }), this.show(), this.news());
+			to('answered');
+			await sleep(1200);
+			to('started');
+			await sleep(1500);
+			for (const [state, step] of [['loading', 4], ['writing', 2]])
+				for (let p = 0; p <= 100; p += step) {
+					to(state, p);
+					await sleep(180);
+				}
+			i.took = Math.round((Date.now() - began) / 1000);
+			this.last.result = 'installed';
+			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now() };
+			for (i.left = 3; i.left; i.left--) {
+				to('done', 100);
+				await sleep(1000);
+			}
+			this.hostname = rest.hostname;
+			this.remember(this.server.entry('local').name);
+			this.last = { label: this.server.entry('local').name, at: now(), result: '', reason: '' };
+			this.awaits = null;
+			this.see(null);
+			this.note('MENU', 'Menu choice: ' + this.last.label);
+		});
+	}
+}
+
+const page = (rows, x, y, picture) => ({ cols: MENU, rows: Array.from({ length: LINES }, (_, i) => rows[i] ?? ''), x, y, picture });
+
+class Loading {
+	menu = true;
+	lines = [];
+	percent = null;
+	constructor(m) {
+		this.m = m;
+	}
+	show() {
+		const rows = this.lines.slice(-LINES + 1);
+		if (this.percent !== null) rows.push(rows.pop() + `${String(this.percent).padStart(2)}%`);
+		return page(rows, rows.at(-1)?.length ?? 0, Math.max(0, rows.length - 1), this.m.picture('loading'));
+	}
+	key() {}
+}
+
+class Info extends Loading {
+	show() {
+		return page([`net0: ${this.m.ip}/255.255.255.0`, 'net0: gateway 192.0.2.1', 'Press any key to go back to the menu'], 36, 2, this.m.picture('menu'));
+	}
+	key() {
+		this.m.menu(0);
+	}
+}
+
+// The boot menu (menu.go): what is on, in its groups. t has the options
+class Menu {
+	menu = true;
+	at = 0;
+	from = 0;
+	advanced = false;
+	constructor(m, seconds) {
+		Object.assign(this, { m, left: seconds });
+		this.list();
+		if (seconds) this.timer = setInterval(() => this.tick(), 1000);
+	}
+	tick() {
+		if (--this.left > 0) return this.m.show();
+		this.stay();
+		this.pick(this.items[this.at]);
+	}
+	stay() {
+		clearInterval(this.timer);
+		this.left = 0;
+	}
+	end() {
+		clearInterval(this.timer);
+	}
+	list() {
+		const { server, arch } = this.m;
+		this.title = this.advanced ? 'PXEChamp: Advanced' : 'PXEChamp';
+		this.rows = [];
+		let group = '';
+		for (const e of server.menu(arch)) {
+			if (e.category !== group) this.rows.push({}, { head: (group = e.category)[0].toUpperCase() + group.slice(1) });
+			const choices = this.advanced ? e.advanced : e.variants;
+			this.rows.push({ entry: e, choices, label: server.label(e) + (choices?.length ? '  >' : '') });
+		}
+		this.rows.push({}, { t: true, label: this.advanced ? '[t] = back to the normal menu' : '[t] = advanced options' });
+		this.fresh();
+	}
+	sub({ entry, choices }) {
+		this.title = this.m.server.label(entry);
+		this.rows = [...(this.advanced ? [{ entry, label: 'Start normally' }] : []), ...choices.map((v) => ({ entry, variant: v, label: v.label })), {}, { back: true, label: 'Back' }];
+		this.fresh();
+		this.in = true;
+	}
+	fresh() {
+		this.items = this.rows.filter((r) => r.label);
+		this.at = this.from = 0;
+		this.in = false;
+	}
+	pick(item) {
+		if (item.t) return (this.advanced = !this.advanced), this.list();
+		if (item.back) return this.list();
+		if (item.choices?.length) return this.sub(item);
+		const t = this.m.server.target(item.variant?.id ?? item.entry.id);
+		this.m.note('MENU', `Menu choice: ${t.label}`);
+		this.m.load(t);
+	}
+	key(keys) {
+		this.used = true;
+		for (const [k] of keys.matchAll(/\x1b\[[A-Z]|\x1b|[^]/gu)) {
+			this.stay();
+			if (k === '\x1b[A') this.at = Math.max(0, this.at - 1);
+			else if (k === '\x1b[B') this.at = Math.min(this.items.length - 1, this.at + 1);
+			else if (k === '\r') this.pick(this.items[this.at]);
+			else if (k === 't' && !this.in) this.pick({ t: true });
+			else if (k === '\x1b' && this.in) this.list();
+			if (this.m.view !== this) return;
+		}
+		this.m.show();
+	}
+	show() {
+		const room = LINES - 4, y = this.rows.indexOf(this.items[this.at]);
+		this.from = Math.max(0, Math.min(this.from, y), y - room + 1);
+		const rows = ['', ' '.repeat(Math.floor((MENU - this.title.length) / 2)) + paint(WHITE, this.title), ''];
+		this.rows.slice(this.from, this.from + room).forEach((r, i) => {
+			if (r.head) rows.push(` \x1b[${TEAL}m  ${r.head}`);
+			else if (!r.label) rows.push('');
+			else if (this.from + i === y) rows.push(` \x1b[${MARKED}m  ${r.label.padEnd(75)}${(this.left ? `(${this.left})` : '').padEnd(5)}`);
+			else rows.push(` \x1b[${GREY}m  ${r.label}`);
+		});
+		return page(rows, 1, 3 + y - this.from, this.m.picture('menu'));
+	}
+}

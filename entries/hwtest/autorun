@@ -1,0 +1,447 @@
+#!/bin/bash
+# The hardware test: CPU and RAM under full load, with the temperatures and the hardware errors
+# that the kernel notices. SystemRescue downloads this file (ar_source=) and runs it once; then
+# it only installs itself as the command hwtest and lets the login on the first console start
+# that. There it has a real terminal (Ctrl-C, colors), and the shell follows when it is done.
+# It mounts nothing and writes to no disk: / is in RAM. Of the disks it only reads the SMART values.
+if [[ $0 == /var/autorun/* ]]; then
+	install -m 755 "$0" /usr/local/bin/hwtest
+	# shellcheck disable=SC2016
+	echo '[[ $(tty) == /dev/tty1 && ! -e /run/hwtest ]] && hwtest' >>/root/.bash_profile
+	exit
+fi
+
+sys=$HWTEST_ROOT/sys run=$HWTEST_ROOT/run/hwtest # the Go test sets HWTEST_ROOT
+red=41 green=42 yellow=43 blue=44 # backgrounds of the bar
+bad=$'\e[1;91m' warn=$'\e[1;93m'      # colors of a value
+# where the web UI is, and what it calls this machine
+server=$(grep -oP '(^|\s)ar_source=\K\S+(?=/files/)' "$HWTEST_ROOT/proc/cmdline" 2>/dev/null)
+mac=$(grep -oP '(^|\s)hwtest\.mac=\K\S+' "$HWTEST_ROOT/proc/cmdline" 2>/dev/null)
+
+# counts prints the error counters of the kernel: memory (EDAC) corrected and uncorrected, PCIe
+# (AER) corrected and uncorrected, slowdowns by heat. "-": this machine does not report it.
+counts() (
+	shopt -s nullglob
+	awk 'function add(i, n) { sum[i] += n; seen[i] = 1 }
+		FILENAME ~ /ce_count$/ { add(1, $1) }
+		FILENAME ~ /ue_count$/ { add(2, $1) }
+		/^TOTAL_ERR_COR/ { add(3, $2) }
+		/^TOTAL_ERR_(NON)?FATAL/ { add(4, $2) }
+		FILENAME ~ /throttle_count$/ { add(5, $1) }
+		END { for (i = 1; i <= 5; i++) printf "%s ", (i in seen) ? sum[i] : "-" }' \
+		"$sys"/devices/system/edac/mc/mc*/{ce,ue}_count "$sys"/bus/pci/devices/*/aer_dev_* \
+		"$sys"/devices/system/cpu/cpu*/thermal_throttle/*_throttle_count /dev/null 2>/dev/null
+)
+
+# machine_checks prints how many the kernel log has, corrected and uncorrected: as the CPU
+# drivers, the firmware (GHES) or plain mce write them. Bit 61 of a bank status: uncorrected.
+machine_checks() {
+	awk '/Machine Check/ && match($0, /Bank [0-9]+: [0-9a-f]+/) {
+			if (substr($0, RSTART, RLENGTH) ~ /: [2367abef][0-9a-f]*$/) bad++; else ok++
+		}
+		/Hardware Error\]: Corrected error|event severity: corrected/ { ok++ }
+		/Hardware Error\]: (Uncorrected|Deferred|System Fatal)|event severity: (recoverable|fatal)/ { bad++ }
+		/Machine check events logged/ { logged = 1 }
+		END { print (ok + bad || !logged) ? ok + 0 : 1, bad + 0 }' "$run/kernel.log"
+}
+
+disk_errors='error, dev (sd|nvme|vd|mmcblk)|ata[0-9.]+: exception Emask|nvme nvme[0-9]+: .*(timeout|controller is down)'
+kernel_lines() {
+	grep -E "Hardware Error|Machine check|EDAC|AER:|PCIe Bus Error|above threshold|Memory failure|$disk_errors" "$run/kernel.log" | tail -n "$1" | sed 's/^/ /'
+}
+
+# temperature prints the hottest CPU sensor in °C, nothing when there is none.
+temperature() {
+	local chip input t max=0
+	for chip in "$sys"/class/hwmon/hwmon*; do
+		[[ $(cat "$chip/name" 2>/dev/null) =~ ^(coretemp|k10temp|zenpower|via_cputemp)$ ]] || continue
+		for input in "$chip"/temp*_input; do
+			# Tctl is Tdie plus an offset on some AMD CPUs
+			[[ $(cat "${input%input}label" 2>/dev/null) == Tctl ]] && grep -qsx Tdie "$chip"/temp*_label && continue
+			t=$(cat "$input" 2>/dev/null) && ((t > max)) && max=$t
+		done
+	done
+	((max == 0)) || echo $((max / 1000))
+}
+
+# The values of a disk from the JSON of smartctl, as "LEVEL PROBLEMS LINE". LEVEL sorts: 0 FAIL,
+# 1 WARN, 2 OK, 3 not reported. PROBLEMS has the letters of the reasons below, or "-".
+# Attributes 5, 197 and 198 count sectors only under these names (the drive database of
+# smartmontools renames them where a maker counts something else), and the raw value can hold
+# more than the count, which its text begins with.
+# shellcheck disable=SC2016
+smart='
+	def pad(n): . + " " * (n - length);
+	def count(what): if . == 1 then "1 \(what)" else "\(.) \(what)s" end;
+	def sectors(id): [.ata_smart_attributes.table[]? | select(.id == id and (.name | test("Sect|^(Offline|Total_Offl)_Uncorrectabl")))
+		| .raw.string | capture("^(?<n>[0-9]+)").n | tonumber | select(. < 16777216)] | first;
+	([sectors(197), sectors(198)] | max) as $unreadable # mostly the same sectors, in both
+	| ([sectors(5), $unreadable, .scsi_grown_defect_list | numbers] | if . == [] then null else add end) as $sectors
+	| (.nvme_smart_health_information_log // {}) as $nvme
+	| ($nvme.critical_warning // 0) as $critical # bit 0: spare, 1: temperature, others: failing
+	| .endurance_used.current_percent as $used
+	| (.smart_status.scsi.asc == 11) as $warning # SAS: below a failure, such as the temperature
+	| ([[if $nvme == {} then .smart_status.passed == false and ($warning | not) else $critical >= 4 end, "f"],
+		[$warning, "a"],
+		[($sectors // 0) > 0, "s"],
+		[($nvme.media_errors // 0) > 0, "m"],
+		[$critical % 2 == 1 or ($nvme.available_spare // 100) < ($nvme.available_spare_threshold // 0), "b"],
+		[($used // 0) >= 100, "w"],
+		[$critical % 4 >= 2, "t"] | select(.[0])[1]] | add // "-") as $problems
+	| (if .smart_support.available == false or (.smart_status.passed == null and .ata_smart_attributes == null) then [3, "not reported"]
+		elif $problems[:1] == "f" then [0, $bad + "FAIL"]
+		elif $problems != "-" then [1, $warn + "WARN"]
+		else [2, "OK"] end) as [$level, $health]
+	| (" " + ($name | pad(9)) + ((.model_name // $model)[:17] | pad(18))) as $disk
+	| if $level == 3 then "3 - " + $disk + $health else
+		"\($level) \($problems) " + $disk + $health + (if $level < 2 then $normal + " " else "   " end)
+		+ (.temperature.current | if . then "\(.) °C" else "" end | pad(7))
+		+ (if ($sectors // 0) > 0 then $sectors | count("bad sector")
+			elif ($nvme.media_errors // 0) > 0 then $nvme.media_errors | count("media error")
+			elif $used then "\($used) % used"
+			elif $sectors then "0 bad sectors"
+			else "" end | pad(15)) + " "
+		+ (.power_on_time.hours | if . then "\(.) h" else "" end)
+	end'
+
+# all_disks prints the names of the disks, without a card reader that has no card.
+all_disks() {
+	local path
+	for path in "$sys"/class/block/*; do
+		[[ ${path##*/} =~ ^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)$ && $(cat "$path/size") != 0 ]] && echo "${path##*/}"
+	done
+}
+
+# read_disks reads all disks in the background, except one that still hangs from the last time.
+read_disks() {
+	local path disk
+	for disk in $(all_disks); do
+		path=$sys/class/block/$disk
+		[[ -e $run/disks/$disk.busy ]] && continue
+		touch "$run/disks/$disk.busy"
+		{
+			timeout -k 2 20 smartctl -j -iHA -l ssd "/dev/$disk" >"$run/disks/$disk.json"
+			[[ -s $run/disks/$disk.json ]] || echo '{}' >"$run/disks/$disk.json"
+			jq -r --arg name "$disk" --arg model "$(sed 's/ *$//' "$path/device/model")" \
+				--arg bad "$bad" --arg warn "$warn" --arg normal $'\e[0m' "$smart" "$run/disks/$disk.json" \
+				>"$run/disks/$disk.new" && mv "$run/disks/$disk.new" "$run/disks/$disk.line"
+			rm "$run/disks/$disk.busy"
+		} 2>/dev/null &
+	done
+}
+lines_of_disks() { cat "$run"/disks/*.line 2>/dev/null | sort -V; }
+
+# disks MAX: a line per disk in at most MAX lines, the ones with problems first
+disks() {
+	local all rest max=$1 what="no problem reported"
+	mapfile -t all < <(lines_of_disks)
+	((${#all[@]})) || return
+	((${#all[@]} > max)) && ((max--))
+	rest=("${all[@]:max}") all=("${all[@]:0:max}")
+	((max)) && printf '%s\e[K\n' "${all[@]#* * }"
+	((${#rest[@]})) || return
+	case $(printf '%.1s\n' "${rest[@]}" | sort -u | tr -d '\n') in
+		2) what="all OK" ;;
+		[01]*) what="also with problems" ;;
+	esac
+	printf ' and %d more, %s\e[K\n' ${#rest[@]} "$what"
+}
+# having LETTER: the names of the disks with this problem
+having() { lines_of_disks | awk -v letter="$1" 'index($2, letter) { printf "%s%s", sep, $3; sep = ", " }'; }
+
+pass="
+████   ███   ████  ████
+█   █ █   █ █     █
+████  █████  ███   ███
+█     █   █     █     █
+█     █   █ ████  ████"
+fail="
+█████  ███  ███ █
+█     █   █  █  █
+████  █████  █  █
+█     █   █  █  █
+█     █   █ ███ █████"
+
+# bar COLOR TEXT: text (more than one line, too) on a bar across the screen
+bar() {
+	printf '\e[1;97;%sm' "$1"
+	sed 's/^/   /; s/$/\x1b[K/' <<<"$2"
+	printf '\e[K\e[0m\n\e[K\n'
+}
+row() { printf ' %-21s%s\e[0m\e[K\n' "$1" "$2"; }
+some() { [[ $1 == [1-9]* ]]; } # not 0 and not "-"
+gib() { awk "BEGIN {printf \"%.1f\", $1 / 1024}"; }
+# pair CORRECTED UNCORRECTED: as text, yellow or red when there are some
+pair() {
+	if [[ $1 == - && $2 == - ]]; then
+		echo "not reported"
+	elif some "$2"; then
+		echo "$bad${1/-/0} corrected, $2 uncorrected"
+	elif some "$1"; then
+		echo "$warn$1 corrected, 0 uncorrected"
+	else
+		echo "none"
+	fi
+}
+
+# measure reads everything that is shown, the counters as the difference to the start.
+measure() {
+	local i now
+	temp=$(temperature)
+	((temp > hottest)) && hottest=$temp
+	echo "$hottest" >"$run/hottest"
+	read -ra now < <(counts)
+	for i in "${!now[@]}"; do
+		[[ ${now[i]} == - || ${base[i]} == - ]] || now[i]=$((now[i] - base[i]))
+	done
+	read -r mem_ok mem_bad pci_ok pci_bad hot <<<"${now[*]}"
+	read -r mce_ok mce_bad < <(machine_checks)
+	wrong=$(grep -cE 'Report Error|Hardware Error' "$run/stressapptest.log")
+	disk_io=$(grep -cE "$disk_errors" "$run/kernel.log")
+}
+
+rows() {
+	local heat=no
+	[[ $hot == - ]] && heat="not reported"
+	some "$hot" && heat=${warn}yes
+	if ((hottest)); then row "CPU temperature" "$temp °C now, $hottest °C highest"; else row "CPU temperature" "not reported"; fi
+	row "Slowed by heat" "$heat"
+	if ((wrong)); then row "Errors in the test" "$bad$wrong"; else row "Errors in the test" none; fi
+	row "Memory errors (ECC)" "$(pair "$mem_ok" "$mem_bad")"
+	row "Machine checks" "$(pair "$mce_ok" "$mce_bad")"
+	row "PCIe errors" "$(pair "$pci_ok" "$pci_bad")"
+	printf '\e[K\n'
+}
+
+# judge sets what is wrong so far.
+judge() {
+	local names letter reason
+	failures=() warnings=()
+	some "$wrong" && failures+=("The test found $wrong errors: wrong data from the RAM or the CPU.")
+	some "$mem_bad" && failures+=("The memory had errors that ECC could not correct.")
+	some "$mce_bad" && failures+=("The CPU reported uncorrected hardware errors.")
+	some "$pci_bad" && failures+=("A PCIe device had uncorrected errors.")
+	some "$mem_ok" && warnings+=("ECC corrected memory errors: a module may be failing.")
+	some "$mce_ok" && warnings+=("The CPU reported corrected hardware errors.")
+	some "$pci_ok" && warnings+=("PCIe corrected transfer errors.")
+	some "$hot" && warnings+=("The CPU got too hot and slowed itself down: check the cooling.")
+	some "$disk_io" && warnings+=("The kernel reported $disk_io errors of disks or their cables.")
+	names=$(having f)
+	[[ $names ]] && failures+=("The disk itself says that it is failing: $names.")
+	while read -r letter reason; do
+		names=$(having "$letter")
+		[[ $names ]] && warnings+=("$reason: $names.")
+	done <<-'END'
+		a The disk itself gives a warning
+		s The disk has bad sectors, so back it up
+		m The disk could not read some of its data
+		b The disk has too few spare blocks left
+		w The disk has used up the writes it is made for
+		t The disk is outside its temperature range
+	END
+}
+
+# report STATE writes what the page of the machine in the web UI shows.
+report() {
+	{
+		printf '%s\n' "state $1" "mac $mac" "minutes $minutes" "seconds $((SECONDS - start))" "temp $temp" "hottest $hottest"
+		((${#failures[@]})) && printf 'failure %s\n' "${failures[@]}"
+		((${#warnings[@]})) && printf 'warning %s\n' "${warnings[@]}"
+		lines_of_disks | sed -E 's/\x1b\[[0-9;]*m//g
+			s/^(.) \S+ +(\S+) +(.*\S)? +(OK|WARN|FAIL|not reported) *(.*)$/disk \1|\2|\3|\5/; s/  +/, /g'
+	} >"$run/report.new"
+	mv "$run/report.new" "$run/report"
+}
+
+# send_reports sends each new report to PXEChamp. It runs beside the test, which never waits for
+# it: the server may be gone. The last report is tried for an hour.
+send_reports() {
+	local new sent tries=0
+	while ((tries < 360)); do
+		new=$(cat "$run/report") || return
+		if [[ $new == "$sent" ]]; then
+			sleep 1
+		elif curl -sf -m 5 --data-binary "$new" "$server/client/hwtest"; then
+			sent=$new
+			[[ $new == "state running"* ]] || return
+		else
+			[[ $new == "state running"* ]] || ((tries++))
+			sleep 10
+		fi
+	done
+}
+
+# hardware prints what is in the machine: lines of a name that PXEChamp knows (hardware.go) and a value.
+hardware() {
+	local dmi=$sys/class/dmi/id path disk slot secure
+	LC_ALL=C lscpu | awk -F': +' '/^ *Model name/ {name = $2} /^ *Core\(s\) per/ {cores = $2} /^ *Socket\(s\)/ {sockets = $2} /^CPU\(s\)/ {threads = $2}
+		END {printf "cpu %s, %d cores, %d threads\n", name, cores * (sockets ? sockets : 1), threads}'
+	LC_ALL=C dmidecode -t 17 | awk -F': ' '
+		function add() {
+			if (!slot) return
+			all++
+			if (size !~ /^[0-9]/) { list = list "slot " slot ": empty\n"; return }
+			sub(/iB$/, "B", size) # newer ones write GiB
+			split(size, s, " "); used++; sum += s[2] == "MB" ? s[1] / 1024 : s[2] == "TB" ? s[1] * 1024 : s[1]
+			list = list "slot " slot ": " size " " type (speed ~ /^[0-9]/ ? " " speed : "") ", " maker " " part "\n"
+		}
+		/^Memory Device/ {add(); slot = "?"; size = type = speed = maker = part = ""}
+		$1 == "\tLocator" {slot = $2} $1 == "\tSize" {size = $2} $1 == "\tType" {type = $2} $1 == "\tSpeed" {speed = $2}
+		$1 == "\tManufacturer" {maker = $2} $1 == "\tPart Number" {part = $2}
+		END {add(); if (used) printf "ram %g GB, %d of %d slots used\n%s", sum, used, all, list}'
+	for disk in $(all_disks); do
+		path=$sys/class/block/$disk
+		echo "disk $disk: $(awk '{b = $1 * 512 / 1e9; if (b >= 1000) printf "%.1f TB", b / 1000; else if (b >= 1) printf "%.0f GB", b; else printf "%.0f MB", b * 1000}' "$path/size")" \
+			"$(cat "$path/device/model")$([[ $(cat "$path/queue/rotational") == 1 ]] && echo ", hard disk")"
+	done
+	lspci | sed -nE 's/ \(rev [0-9a-f]+\)$//; s/^\S+ (VGA compatible|3D|Display) controller: /graphics /p'
+	for path in "$sys"/class/net/*; do
+		[[ -e $path/device ]] || continue
+		slot=$(basename "$(readlink -f "$path/device")")
+		echo "network ${path##*/}: $(cat "$path/address") $(lspci | sed -nE "s/ \(rev [0-9a-f]+\)$//; s/^(0000:)?${slot#0000:} [^:]+: //p")"
+	done
+	echo "board $(cat "$dmi/board_vendor") $(cat "$dmi/board_name")"
+	echo "bios $(cat "$dmi/bios_version"), $(sed -E 's|(..)/(..)/(....)|\3-\1-\2|' "$dmi/bios_date")"
+	secure=$(od -An -tu1 -j4 -N1 "$sys"/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c)
+	[[ $secure ]] && echo "secureboot $( ((secure)) && echo on || echo off)"
+	case $(cat "$sys/class/tpm/tpm0/tpm_version_major") in 2) echo "tpm 2.0" ;; 1) echo "tpm 1.2" ;; *) echo "tpm none" ;; esac
+} 2>/dev/null
+
+minutes=${1:-$(grep -oP '(^|\s)hwtest\.minutes=\K\S+' /proc/cmdline | tail -n 1)}
+[[ $minutes =~ ^(0|[1-9][0-9]{0,4})$ ]] || minutes=20
+# without what makers leave in a field that they do not fill
+info=$(hardware | sed -E 's/\b(To be filled by O\.E\.M\.|Default string|Not Specified|Unknown|None provided)//gI; s/\s+/ /g; s/ ,/,/g; s/,+/,/g; s/[ ,:]+$//')
+send_info() { [[ $server && $mac ]] && curl -sf -m 5 --retry 20 --retry-delay 3 --retry-all-errors --data-binary "mac $mac"$'\n'"$info" "$server/client/hardware"; }
+if ((minutes == 0)); then # only the hardware, no test
+	printf '\e[H\e[2J \e[1mPXEChamp hardware info\e[0m\n\n%s\n\n' "$info"
+	if send_info; then echo " It is on the page of this machine now."; else echo " PXEChamp does not answer: hwtest 0 tries again."; fi
+	exit
+fi
+send_info </dev/null &>/dev/null &
+disown $!
+read -r total free < <(awk '/^MemTotal/ {t = $2} /^MemAvailable/ {f = $2} END {print int(t / 1024), int(f / 1024)}' /proc/meminfo)
+mem=$((free - 256 - total / 32)) # the rest is for the system
+[[ -e $run/sender ]] && kill "$(<"$run/sender")" 2>/dev/null # of a test before this one
+rm -rf "$run/disks" "$run/report" "$run/sender"
+mkdir -p "$run/disks"
+
+# the biggest font that leaves 24 rows
+read -r _ height < <(tr , ' ' <"$sys/class/graphics/fb0/virtual_size" 2>/dev/null)
+font=(latarcyrheb-sun32)
+((height >= 1536)) && font+=(-d) # doubled
+((height >= 768)) && setfont "${font[@]}" 2>/dev/null
+if ((mem < 256)); then
+	bar $yellow $'\n'"NOT STARTED: too little memory"
+	echo " $free MiB of $total MiB are free, too few for a test."
+	exit 1
+fi
+
+dmesg -D # the kernel shall not write into the screen
+dmesg -W -t >"$run/kernel.log" &
+log=$!
+echo 10 2>/dev/null >"$sys/devices/system/machinecheck/machinecheck0/check_interval" # corrected ones: look every 10 s, not every 5 min
+read -ra base < <(counts)
+: >"$run/stressapptest.log"
+trap 'kill $log; dmesg -E; printf "\e[?7h\e[?25h"' EXIT
+
+printf '\e[?25l\e[?7l\e[2J' # no cursor, no line wrap, empty screen
+read -r lines _ < <(stty size 2>/dev/null) || lines=24
+start=$SECONDS stopped=0 hottest=0
+measure
+judge
+report running
+if [[ $server && $mac ]]; then
+	send_reports </dev/null &>/dev/null &
+	echo $! >"$run/sender"
+	disown $!
+fi
+# show draws the screen until the test has ended. It runs beside this shell, which only waits: a
+# Ctrl-C while bash runs a $(...) ends the loop around it without the trap, or bash hangs.
+show() {
+	local left kernel next=0 next_report=$((SECONDS + 3))
+	while kill -0 $job 2>/dev/null; do
+		if ((SECONDS >= next)); then
+			read_disks
+			next=$((SECONDS + 30))
+		fi
+		measure
+		if ((SECONDS >= next_report)); then
+			judge
+			report running
+			next_report=$((SECONDS + 10))
+		fi
+		left=$((minutes * 60 - SECONDS + start))
+		printf '\e[H \e[1mPXEChamp hardware test\e[0m\e[K\n'
+		if ((left > 0)); then bar $blue $'\n'"$(printf '%d:%02d left' $((left / 60)) $((left % 60)))"; else bar $blue $'\nFinishing'; fi
+		rows
+		kernel=$(kernel_lines 3)
+		disks $((lines - 14 - $(grep -c . <<<"$kernel")))
+		[[ $kernel ]] && echo "${kernel//$'\n'/$'\e[K\n'}"$'\e[K'
+		printf '\e[K\n %s of %s GiB RAM, %d CPUs, %d min. Ctrl-C stops.\e[K\e[J' "$(gib $mem)" "$(gib "$total")" "$(nproc)" "$minutes"
+		sleep 1
+	done
+}
+# SIGKILL: at SIGTERM it reads all of its memory once more, which takes long when there is a lot
+trap '{ stopped=1; disown $job; kill -9 $job; } 2>/dev/null' INT TERM
+nice stressapptest -W --cc_test -M $mem -s $((minutes * 60)) >"$run/stressapptest.log" 2>&1 &
+job=$!
+((stopped)) && kill -9 $job # by a Ctrl-C right before it
+show &
+shown=$!
+wait $job
+status=$?
+trap '' INT TERM # the rest is short
+wait $shown # it has seen the highest temperature
+hottest=$(<"$run/hottest")
+took=$((SECONDS - start))
+if ((stopped)); then
+	printf '\e[2H'
+	bar $blue $'\nStopping'
+else
+	read_disks
+	sleep 1 # for the last kernel messages
+	for ((i = 0; i < 20; i++)); do
+		compgen -G "$run/disks/*.busy" >/dev/null || break
+		sleep 0.5
+	done
+fi
+measure
+judge
+if ((${#failures[@]})); then
+	state=failed
+elif ((stopped)); then
+	state=stopped
+elif ((status)) || ! grep -q 'Status: PASS' "$run/stressapptest.log"; then
+	state=ended
+elif ((${#warnings[@]})); then
+	state=warnings
+else
+	state=passed
+fi
+report $state
+
+result() {
+	case $state in
+		failed) bar $red "$fail" ;;
+		stopped) bar $yellow $'\nSTOPPED: no result' ;;
+		ended)
+			bar $yellow $'\nNO RESULT: the test ended by itself'
+			tail -n 3 "$run/stressapptest.log"
+			;;
+		warnings) bar $yellow "$pass   with warnings" ;;
+		passed) bar $green "$pass" ;;
+	esac
+	for reason in "${failures[@]}" "${warnings[@]}"; do echo " $reason"; done
+	((${#failures[@]} + ${#warnings[@]})) && printf '\e[K\n'
+}
+top=$(result)
+room=$((lines - $(wc -l <<<"$top") - 11)) # for the disks and the kernel lines
+shown=$(disks $((room > 2 ? room : 2)))
+room=$((room - $(grep -c . <<<"$shown")))
+printf '\e[H\e[2J \e[1mPXEChamp hardware test\e[0m\n%s\n' "$top"
+rows
+[[ $shown ]] && echo "$shown"
+((room > 0)) && kernel_lines $((room < 3 ? room : 3))
+((room > 3)) && echo
+printf ' %s of %s GiB RAM and %d CPUs, tested for %d:%02d min.\n' "$(gib $mem)" "$(gib "$total")" "$(nproc)" $((took / 60)) $((took % 60))
+echo " Logs: $run. Again: hwtest [MINUTES]"

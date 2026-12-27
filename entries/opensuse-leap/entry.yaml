@@ -1,0 +1,12 @@
+name: openSUSE Leap
+category: install
+tags: [linux]
+arch: [bios, efi]
+keys: [opensuse.asc]
+extract: [boot/x86_64/loader/linux, boot/x86_64/loader/initrd, LiveOS/squashfs.img]
+shim: EFI/BOOT/bootx64.efi
+screen: graphical
+boot:
+  kernel: boot/x86_64/loader/linux
+  initrd: [boot/x86_64/loader/initrd]
+  cmdline: root=live:{{.URL}}/LiveOS/squashfs.img ip=dhcp rd.neednet=1 splash=silent

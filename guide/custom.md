@@ -1,0 +1,54 @@
+# Custom folder
+
+Your own files are in `/var/lib/pxechamp/custom/`:
+
+| folder | |
+|---|---|
+| `isos/` | [ISOs](#your-own-iso) |
+| `image-plugins/` | [images of your own](#your-own-images) |
+| `uefi-shell/` | files for [firmware updates](#firmware-updates) |
+
+## Your own ISO
+
+Drop an ISO on the page **Images**, or copy it into `custom/isos/`. **Add image** also takes the link of an ISO. PXEChamp says
+whether it can start and how much RAM it needs, and puts it into the boot menu. An ISO without Linux, such as a BIOS update,
+starts like a CD. It does not start? Try more RAM, or take the system from **Add image**. **Remove** deletes the file.
+
+## Your own images
+
+Your own kernel in the boot menu:
+
+1. Make a folder like `custom/image-plugins/my-linux/` and put your kernel and initrd into it.
+2. Write the file `entry.yaml` beside them:
+
+```yaml
+name: My Linux
+category: tools
+boot:
+  kernel: vmlinuz
+  initrd: [initrd.img]
+  cmdline: ip=dhcp quiet
+```
+
+3. Add it on the page **Images**, **Add image**. Is something wrong with it, you see the line there.
+
+Everybody in your network can load the files that `entry.yaml` names.
+
+A `resolve.js` downloads the image and keeps it current. The folder `tinycore` is an example to copy. An AI agent can write
+both files for you, with the [skill](skill.md). `pxechamp check my-linux` finds faults.
+
+Delete the folder, and the image and its download are gone.
+
+## Firmware updates
+
+Open **UEFI Shell** at the end of the page **Images** and drop the flash tool and the firmware there. Or copy them into
+`custom/uefi-shell/`, without folders and without spaces in the names. Pick **UEFI Shell** in the boot menu and start the tool:
+
+```text
+Shell> fs0:
+FS0:\> AfuEfix64.efi BIOS.F39 /P
+```
+
+- Wrong drive? `map -r` lists them all.
+- You cannot write to `fs0:`. If the tool has to, copy it to a USB stick first: `cp AfuEfix64.efi fs2:\`.
+- A `startup.nsh` runs by itself on every machine that opens the shell.

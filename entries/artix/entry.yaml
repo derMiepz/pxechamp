@@ -1,0 +1,15 @@
+name: Artix Linux
+category: install
+tags: [linux, desktop, live]
+login: artix, the password is artix
+arch: [efi] # with BIOS, iPXE takes at most 2 GB of files for the initramfs
+keys: [artix.asc]
+size: 2500000000
+extract: [boot/vmlinuz-x86_64, boot/initramfs-x86_64.img, LiveOS/rootfs.img, LiveOS/livefs.img]
+screen: graphical
+boot:
+  kernel: boot/vmlinuz-x86_64
+  # its initramfs can not load the system over the network, so iPXE puts it inside; medium goes over
+  # the script that looks for an ISO on the disks
+  initrd: [boot/initramfs-x86_64.img, {file: LiveOS/rootfs.img, as: /rootfs.img}, {file: LiveOS/livefs.img, as: /livefs.img}, {file: medium, as: /hooks/artix_loop_mnt, mode: 755}]
+  cmdline: overlay=livefs rootfstype=ramfs

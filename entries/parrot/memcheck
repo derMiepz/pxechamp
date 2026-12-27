@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs in the initramfs, instead of its script for a kernel argument of old IDE disks: before the
+# file system (7 GB) is loaded into the RAM, where the kernel panics when it does not fit.
+[ "$1" = prereqs ] && exit
+have=$(awk '/^MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
+[ "$have" -ge 9000 ] && exit
+printf '\033[2J\033[H\n  Parrot Security: too little memory\n\n'
+printf '  Over the network it needs 10 GB of RAM, this machine has %s MiB.\n\n  Press Enter to restart.\n' "$have"
+read -r _
+reboot -f

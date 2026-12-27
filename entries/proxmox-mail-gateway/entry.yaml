@@ -1,0 +1,16 @@
+name: Proxmox Mail Gateway
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+keys: [proxmox.asc]
+extract: [boot/linux26, boot/initrd.img]
+keep_download: proxmox.iso
+shim: efi/boot/bootx64.efi
+screen: graphical
+boot:
+  kernel: boot/linux26
+  initrd: [boot/initrd.img, {file: proxmox.iso, as: /proxmox.iso}]
+  cmdline: ro ramdisk_size=16777216 rw quiet splash=silent root=/dev/../proxmox.iso # see entries/proxmox
+options:
+  - {name: Graphical installer, default: true}
+  - {name: Terminal installer, args: proxtui}

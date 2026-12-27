@@ -1,0 +1,10 @@
+name: OPNsense
+category: install
+tags: [bsd, server, live]
+arch: [bios, efi]
+freebsd: true
+note: takes the address 192.168.1.1, opens SSH with a known password and, once installed, gives out addresses by DHCP
+login: installer to install it, root to try it out, the password of both is opnsense
+script: | # as freebsd
+  console ||
+  sanboot {{.URL}}/opnsense.iso || goto failed

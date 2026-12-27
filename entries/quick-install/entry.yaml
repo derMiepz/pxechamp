@@ -1,0 +1,28 @@
+name: Quick install
+always: true
+tags: [linux, server]
+arch: [bios, efi]
+keys: [debian.asc, ubuntu.asc, almalinux.asc, rockylinux.asc]
+# A small Linux runs install.sh, which writes a cloud image to a disk. Its kernel and the drivers
+# (*.udeb) are those of the Debian installer, initrd.img is ours (see installer/). The images are
+# those picked in the web UI; install.sh reads this list when its kernel arguments name none.
+# A download without the shim or the modules of these names is from before them: serve updates it at once.
+# So modules.cpio needs a new name when packModules makes another one.
+shim: shimx64.efi
+modules: modules.cpio
+options:
+  - {name: Debian 13, args: install.image=debian-13, file: debian-13.qcow2, size: 437000000}
+  - {name: Debian testing, args: install.image=debian-testing, file: debian-testing.qcow2, size: 454000000}
+  - {name: Debian sid, args: install.image=debian-sid, file: debian-sid.qcow2, size: 462000000}
+  - {name: Ubuntu Server 26.04 LTS, args: install.image=ubuntu-26.04, file: ubuntu-26.04.qcow2, size: 846000000}
+  - {name: AlmaLinux 10, args: install.image=almalinux-10, file: almalinux-10.qcow2, size: 521000000}
+  - {name: AlmaLinux 9, args: install.image=almalinux-9, file: almalinux-9.qcow2, size: 585000000}
+  - {name: Rocky Linux 10, args: install.image=rocky-10, file: rocky-10.qcow2, size: 568000000}
+  - {name: Rocky Linux 9, args: install.image=rocky-9, file: rocky-9.qcow2, size: 649000000}
+screen: yes
+boot:
+  kernel: linux
+  initrd:
+    - initrd.img
+    - modules.cpio
+  cmdline: ip=dhcp BOOTIF=01-${netX/mac:hexhyp} install.url={{.URL}}

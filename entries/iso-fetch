@@ -1,0 +1,27 @@
+# Runs in the initramfs of Arch (archiso) and Manjaro (miso), in the place of their hook for HTTP. That
+# one holds the file systems in RAM twice: this loads the files that pxechamp.fetch= names, once.
+# There is no tr, and of awk and sed not everywhere the same.
+run_hook() {
+	mount_handler=pxechamp_mount
+}
+
+pxechamp_mount() {
+	for word in $(cat /proc/cmdline); do
+		case $word in
+		archiso_http_srv=*) url=${word#*=} name=archiso ;;
+		miso_http_srv=*) url=${word#*=} name=miso ;;
+		pxechamp.fetch=*) files=${word#*=} ;;
+		esac
+	done
+	copytoram=n
+	medium=/run/$name/bootmnt
+	mkdir -p $medium
+	mount -t tmpfs -o x-initrd.mount,size=75%,mode=0755 httpspace $medium || mount -t tmpfs -o size=75%,mode=0755 httpspace $medium
+	for file in ${files//,/ }; do
+		if ! curl -fL --create-dirs -o "$medium/$file" "$url$file"; then
+			echo "The system did not load. It goes into RAM: PXEChamp says on its page Images how much it needs"
+			launch_interactive_shell
+		fi
+	done
+	${name}_mount_handler "$1"
+}

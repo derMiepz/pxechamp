@@ -1,0 +1,6 @@
+#!ipxe
+# Use the cmdline variable to allow the user to specify custom kernel params
+# when chainloading this script from other iPXE scripts like netboot.xyz
+kernel bzImage init=/nix/store/fwhdwn51vnrbki92xn1qzgj1zjvxw69n-nixos-system-nixos-kexec-26.11.3221.1fbe61b5b277/init initrd=initrd nohibernate root=fstab loglevel=4 lsm=landlock,yama,bpf ${cmdline}
+initrd initrd
+boot

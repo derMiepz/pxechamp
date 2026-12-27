@@ -1,0 +1,7 @@
+name: Boot from local disk
+arch: [bios, efi]
+always: true
+secure_boot: true
+# an error code: after a plain exit UEFI firmware opens its setup menu instead of the next
+# boot device
+script: exit 1

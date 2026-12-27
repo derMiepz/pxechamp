@@ -1,0 +1,12 @@
+name: Nobara
+category: install
+tags: [linux, desktop, live]
+arch: [bios, efi]
+size: 8350000000
+extract: [images/pxeboot/vmlinuz, images/pxeboot/initrd.img, LiveOS/squashfs.img]
+screen: graphical
+boot:
+  kernel: images/pxeboot/vmlinuz
+  initrd: [images/pxeboot/initrd.img]
+  # initramfs_options: the system is larger than the half of the RAM that it may take without
+  cmdline: root=live:{{.URL}}/LiveOS/squashfs.img ip=dhcp rd.neednet=1 rd.live.image modules_load=nvidia initramfs_options=size=90%
