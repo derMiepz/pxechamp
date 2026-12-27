@@ -4,6 +4,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- **Paste** on the tab **Screen**, or Ctrl+Shift+V, types a text on the machine: on a text console, on a desktop and in
+  Windows Setup.
 - Start a broken system: the menu comes also when the firmware has no HTTP boot, with Secure Boot from the second try
   on. The monitor says what it is doing.
 - New image: Kali Linux, its graphical and its text installer.

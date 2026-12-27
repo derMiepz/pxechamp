@@ -90,6 +90,7 @@ licence but Lucide (`@lucide/svelte`, ISC) and the fonts Geist and Geist Mono
 `web/package-lock.json` has the versions. The editor of the post-install scripts is CodeMirror
 (`@codemirror/*`, `@lezer/*`), `js-yaml` finds the line where their YAML breaks (both MIT). The boot menu, the text screen of
 Linux and the console in it are shown by xterm.js (`@xterm/xterm`, `@xterm/addon-fit`, MIT).
+The keyboard layouts of the button Paste (`web/src/lib/keyboards.js`) are read from xkeyboard-config 2.42 (MIT).
 The API reference is Scalar (`@scalar/api-reference`, MIT), one finished script with its own packages in it: most
 under the MIT licence, the others under Apache-2.0, BSD, 0BSD or ISC.
 

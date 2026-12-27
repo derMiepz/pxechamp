@@ -5,6 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- **Paste** or Ctrl+Shift+V on the **Screen** of a machine types your text
+  there. On a desktop, pick the keyboard layout that is set there.
 - **Start a broken system** now shows its menu on PCs without HTTP boot in the firmware, too.
 - **Kali Linux** is a new image: pick the graphical or the text installer.
 - **FreeDOS** is a new image for machines with BIOS: start a flash tool for DOS from a USB stick.

@@ -26,6 +26,8 @@ Here you see what the machine shows. Click it and use your keyboard and mouse. S
 - **1** to **6** switch the console, like Alt+F1 to Alt+F6.
 - **Upload files** copies files to the machine, or drop them on its screen: they land on the desktop, or in `/root`. A restart
   deletes them.
+- **Paste** types your text on the machine, Ctrl+Shift+V does it too. On a desktop, pick the keyboard layout that is set there.
+- To copy from a text console, mark the text and press Ctrl+C.
 - On a phone: tap the screen to type. Not possible on a desktop yet.
 - Everybody with the PXEChamp password can watch and type here. You can turn it off in the settings: **Screen of Linux and
   Windows Setup**.
