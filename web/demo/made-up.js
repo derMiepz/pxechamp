@@ -96,6 +96,13 @@ export function fillMachines(s, add) {
 	logged(broken, 190, ['DHCP', 'BIOS firmware asked for a boot file: undionly.kpxe'], ['TFTP', 'undionly.kpxe sent, 92 KiB in 90ms'], ...start.slice(2), ['MENU', 'Menu choice: ' + clonezilla], ['HTTP', 'vmlinuz sent, 11.6 MiB in 400ms'], ['HTTP', 'initrd.img stopped at 12.4 MiB of 78.0 MiB', true]);
 
 	const office = add({ mac: mac('16'), ip: '192.0.2.36', hostname: 'office-pc', model: 'Dell OptiPlex 7050', maker: 'Dell', serial: 'DEMO016' });
+	const tested = (minutes, state, hottest, sectors, failures = []) => ({ state, at: at(minutes), silent: false, minutes: 20, seconds: 1200, temp: hottest - 6, hottest, failures,
+		warnings: sectors ? ['The disk has bad sectors, so back it up: sda.'] : [], disks: [{ ...old, health: sectors ? 'warn' : 'ok', values: `35 °C, ${sectors} bad sectors, ${31044 - Math.floor(minutes / 60)} h` }] });
+	office.disks = [old];
+	office.readHardware();
+	office.hardware.at = at(570);
+	office.hwtest = tested(570, 'warnings', 83, 12);
+	office.hwtests = [tested(12 * 1440, 'failed', 74, 4, ['The test found 3 errors: wrong data from the RAM or the CPU.']), tested(90 * 1440, 'passed', 71, 0)];
 	office.last = last('Boot from local disk', 540);
 	logged(office, 540, ...start, ['MENU', 'Menu choice: Boot from local disk']);
 

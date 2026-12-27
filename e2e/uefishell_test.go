@@ -27,7 +27,6 @@ func TestUEFIShell(t *testing.T) {
 	sudo(t, "cp", "../entries/uefi-shell/shellx64.efi", filepath.Join(dir, "TOOL.efi"))
 	const note = "hello from the custom folder"
 	for name, text := range map[string]string{
-		"gone.bin":    "",
 		"note.txt":    note + "\r\n",
 		"startup.nsh": "fs0:\r\nls\r\ntype note.txt\r\nTOOL.efi -nostartup -nomap -noversion -exit cp note.txt fs2:\\ran.txt\r\ncp note.txt fs2:\\copy.txt\r\nmap -r\r\n",
 	} {
@@ -40,12 +39,9 @@ func TestUEFIShell(t *testing.T) {
 	_, ip := n.client(t, true, 1024, "-drive", "file="+disk+",format=raw,if=virtio")
 	logs.wait(t, "splash", 180*time.Second, fetched(ip, "/splash.png", "200"))
 	time.Sleep(time.Second)
-	sudo(t, "rm", filepath.Join(dir, "gone.bin"))    // the menu has it already
-	n.sendkeys(t, vm, "down", "down", "down", "ret") // local, start-system, netinfo, uefi-shell
-	logs.wait(t, "gone.bin", 60*time.Second, fetched(ip, "/custom/uefi-shell/gone.bin", "404"))
-	time.Sleep(time.Second)
-	t.Logf("a file is missing: %s", n.screendump(t, vm, vm+"-missing"))
-	for _, f := range []string{"/custom/uefi-shell/note.txt", "/custom/uefi-shell/startup.nsh", "/custom/uefi-shell/TOOL.efi", "/files/uefi-shell/shellx64.efi"} {
+	sudo(t, "cp", n.path("note.txt"), filepath.Join(dir, "late.zip")) // the menu is on the screen already
+	n.sendkeys(t, vm, "down", "down", "down", "ret")                  // local, start-system, netinfo, uefi-shell
+	for _, f := range []string{"/custom/uefi-shell/late.zip", "/custom/uefi-shell/note.txt", "/custom/uefi-shell/startup.nsh", "/custom/uefi-shell/TOOL.efi", "/files/uefi-shell/shellx64.efi"} {
 		logs.wait(t, f, 60*time.Second, fetched(ip, f, "200"))
 	}
 	time.Sleep(15 * time.Second)

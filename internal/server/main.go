@@ -15,6 +15,7 @@ import (
 // commands are the commands in the order of the overview; usage is their --help.
 var commands = []struct{ name, summary, usage string }{
 	{"serve", "serve PXE clients and the web UI until stopped", serveUsage},
+	{"stop", "stop the server", stopUsage},
 	{"update", "update entries once", updateUsage},
 	{"check", "find the newest version of entries", checkUsage},
 	{"skill", "print the skill for AI agents that write images", skillUsage},
@@ -46,7 +47,7 @@ func Main(files fs.FS) {
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	run := map[string]func([]string) error{
-		"serve": serve, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
+		"serve": serve, "stop": stop, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
 		"passwd":        func(args []string) error { return passwd(args, os.Stdin, os.Stdout) },
 		"self-upgrade":  selfUpgrade,
 		"package-files": packageFiles, // for the build of the packages, not in the overview
