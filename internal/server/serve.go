@@ -130,8 +130,10 @@ func (app *webApp) saveClients() {
 		select {
 		case <-tick:
 			app.clients.save()
+			app.clients.saveLogs(false)
 		case <-stop:
 			app.clients.save()
+			app.clients.saveLogs(true)
 			os.Exit(0)
 		}
 	}

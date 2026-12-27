@@ -4,18 +4,20 @@
 	import { page } from '$app/state';
 	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, ago, archs, clientName, date, dateTime, formatTime, networkLate } from '#lib/format.js';
+	import { NETWORK_FIRST, ago, archs, clientName, dateTime, formatTime, networkLate } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import BackLink from '#lib/BackLink.svelte';
+	import BootRow from '#lib/BootRow.svelte';
 	import EditText from '#lib/EditText.svelte';
 	import Fingerprint from '#lib/Fingerprint.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import Hardware from '#lib/Hardware.svelte';
 	import HardwareTests from '#lib/HardwareTests.svelte';
 	import { testResult } from '#lib/HardwareTest.svelte';
+	import LogLines from '#lib/LogLines.svelte';
 	import MachineCard from '#lib/MachineCard.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
@@ -53,7 +55,8 @@
 	const failed = $derived(['broken', 'skipped'].includes(c?.last?.result));
 	const error = $derived(failed && log.findLast((l) => l.source === 'iPXE' && l.bad)?.text);
 
-	const results = { broken: 'Boot failed', skipped: 'Skipped', installed: 'Installed' }; // the others say nothing new
+	const FEW = 8;
+	let allBoots = $state(false);
 
 	// open by itself when something went wrong, until somebody opens or closes it
 	let logOpen = $state(null);
@@ -153,15 +156,7 @@
 					{#if logOf === 'system'}
 						<SystemLog mac={c.mac} {name} here={!!c.awaits?.here} />
 					{:else}
-						<ol class="grid grid-cols-[auto_auto_1fr] gap-x-3 gap-y-1.5 pt-1 font-mono text-xs">
-							{#each log as l, i (i)}
-								<li class="col-span-3 grid grid-cols-subgrid items-baseline">
-									<time class="text-muted-foreground" datetime={l.at} title={dateTime(l.at)}>{formatTime(new Date(l.at), '2-digit')}</time>
-									<span class="text-muted-foreground">{l.source}</span>
-									<span class="min-w-0 break-words {l.bad ? 'text-destructive' : ''}">{l.text}</span>
-								</li>
-							{/each}
-						</ol>
+						<LogLines lines={log} />
 					{/if}
 				</Fold>
 			{/if}
@@ -221,15 +216,18 @@
 		<Card.Root>
 			<Card.Header><Card.Title>History</Card.Title></Card.Header>
 			<Card.Content>
-				<dl class="divide-y text-sm">
+				<div class="divide-y text-sm">
 					{#if details.installed}
 						{@const i = details.installed}
-						{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
+						<dl>{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}</dl>
 					{/if}
-					{#each details.boots as b (b.at + b.label)}
-						{@render row(date(b.at), b.label, results[b.result])}
+					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}
+						<BootRow mac={c.mac} boot={b} />
 					{/each}
-				</dl>
+				</div>
+				{#if !allBoots && details.boots.length > FEW}
+					<Button variant="outline" size="sm" class="phone:h-11 mt-2" onclick={() => (allBoots = true)}>Show all {details.boots.length}</Button>
+				{/if}
 			</Card.Content>
 		</Card.Root>
 	{/if}

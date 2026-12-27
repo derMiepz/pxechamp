@@ -11,6 +11,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
   program, `sudo pxechamp stop` ends it.
 - **Hardware tests:** the page of a machine shows the last 5, and what got
   worse since the test before.
+- **Logs of earlier starts:** click a start in the **History** of a machine to
+  see what happened. The settings say how long logs are kept.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

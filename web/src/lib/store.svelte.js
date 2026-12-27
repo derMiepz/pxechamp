@@ -8,11 +8,11 @@ export const data = $state({
 	// GET /auth: { setup, authenticated }, null = not checked yet. The layout shows the setup or
 	// login card while one is needed.
 	auth: null,
-	about: null, // server, free, total, build (from /state)
+	about: null, // server, free, total, logs (bytes), build (from /state)
 	clients: [], // the machines, from /v1/machines
 	entries: [], // the entries with their state, status and progress
 	isos: [], // the files in DATA/custom/isos: file, id (of the entry), name, size, total, state (loading, failed, copying, checking, ok, problem), text, same
-	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot
+	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot, keep_logs
 	secureBootKey: '', // the fingerprint of our key, '' = Secure Boot is off
 	splash: [], // the splash pictures
 	plugins: [], // the images of your own that have a fault: id, problem
@@ -81,7 +81,7 @@ export async function load() {
 	if (!data.auth?.authenticated) data.auth = await api.get('/auth');
 	if (!data.auth.authenticated) return;
 	const [s, i] = await Promise.all([api.get('/state'), api.get('/v1/images'), loadClients()]);
-	data.about = { server: s.server, free: s.free, total: s.total, build: s.build };
+	data.about = { server: s.server, free: s.free, total: s.total, logs: s.logs, build: s.build };
 	data.entries = i.images;
 	data.isos = i.isos;
 	data.settings = s.settings;

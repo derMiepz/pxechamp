@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';
 	import { prefs, setPref, themes, weekStartsOn } from '#lib/prefs.svelte.js';
+	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
 	import Fingerprint from '#lib/Fingerprint.svelte';
@@ -73,8 +74,11 @@
 				form.secure_boot !== saved.secure_boot ||
 				form.linux_screen !== saved.linux_screen ||
 				form.web_address.trim() !== saved.web_address ||
+				form.keep_logs !== saved.keep_logs ||
 				form.interface !== (saved.interface || 'auto'))
 	);
+	const keepTimes = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'For ever']];
+	let deletingLogs = $state(false);
 	const net = $derived(data.about?.server.net);
 	let savingServer = $state(false);
 	let webError = $state(''); // what the server says about the address of the web UI
@@ -276,6 +280,17 @@
 {#snippet linuxScreenControl()}
 	<Switch id="linux-screen" bind:checked={form.linux_screen} />
 {/snippet}
+{#snippet keepLogsControl()}
+	<Select.Root type="single" bind:value={() => String(form.keep_logs), (v) => (form.keep_logs = Number(v))}>
+		<Select.Trigger id="keep-logs" class="w-32">{keepTimes.find(([days]) => days === form.keep_logs)?.[1]}</Select.Trigger>
+		<Select.Content align="end">
+			{#each keepTimes as [days, label] (days)}<Select.Item value={String(days)} {label}>{label}</Select.Item>{/each}
+		</Select.Content>
+	</Select.Root>
+{/snippet}
+{#snippet deleteLogsControl()}
+	<Button variant="outline" onclick={() => (deletingLogs = true)}><TrashIcon /> Delete all logs</Button>
+{/snippet}
 {#snippet tokensControl()}
 	<Button variant="outline" href="/docs?tab=tokens">Manage tokens <ArrowRightIcon /></Button>
 {/snippet}
@@ -296,6 +311,10 @@
 		</Select.Content>
 	</Select.Root>
 {/snippet}
+
+<ConfirmDialog bind:open={deletingLogs} title="Delete the logs of all machines?" onconfirm={() => run(() => api.del('/logs'), 'Logs deleted')}>
+	Each machine still shows what it started last.
+</ConfirmDialog>
 
 {#if form}
 	<Card.Root>
@@ -329,6 +348,8 @@
 					portControl,
 					portOK ? '' : '1 to 65535'
 				)}
+				{@render row('keep-logs', 'Keep logs for', 'What your machines did at each start. 20 MiB at most, then the oldest go.', keepLogsControl)}
+				{@render row('', 'Logs', `${bytes(data.about.logs)} now.`, deleteLogsControl)}
 				{@render row('', 'API tokens', 'For scripts and Home Assistant.', tokensControl)}
 			</Card.Content>
 			<Card.Footer class="justify-end">

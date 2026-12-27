@@ -19,7 +19,7 @@ const (
 )
 
 // logLine is one thing the server saw of a boot. The log of the last boot of each machine is in
-// memory only.
+// memory, logs.go keeps them.
 type logLine struct {
 	At     time.Time `json:"at"`
 	Source string    `json:"source"` // DHCP, TFTP, MENU, HTTP
@@ -43,7 +43,7 @@ func (cs *clients) note(c *client, source, text string, bad bool) *logLine {
 	if r := []rune(text); len(r) > 200 {
 		text = string(r[:200]) + "…"
 	}
-	c.logged = time.Now()
+	c.logged, c.unsaved = time.Now(), true
 	cs.tell(c.MAC)
 	if n := len(c.log); n > 0 && c.log[n-1].Source == source && c.log[n-1].Text == text {
 		return c.log[n-1]
@@ -71,7 +71,8 @@ func (cs *clients) noteDHCP(c *client, req *dhcpv4.DHCPv4, file string) {
 		cs.consoles.close(c.MAC)
 	}
 	if req.MessageType() == dhcpv4.MessageTypeDiscover && (time.Since(c.logged) > bootPause || !dhcp.IsIPXE(req) && !again) {
-		c.log, c.inMenu = nil, false
+		cs.endLog(c)
+		c.inMenu = false
 	}
 	l := cs.note(c, "DHCP", text, false)
 	if c.inMenu {
@@ -79,17 +80,20 @@ func (cs *clients) noteDHCP(c *client, req *dhcpv4.DHCPv4, file string) {
 	}
 }
 
-// menuAsked drops the lines of the boot before this one.
-func (c *client) menuAsked() {
+// menuAsked ends the log of the boot before this one.
+func (cs *clients) menuAsked(c *client) {
 	for i, l := range slices.Backward(c.log) {
 		if l.start {
-			c.log, c.inMenu = slices.Clone(c.log[i:]), false
+			lines := slices.Clone(c.log[i:])
+			c.log, c.unsaved = c.log[:i], true
+			cs.endLog(c)
+			c.log, c.unsaved, c.inMenu = lines, true, false
 			l.start = false
 			break
 		}
 	}
 	if c.inMenu {
-		c.log = nil
+		cs.endLog(c)
 	}
 	c.inMenu = true
 }
@@ -170,7 +174,7 @@ func (cs *clients) sending(ip, source, file string, size int64, parts bool) func
 		default:
 			l.Text = name + " sent, " + ui.Bytes(size) + " in " + ui.Dur(max(time.Since(began), time.Millisecond))
 		}
-		c.logged = time.Now()
+		c.logged, c.unsaved = time.Now(), true
 		cs.tell(c.MAC)
 	}
 }

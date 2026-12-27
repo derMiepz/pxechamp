@@ -33,6 +33,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"next":"systemrescue"}' http:
 
 - **Menu timeout**: how long the boot menu waits before the machine starts from its disk. With 0 it waits forever.
 - **Splash pictures**: the background of the boot menu. PNG, 1024 x 768. Turn on several to get a random one at each boot.
+- **Keep logs for**: how long the log of each start is there.
 
 Monitoring? `/healthz` answers `ok` without a login.
 

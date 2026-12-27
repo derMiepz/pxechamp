@@ -38,7 +38,7 @@ class Server {
 		const { versions, signed, ...state } = structuredClone(start);
 		this.state = state;
 		this.versions = versions;
-		Object.assign(state, { free: 61.4e9, total: 124e9, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
+		Object.assign(state, { free: 61.4e9, total: 124e9, logs: 1.3e6, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
 		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
 		Object.assign(state.settings, { menu_timeout: 30 });
 		for (const e of state.images) {
@@ -218,7 +218,7 @@ async function sshKey({ key, name }) {
 }
 
 // what a token may do (tokenRoutes in tokens.go): the first ones read, the others need one that controls
-const reads = ['GET /api/v1/machines', 'GET /api/v1/machines/{mac}', 'GET /api/v1/machines/{mac}/log', 'GET /api/v1/images', 'GET /api/v1/events'];
+const reads = ['GET /api/v1/machines', 'GET /api/v1/machines/{mac}', 'GET /api/v1/machines/{mac}/log', 'GET /api/v1/machines/{mac}/logs/{log}', 'GET /api/v1/images', 'GET /api/v1/events'];
 const controls = ['PUT /api/v1/machines/{mac}', 'POST /api/v1/machines/{mac}/now', 'POST /api/v1/machines/{mac}/restart', 'POST /api/v1/machines/{mac}/wake', 'POST /api/v1/images/{id}/update', 'POST /api/v1/images/update'];
 function admit(s, token, route) {
 	const t = s.tokens.find((t) => t.token === token && !(Date.parse(t.expires_at) <= Date.now()));
@@ -307,6 +307,18 @@ const routes = {
 		m.see(null);
 	},
 	'GET /api/v1/machines/{mac}/log': (s, { mac }) => s.machine(mac).log,
+	'GET /api/v1/machines/{mac}/logs/{log}': (s, { mac, log }) => {
+		if (!s.machine(mac).logs[log]) throw new Problem(404, 'this log is deleted');
+		return s.machine(mac).logs[log];
+	},
+	'DELETE /api/logs': (s) => {
+		for (const m of s.machines) {
+			m.log = [];
+			m.logs = {};
+			for (const b of m.boots) delete b.log;
+		}
+		s.state.logs = 0;
+	},
 	'GET /api/clients/{mac}/messages': (s, { mac }) => messages(s.machine(mac)),
 	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
 		const m = s.machine(mac), t = next ? s.target(next) : null;
