@@ -26,7 +26,8 @@ and newer, for 64 bits. The setup asks for the edition.
 Windows does not know every network card. If yours is missing, the setup shows a black window with its hardware ID:
 
 1. Search for the ID in the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com) and download the driver.
-2. Unpack it with `cabextract` into its own folder in `/var/lib/pxechamp/drivers/`. An installer (`.exe`) does not work.
+2. Drop it on the page **Images**, **Windows drivers**, and click **Unpack**. A `.zip` or a folder works, too, an installer
+   (`.exe`) does not.
 3. Restart the machine.
 
 Windows before 11 24H2 and Server 2025 has these drivers only during the setup. Install them again afterwards.
