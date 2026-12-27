@@ -73,6 +73,9 @@ type webApp struct {
 	splashMu sync.Mutex // one change of the splash pictures at a time
 	shellMu  sync.Mutex // one ZIP for the UEFI Shell gets unpacked at a time
 
+	upgradeMu sync.Mutex
+	newer     *newRelease // nil = none is known (upgrade.go)
+
 	// the PXE listeners: flagIface is --interface (it wins over the setting), startPXE starts
 	// them on an interface and returns how to stop them (tests replace it)
 	pxeMu     sync.Mutex
@@ -221,6 +224,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("PUT /api/install/scripts/{id}", a.protect(app.handleSaveScript))
 	api.HandleFunc("DELETE /api/install/scripts/{id}", a.protect(app.handleDeleteScript))
 	api.HandleFunc("PUT /api/settings", a.protect(app.handleSettings))
+	api.HandleFunc("POST /api/upgrade", a.protect(app.handleUpgrade))
 	api.HandleFunc("POST /api/splash", a.protect(app.handleSplashUpload))
 	api.HandleFunc("GET /api/splash/{name}", a.protect(app.handleSplashGet))
 	api.HandleFunc("PUT /api/splash/{name}", a.protect(app.handleSplash))
@@ -385,7 +389,7 @@ func (app *webApp) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{
 		"server": map[string]any{"listen": app.about.Listen, "data": app.about.Data, "pxe": app.about.PXE, "net": app.net.Load(), "base": app.net.Load().base, "interfaces": interfaces()},
-		"free":   free, "total": total, "logs": logs, "settings": s, "splash": app.splashList(), "secure_boot_key": fingerprint,
+		"free":   free, "total": total, "logs": logs, "settings": s, "splash": app.splashList(), "secure_boot_key": fingerprint, "upgrade": app.upgradeState(),
 		"build": map[string]any{"version": version(), "commit": c, "time": buildTime, "dev": devBuild},
 	})
 }
@@ -546,14 +550,15 @@ func (app *webApp) handleUpdate(w http.ResponseWriter, r *http.Request) {
 
 // settings are the server settings of the web UI.
 type settings struct {
-	UpdateTime  string `json:"update_time"`  // HH:MM, daily
-	MenuTimeout int    `json:"menu_timeout"` // seconds, 0 = wait forever
-	Interface   string `json:"interface"`    // "" = the interface of the default route
-	WindowsPort int    `json:"windows_port"` // of the share Windows Setup reads from
-	SecureBoot  bool   `json:"secure_boot"`  // UEFI machines get the signed iPXE
-	LinuxScreen bool   `json:"linux_screen"` // a Linux shows its screen in the web UI (linuxscreen.go)
-	WebAddress  string `json:"web_address"`  // for the QR codes, "" = the address the machines use (webURL)
-	KeepLogs    int    `json:"keep_logs"`    // days, 0 = for ever (logs.go)
+	UpdateTime  string `json:"update_time"`       // HH:MM, daily
+	MenuTimeout int    `json:"menu_timeout"`      // seconds, 0 = wait forever
+	Interface   string `json:"interface"`         // "" = the interface of the default route
+	WindowsPort int    `json:"windows_port"`      // of the share Windows Setup reads from
+	SecureBoot  bool   `json:"secure_boot"`       // UEFI machines get the signed iPXE
+	LinuxScreen bool   `json:"linux_screen"`      // a Linux shows its screen in the web UI (linuxscreen.go)
+	WebAddress  string `json:"web_address"`       // for the QR codes, "" = the address the machines use (webURL)
+	Releases    bool   `json:"look_for_releases"` // of PXEChamp, once a day (upgrade.go)
+	KeepLogs    int    `json:"keep_logs"`         // days, 0 = for ever (logs.go)
 }
 
 func settingOr(db *sql.DB, key, def string) string {
@@ -567,7 +572,7 @@ func loadSettings(db *sql.DB) (settings, error) {
 	t, err := strconv.Atoi(settingOr(db, "menu_timeout", "5"))
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), k}, errors.Join(err, err2, err3)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
@@ -587,7 +592,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, KeepLogs: old.KeepLogs}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -621,7 +626,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
-		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "keep_logs": strconv.Itoa(s.KeepLogs)} {
+		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs)} {
 		if err := setSetting(app.db, k, v); err != nil {
 			internal(w, err)
 			return
@@ -638,6 +643,9 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.UpdateTime != old.UpdateTime {
 		app.upd.reschedule()
+	}
+	if s.Releases && !old.Releases {
+		go app.lookForRelease()
 	}
 	if s.SecureBoot && !old.SecureBoot {
 		app.upd.enqueueNoShim()
@@ -677,7 +685,7 @@ const (
 
 // builtinSplash are the built-in pictures (scripts/splash.sh). An upload always ends in .png,
 // so the names cannot clash.
-var builtinSplash = []string{"Midnight", "Champ", "Network"}
+var builtinSplash = []string{"Midnight", "Champ", "Network", "Weeb"}
 
 var splashName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.png$`)
 

@@ -41,6 +41,8 @@ class Server {
 		Object.assign(state, { free: 61.4e9, total: 124e9, logs: 1.3e6, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
 		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
 		Object.assign(state.settings, { menu_timeout: 30 });
+		state.build.version = '1.4.1';
+		this.newer = { version: '1.4.2', url: 'https://github.com/wubbl0rz/pxechamp/releases', by: 'web', command: '', busy: false, error: '' };
 		for (const e of state.images) {
 			e.secure_boot = signed.includes(e.id);
 			const on = images[e.id];
@@ -278,7 +280,7 @@ const routes = {
 		if (!s.tokens.some((t) => t.id === +id)) throw new Problem(404, 'no such token');
 		s.tokens = s.tokens.filter((t) => t.id !== +id);
 	},
-	'GET /api/state': ({ state: { images, isos, plugins, ...rest } }) => rest,
+	'GET /api/state': ({ newer, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases ? newer : null }),
 	'GET /api/v1/images': ({ state: { images, isos, plugins } }) => ({ images, isos, plugins }),
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
@@ -384,6 +386,15 @@ const routes = {
 		const name = body.interface || 'eth0';
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);
+	},
+	'POST /api/upgrade': (s) => {
+		if (!s.newer || s.newer.busy) throw new Problem(409, s.newer ? 'the upgrade runs already' : 'there is no newer release');
+		s.newer = { ...s.newer, busy: true };
+		setTimeout(() => {
+			s.state.build.version = s.newer.version;
+			s.newer = null;
+			s.send('images', null);
+		}, 5000);
 	},
 	'POST /api/splash': async (s, p, file) => {
 		const url = URL.createObjectURL(file), image = await createImageBitmap(file).catch(() => null);
