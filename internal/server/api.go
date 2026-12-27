@@ -71,6 +71,7 @@ type webApp struct {
 	sshFails fails
 
 	splashMu sync.Mutex // one change of the splash pictures at a time
+	shellMu  sync.Mutex // one ZIP for the UEFI Shell gets unpacked at a time
 
 	// the PXE listeners: flagIface is --interface (it wins over the setting), startPXE starts
 	// them on an interface and returns how to stop them (tests replace it)

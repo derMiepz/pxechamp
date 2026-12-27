@@ -422,6 +422,17 @@ const routes = {
 		s.shellFiles = s.shellFiles.filter((f) => f.name !== file);
 		s.send('images', null);
 	},
+	'GET /api/uefi-shell/{file}/unpack': (s, { file }) => {
+		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.zip$/i, '.CAP');
+		if (s.shellFiles.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
+		return { files: [{ name, from: name, size }], left: [] };
+	},
+	'POST /api/uefi-shell/{file}/unpack': (s, { file }) => {
+		const { name, size } = routes['GET /api/uefi-shell/{file}/unpack'](s, { file }).files[0];
+		s.shellFiles = [...s.shellFiles, { name, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
+		s.state.free -= size;
+		s.send('images', null);
+	},
 	'GET /api/splash/{name}': (s, { name }, body, query) => s.picture(name, query.keys().next().value),
 	'PUT /api/splash/{name}': (s, { name }, { on }) => {
 		if (!on && s.state.splash.filter((o) => o.on).length === 1) throw new Problem(400, 'one picture has to stay on');
