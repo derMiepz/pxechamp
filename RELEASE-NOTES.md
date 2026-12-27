@@ -5,6 +5,9 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- **Set up with one click:** open the link from `docker logs pxechamp` or
+  `sudo journalctl -u pxechamp` and set your password. No code to type.
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 The first release. PXEChamp installs any PC over the network, right from

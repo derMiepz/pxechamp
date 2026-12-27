@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -69,9 +70,7 @@ func serve(args []string) error {
 	}
 	n := app.net.Load()
 	slog.Info("starting", "version", version(), "interface", n.Interface, "ip", n.IP, "http", *listen, "data", *data, "pxe", pxe)
-	if app.auth.setupCode != "" {
-		slog.Info("setup: open the web UI and set the admin password with this code", "url", n.base+"/", "code", app.auth.setupCode)
-	}
+	app.printSetup(os.Stderr)
 	app.startDev()
 	go app.secureKey() // made now, so that the first boot does not wait for it
 	app.takeBackLost()
@@ -88,6 +87,14 @@ func serve(args []string) error {
 	go app.saveClients()
 	go app.followShare()
 	return serveHTTP(*listen, app)
+}
+
+// printSetup writes the link for the first setup: no slog, that would put it in quotes. The code is behind #, so
+// that no server or proxy gets it. A line of its own, as journalctl cuts long ones off.
+func (app *webApp) printSetup(w io.Writer) {
+	if code := app.auth.setupCode; code != "" {
+		fmt.Fprintf(w, "\nOpen this link to set the admin password:\n%s/#setup=%s\n\n", app.net.Load().base, code)
+	}
 }
 
 // saveClients writes the clients twice a minute, and when the process is told to stop.
