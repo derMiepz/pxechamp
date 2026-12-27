@@ -71,6 +71,7 @@ type webApp struct {
 	sshFails fails
 
 	splashMu sync.Mutex // one change of the splash pictures at a time
+	shellMu  sync.Mutex // one ZIP for the UEFI Shell gets unpacked at a time
 
 	upgradeMu sync.Mutex
 	newer     *newRelease // nil = none is known (upgrade.go)

@@ -20,6 +20,7 @@ export class Machine {
 	boots = []; // before the last one
 	installed = null;
 	hardware = null;
+	hwtests = []; // before the last one
 	awaits = null;
 	wake = null;
 	found = null; // by Start a broken system

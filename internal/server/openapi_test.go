@@ -37,6 +37,8 @@ var notPublic = map[string]string{
 	"GET /api/uefi-shell":                    "files that machines run",
 	"POST /api/uefi-shell/{file}":            "files that machines run",
 	"DELETE /api/uefi-shell/{file}":          "files that machines run",
+	"GET /api/uefi-shell/{file}/unpack":      "files that machines run",
+	"POST /api/uefi-shell/{file}/unpack":     "files that machines run",
 	"PUT /api/settings":                      "settings",
 	"POST /api/upgrade":                      "replaces the program on the server",
 	"POST /api/splash":                       "settings",

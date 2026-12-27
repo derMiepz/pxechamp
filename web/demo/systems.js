@@ -227,6 +227,7 @@ class Hardware extends Linux {
 	start(minutes, test) {
 		this.m.readHardware();
 		if (!minutes) return (this.info = true), this.m.news(); // Info only
+		if (this.m.hwtest) this.m.hwtests = [this.m.hwtest, ...this.m.hwtests].slice(0, 4);
 		const t = (this.m.hwtest = test ?? { minutes, seconds: 0, temp: 48, hottest: 48, failures: [], warnings: [], disks: this.m.disks });
 		Object.assign(t, { state: 'running', silent: false });
 		const step = test ? 1 : Math.max(1, minutes);

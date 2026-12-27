@@ -262,28 +262,7 @@ components:
             hostname: {type: string, example: nas}
             system: {type: string, example: Debian 13}
             text: {type: string, description: Why it failed, example: ""}
-        hwtest:
-          type: object
-          description: The last hardware test
-          properties:
-            state: {type: string, description: "running, passed, warnings, failed, stopped or ended", example: passed}
-            at: {type: string, format: date-time, example: "2027-01-15T14:30:00Z"}
-            silent: {type: boolean, description: "It runs, but does not report", example: false}
-            minutes: {type: integer, description: How long it shall run, example: 20}
-            seconds: {type: integer, description: How long it has run, example: 1200}
-            temp: {type: integer, description: "Of the CPU in °C, 0: unknown", example: 62}
-            hottest: {type: integer, example: 78}
-            failures: {type: array, items: {type: string}, example: []}
-            warnings: {type: array, items: {type: string}, example: []}
-            disks:
-              type: array
-              items:
-                type: object
-                properties:
-                  health: {type: string, description: "ok, warn, fail or empty: unknown", example: ok}
-                  name: {type: string, example: nvme0n1}
-                  model: {type: string, example: Samsung SSD 980 1TB}
-                  values: {type: string, example: "41 °C, 3 % used, 8120 h"}
+        hwtest: {$ref: "#/components/schemas/HardwareTest", description: The last hardware test}
         awaits:
           type: object
           description: "What it started last shows its screen, or will"
@@ -331,6 +310,10 @@ components:
             system: {type: string, example: Debian 13}
             hostname: {type: string, example: nas}
             at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+        hwtests:
+          type: array
+          description: "The hardware tests before the last one (hwtest of the machine), the newest first, 4 at most"
+          items: {$ref: "#/components/schemas/HardwareTest"}
         hardware:
           type: [object, "null"]
           description: As the last hardware test read it
@@ -343,6 +326,27 @@ components:
                 properties:
                   label: {type: string, example: RAM}
                   value: {type: string, example: "32 GB, 2 of 4 slots used"}
+    HardwareTest:
+      type: object
+      properties:
+        state: {type: string, description: "running, passed, warnings, failed, stopped or ended", example: passed}
+        at: {type: string, format: date-time, example: "2027-01-15T14:30:00Z"}
+        silent: {type: boolean, description: "It runs, but does not report", example: false}
+        minutes: {type: integer, description: How long it shall run, example: 20}
+        seconds: {type: integer, description: How long it has run, example: 1200}
+        temp: {type: integer, description: "Of the CPU in °C, 0: unknown", example: 62}
+        hottest: {type: integer, example: 78}
+        failures: {type: array, items: {type: string}, example: []}
+        warnings: {type: array, items: {type: string}, example: []}
+        disks:
+          type: array
+          items:
+            type: object
+            properties:
+              health: {type: string, description: "ok, warn, fail or empty: unknown", example: ok}
+              name: {type: string, example: nvme0n1}
+              model: {type: string, example: Samsung SSD 980 1TB}
+              values: {type: string, example: "41 °C, 3 % used, 8120 h"}
     LogLine:
       type: object
       properties:

@@ -12,6 +12,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Upgrade in the browser:** a dot on the gear shows that a new version is
   out. Open the settings and click **Upgrade**, or copy the command for apt,
   dnf or Docker. You can turn the daily look at GitHub off there.
+- **Hardware tests:** the page of a machine shows the last 5, and what got
+  worse since the test before.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

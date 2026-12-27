@@ -42,7 +42,7 @@ Delete the folder, and the image and its download are gone.
 ## Firmware updates
 
 Open **UEFI Shell** at the end of the page **Images** and drop the flash tool and the firmware there. Or copy them into
-`custom/uefi-shell/`, without folders and without spaces in the names. Pick **UEFI Shell** in the boot menu and start the tool:
+`custom/uefi-shell/`, without folders and without spaces in the names. A ZIP has a button **Unpack**. Pick **UEFI Shell** in the boot menu and start the tool:
 
 ```text
 Shell> fs0:

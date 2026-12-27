@@ -299,8 +299,8 @@ const routes = {
 	'POST /api/v1/images/update': (s) => s.update(s.state.images.filter((e) => e.enabled && e.downloads && e.status !== 'pick').map((e) => e.files)),
 	'GET /api/v1/machines': (s) => s.machines.map((m) => m.json()).sort((a, b) => b.last_seen.localeCompare(a.last_seen)),
 	'GET /api/v1/machines/{mac}': (s, { mac }) => {
-		const { boots, installed, hardware } = s.machine(mac);
-		return structuredClone({ boots, installed, hardware });
+		const { boots, installed, hardware, hwtests } = s.machine(mac);
+		return structuredClone({ boots, installed, hardware, hwtests });
 	},
 	'DELETE /api/clients/{mac}': (s, { mac }) => {
 		const m = s.machine(mac);
@@ -431,6 +431,17 @@ const routes = {
 	'DELETE /api/uefi-shell/{file}': (s, { file }) => {
 		s.state.free += s.shellFiles.find((f) => f.name === file)?.size ?? 0;
 		s.shellFiles = s.shellFiles.filter((f) => f.name !== file);
+		s.send('images', null);
+	},
+	'GET /api/uefi-shell/{file}/unpack': (s, { file }) => {
+		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.zip$/i, '.CAP');
+		if (s.shellFiles.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
+		return { files: [{ name, from: name, size }], left: [] };
+	},
+	'POST /api/uefi-shell/{file}/unpack': (s, { file }) => {
+		const { name, size } = routes['GET /api/uefi-shell/{file}/unpack'](s, { file }).files[0];
+		s.shellFiles = [...s.shellFiles, { name, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
+		s.state.free -= size;
 		s.send('images', null);
 	},
 	'GET /api/splash/{name}': (s, { name }, body, query) => s.picture(name, query.keys().next().value),
