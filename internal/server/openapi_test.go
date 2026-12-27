@@ -87,6 +87,7 @@ var notPublic = map[string]string{
 	"POST /client/key":                       "for machines that boot, without a login",
 	"GET /client/pxechamp.cer":               "for machines that boot, without a login",
 	"GET /client/mmx64.efi":                  "for machines that boot, without a login",
+	"GET /client/wimboot":                    "for machines that boot, without a login",
 	"GET /healthz":                           "for monitoring, without a login",
 }
 
