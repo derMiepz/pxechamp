@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -28,6 +29,7 @@ Options:
   --interface NAME    answer PXE clients on NAME
                       (default: the interface of the default route)
   --entries DIR       load entries from DIR instead of the built-in ones
+  --daemon            run in the background, with the log in DATA/pxechamp.log
   -h, --help          show this help
 
 Downloads the entries that are on and not installed yet at start, then
@@ -35,16 +37,19 @@ updates them daily (04:00, set in the web UI).
 
 Examples:
   sudo pxechamp serve
+  sudo pxechamp serve --daemon
   sudo pxechamp serve --interface eth1 --listen 192.168.1.10:8080
 `
 
 func serve(args []string) error {
 	var data, listen, ifname, dir *string
+	var daemon *bool
 	rest, err := parseFlags(os.Stdout, "serve", serveUsage, args, func(fs *flag.FlagSet) {
 		data = fs.String("data", defaultData, "")
 		listen = fs.String("listen", defaultListen, "")
 		ifname = fs.String("interface", "", "")
 		dir = fs.String("entries", "", "")
+		daemon = fs.Bool("daemon", false, "")
 	})
 	if err != nil {
 		return err
@@ -58,6 +63,19 @@ func serve(args []string) error {
 	}
 	if _, _, err := net.SplitHostPort(*listen); err != nil {
 		return fmt.Errorf("--listen %s: %w", *listen, err)
+	}
+	if *daemon {
+		for _, d := range []*string{data, dir} { // the daemon runs in /
+			if *d != "" {
+				if *d, err = filepath.Abs(*d); err != nil {
+					return err
+				}
+			}
+		}
+		return daemonize(*data, []string{"serve", "--data", *data, "--listen", *listen, "--interface", *ifname, "--entries", *dir})
+	}
+	if err := lockData(*data); err != nil {
+		return err
 	}
 	pxe := *ifname != "" || !devBuild // dev builds: PXE only on an interface given on purpose
 	app, err := newWebApp(about{*listen, *data, pxe}, entries, devPassword)
@@ -85,6 +103,13 @@ func serve(args []string) error {
 		}
 	}()
 	go app.saveClients()
+	go func() {
+		for range time.Tick(time.Minute) {
+			if err := limitLog(*data, 10<<20); err != nil {
+				slog.Error("log", "err", err)
+			}
+		}
+	}()
 	go app.followShare()
 	return serveHTTP(*listen, app)
 }

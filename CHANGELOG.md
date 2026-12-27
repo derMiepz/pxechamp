@@ -5,6 +5,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 ## Unreleased
 
 - The log has a link for the first setup, so nobody has to type the setup code.
+- `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
 
 ## 0.1.0-beta.1 - 2026-12-27
 
