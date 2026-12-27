@@ -4,6 +4,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- Images, Windows drivers: a page for your own drivers. Drop a .cab, a .zip or a folder. It shows what each driver is for, and why
+  Windows cannot use it.
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 - First release.

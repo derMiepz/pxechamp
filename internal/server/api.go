@@ -224,6 +224,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("DELETE /api/splash/{name}", a.protect(app.handleSplashDelete))
 	app.registerISOs(api)
 	app.registerShellFiles(api)
+	app.registerDrivers(api)
 	app.registerDev(mux, api)
 	api.HandleFunc("/api/", a.protect(func(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "no such API endpoint")

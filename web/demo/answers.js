@@ -1,7 +1,7 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { fillMachines, images, isos, keymaps, keys, messages, scripts, shellFiles, sizes } from './made-up.js';
+import { driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const now = () => new Date().toISOString();
@@ -48,6 +48,7 @@ class Server {
 		}
 		for (const s of this.entry('quick-install').systems) if (['debian-13', 'almalinux-10', 'ubuntu-server-26-04-lts'].includes(s.id)) Object.assign(s, { picked: true, installed_at: ago(2 * 1440) });
 		this.shellFiles = structuredClone(shellFiles);
+		this.driverPacks = structuredClone(driverPacks);
 		state.isos = [];
 		for (const iso of isos) this.addISO(...iso);
 		this.defaults = { user: '', keys: '', keymap: 'us', saved: false, scripts, key_list: keys };
@@ -420,6 +421,24 @@ const routes = {
 	'DELETE /api/uefi-shell/{file}': (s, { file }) => {
 		s.state.free += s.shellFiles.find((f) => f.name === file)?.size ?? 0;
 		s.shellFiles = s.shellFiles.filter((f) => f.name !== file);
+		s.send('images', null);
+	},
+	'GET /api/drivers': (s) => s.driverPacks,
+	// nothing looks into the file here
+	'POST /api/drivers/{name}': (s, { name }, body) => {
+		const archive = !(body instanceof FormData);
+		s.driverPacks = [{ name, size: body.size, loads: 0, own: false, archive, found: archive ? 1 : 0, problem: '', drivers: archive ? [] : [{ file: name + '.inf', name, devices: 1, class: 'Net', provider: '', version: '', date: '', windows: '', problem: '' }] }, ...s.driverPacks];
+		s.state.free -= body.size;
+		s.send('images', null);
+	},
+	'POST /api/drivers/{name}/unpack': (s, { name }) => {
+		const p = s.driverPacks.find((p) => p.name === name), folder = name.replace(/\.\w+$/, '');
+		Object.assign(p, { name: folder, archive: false, found: 0, drivers: [{ file: folder + '.inf', name: folder, devices: 1, class: 'Net', provider: '', version: '', date: '', windows: '', problem: '' }] });
+		s.send('images', null);
+	},
+	'DELETE /api/drivers/{name}': (s, { name }) => {
+		s.state.free += s.driverPacks.find((p) => p.name === name)?.size ?? 0;
+		s.driverPacks = s.driverPacks.filter((p) => p.name !== name);
 		s.send('images', null);
 	},
 	'GET /api/splash/{name}': (s, { name }, body, query) => s.picture(name, query.keys().next().value),

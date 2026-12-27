@@ -1,22 +1,27 @@
-// Package cab reads Windows cabinets that are packed with LZX, like the catalogue of the Media
-// Creation Tool and the drivers of the Update Catalog, and writes some that are not packed.
+// Package cab reads Windows cabinets, like the catalogue of the Media Creation Tool and the drivers
+// of the Update Catalog, and writes some that are not packed.
 // Formats: [MS-CAB] and [MS-PATCH] of Microsoft.
 package cab
 
 import (
 	"bytes"
+	"compress/flate"
 	"encoding/binary"
 	"errors"
+	"io"
+	"slices"
 )
 
 const (
-	frame   = 32 << 10 // unpacked size of a data block, but the last
-	maxSize = 64 << 20
+	frame = 32 << 10 // unpacked size of a data block, but the last
+	// MaxSize is how much a cabinet can unpack to: all of it is in memory.
+	MaxSize = 256 << 20
 )
 
 var (
 	le         = binary.LittleEndian
 	errDamaged = errors.New("damaged cabinet")
+	errLarge   = errors.New("a cabinet that unpacks to more than 256 MB is not supported")
 )
 
 // File is a file in a cabinet; folders in its name end with a backslash.
@@ -67,53 +72,112 @@ func First(b []byte) ([]byte, error) {
 	return files[0].Data, nil
 }
 
-// Files returns the files in the cabinet b, which has one folder.
-func Files(b []byte) (out []File, err error) {
-	defer func() {
-		if recover() != nil { // an offset or a code that points outside
-			out, err = nil, errDamaged
-		}
-	}()
+// entry is a file in the list of a cabinet.
+type entry struct {
+	name                string
+	size, start, folder int
+}
+
+func list(b []byte) (out []entry, err error) {
+	defer damaged(&err)
 	if string(b[:4]) != "MSCF" {
 		return nil, errors.New("not a cabinet")
 	}
-	folder, dataReserve := 36, 0
+	file := b[le.Uint32(b[16:]):]
+	for range le.Uint16(b[28:]) {
+		name, rest, ok := bytes.Cut(file[16:], []byte{0})
+		if !ok {
+			return nil, errDamaged
+		}
+		out = append(out, entry{string(name), int(le.Uint32(file)), int(le.Uint32(file[4:])), int(le.Uint16(file[8:]))})
+		file = rest
+	}
+	return out, nil
+}
+
+// damaged turns a panic into an error: an offset or a code that points outside.
+func damaged(err *error) {
+	if recover() != nil {
+		*err = errDamaged
+	}
+}
+
+// Names returns the names of the files in a cabinet, of which b needs to be only the beginning.
+func Names(b []byte) (names []string, err error) {
+	files, err := list(b)
+	for _, f := range files {
+		names = append(names, f.name)
+	}
+	return names, err
+}
+
+// Files returns the files in the cabinet b.
+func Files(b []byte) (out []File, err error) {
+	defer damaged(&err)
+	b = slices.Clip(b) // nothing behind its end
+	files, err := list(b)
+	if err != nil {
+		return nil, err
+	}
+	at, folderReserve, dataReserve := 36, 0, 0
 	switch flags := le.Uint16(b[30:]); {
 	case flags&3 != 0:
 		return nil, errors.New("a cabinet in several parts is not supported")
 	case flags&4 != 0:
-		folder, dataReserve = 40+int(le.Uint16(b[36:])), int(b[39])
+		at, folderReserve, dataReserve = 40+int(le.Uint16(b[36:])), int(b[38]), int(b[39])
 	}
-	at, blocks, method := int(le.Uint32(b[folder:])), int(le.Uint16(b[folder+4:])), le.Uint16(b[folder+6:])
-	window := uint(method >> 8 & 31)
-	if method != 0 && (method&15 != 3 || window < 15 || window > 21) || le.Uint16(b[26:]) != 1 {
-		return nil, errors.New("only cabinets with one folder, packed with LZX or not at all, are supported")
-	}
-	var packed []byte
-	total := 0
-	for range blocks {
-		n := int(le.Uint16(b[at+4:]))
-		total += int(le.Uint16(b[at+6:]))
-		at += 8 + dataReserve
-		packed = append(packed, b[at:at+n]...)
-		at += n
-	}
-	if total > maxSize {
-		return nil, errDamaged
-	}
-	data := packed
-	if method != 0 {
-		data = newLZX(packed, window).unpack(total)
-	}
-	file := b[le.Uint32(b[16:]):]
-	for range le.Uint16(b[28:]) {
-		size, start := int(le.Uint32(file)), int(le.Uint32(file[4:]))
-		name, rest, ok := bytes.Cut(file[16:], []byte{0})
-		if !ok || start+size > len(data) {
-			return nil, errDamaged
+	var folders [][]byte
+	left := MaxSize
+	for range le.Uint16(b[26:]) {
+		data, err := unpack(b, b[at:], dataReserve, left)
+		if err != nil {
+			return nil, err
 		}
-		out = append(out, File{string(name), data[start : start+size : start+size]})
-		file = rest
+		folders = append(folders, data)
+		left -= len(data)
+		at += 8 + folderReserve
+	}
+	for _, f := range files {
+		out = append(out, File{f.name, folders[f.folder][f.start : f.start+f.size : f.start+f.size]})
 	}
 	return out, nil
+}
+
+// unpack returns the data of a folder of the cabinet b, at most limit bytes.
+func unpack(b, folder []byte, reserve, limit int) ([]byte, error) {
+	at, blocks, method := int(le.Uint32(folder)), int(le.Uint16(folder[4:])), le.Uint16(folder[6:])
+	kind, window := method&15, uint(method>>8&31)
+	if kind == 2 || kind > 3 || kind == 3 && (window < 15 || window > 21) {
+		return nil, errors.New("only cabinets packed with LZX, MSZIP or not at all are supported")
+	}
+	var packed, out []byte
+	total := 0
+	for range blocks {
+		n, size := int(le.Uint16(b[at+4:])), int(le.Uint16(b[at+6:]))
+		if total += size; total > limit {
+			return nil, errLarge
+		}
+		at += 8 + reserve
+		block := b[at : at+n]
+		at += n
+		if kind != 1 {
+			packed = append(packed, block...)
+			continue
+		}
+		if string(block[:2]) != "CK" {
+			return nil, errDamaged
+		}
+		start := len(out)
+		out = append(out, make([]byte, size)...)
+		if _, err := io.ReadFull(flate.NewReaderDict(bytes.NewReader(block[2:]), out[max(0, start-frame):start]), out[start:]); err != nil {
+			return nil, errDamaged
+		}
+	}
+	switch kind {
+	case 0:
+		return packed, nil
+	case 1:
+		return out, nil
+	}
+	return newLZX(packed, window).unpack(total), nil
 }
