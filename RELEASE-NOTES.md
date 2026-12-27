@@ -5,11 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
-### 📋 Paste on the screen of a machine
-
-**Clients**, click a machine, **Screen**, then **Paste** or Ctrl+Shift+V. It
-types your text there, a long password for example. On a desktop, pick the
-keyboard layout that is set there.
+- **Paste** or Ctrl+Shift+V on the **Screen** of a machine types your text
+  there. On a desktop, pick the keyboard layout that is set there.
 - **Start a broken system** now shows its menu on PCs without HTTP boot in the firmware, too.
 - The boot menu comes up faster on UEFI machines.
 - **Set up with one click:** open the link from `docker logs pxechamp` or
