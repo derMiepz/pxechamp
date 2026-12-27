@@ -49,6 +49,7 @@ Shell> fs0:
 FS0:\> AfuEfix64.efi BIOS.F39 /P
 ```
 
-- Wrong drive? `map -r` lists them all.
+- Wrong drive? `map -r` lists them all, yours has `http://` in it.
+- Added a file while the shell was open? Type `exit` and start the shell again.
 - You cannot write to `fs0:`. If the tool has to, copy it to a USB stick first: `cp AfuEfix64.efi fs2:\`.
 - A `startup.nsh` runs by itself on every machine that opens the shell.
