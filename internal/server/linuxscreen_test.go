@@ -90,6 +90,19 @@ func frame(rows map[uint16]string) []byte {
 	return b
 }
 
+// A graphical screen that reads the console, as that of the Debian installer, takes characters.
+func TestChars(t *testing.T) {
+	c := &console{scr: newScreen(4, 2)}
+	c.scr.linux = &linuxState{}
+	for graphics, want := range []linuxState{{}, {Graphics: true}, {Graphics: true, Chars: true}} {
+		b := frame(nil)
+		b[2] = byte(graphics)
+		if err := c.readFrame(bytes.NewReader(b)); err != nil || c.scr.linux.Graphics != want.Graphics || c.scr.linux.Chars != want.Chars {
+			t.Errorf("%d: %v %+v", graphics, err, c.scr.linux)
+		}
+	}
+}
+
 // The yellow of the console is gold in Quick install, and only there.
 func TestGold(t *testing.T) {
 	b := bytes.ReplaceAll(frame(map[uint16]string{0: "x"}), []byte{0, 0, 7}, []byte{0, 0, 6})

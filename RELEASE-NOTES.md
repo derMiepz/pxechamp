@@ -5,6 +5,12 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+### 📋 Paste on the screen of a machine
+
+**Clients**, click a machine, **Screen**, then **Paste** or Ctrl+Shift+V. It
+types your text there, a long password for example. On a desktop, pick the
+keyboard layout that is set there.
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 The first release. PXEChamp installs any PC over the network, right from

@@ -174,6 +174,7 @@ var extended = [...]uint16{96: 0x1c, 97: 0x1d, 98: 0x35, 100: 0x38, 102: 0x47, 1
 	108: 0x50, 109: 0x51, 110: 0x52, 111: 0x53, 125: 0x5b, 126: 0x5c}
 
 // input: as input() in watcher/picture.c. The place of a key goes in, so its letter is that of the layout in Windows.
+// u: a UTF-16 character, whatever the layout.
 func input(what byte, a, b uint16) {
 	m := mouseInput{x: int32(a), y: int32(b)}
 	switch what {
@@ -185,6 +186,13 @@ func input(what byte, a, b uint16) {
 			}
 			k.scan, k.flags = extended[a], 9
 		}
+		if b == 0 {
+			k.flags |= 2
+		}
+		sendInput.Call(1, uintptr(unsafe.Pointer(&k)), unsafe.Sizeof(k))
+		return
+	case 'u':
+		k := keyInput{kind: 1, scan: a, flags: 4} // UNICODE
 		if b == 0 {
 			k.flags |= 2
 		}
