@@ -61,7 +61,7 @@ type client struct {
 
 	installer time.Time // when it booted into Quick install, zero = that has come up, or another boot
 
-	hwTest *hwTest // the last hardware test, nil = none (hwtest.go)
+	hwTest *hwTest // the last hardware test, nil = none (hwtest.go); those before it: profile.Tests
 
 	splash string      // the picture behind its menu, "" = not asked for since the start of the server
 	ahead  chan []byte // gets that picture, painted before the machine asks for it (paintAhead)
