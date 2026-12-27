@@ -42,6 +42,7 @@ var notPublic = map[string]string{
 	"PUT /api/settings":                      "settings",
 	"DELETE /api/logs":                       "deletes the logs of all machines",
 	"POST /api/upgrade":                      "replaces the program on the server",
+	"GET /api/log":                           "what happens on the server, and who uses it",
 	"POST /api/splash":                       "settings",
 	"GET /api/splash/{name}":                 "settings",
 	"PUT /api/splash/{name}":                 "settings",

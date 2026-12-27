@@ -154,7 +154,7 @@
 						<ToggleGroup.Item value="system" class="phone:h-11 px-3 text-xs" disabled={!c.awaits?.here && logOf !== 'system'}>System</ToggleGroup.Item>
 					</ToggleGroup.Root>
 					{#if logOf === 'system'}
-						<SystemLog mac={c.mac} {name} here={!!c.awaits?.here} />
+						<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
 					{:else}
 						<LogLines lines={log} />
 					{/if}

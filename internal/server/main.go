@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -63,7 +64,7 @@ func Main(files fs.FS) {
 		ui.Error(os.Stdout, fmt.Errorf("unknown command %q\n  pxechamp help", cmd))
 		os.Exit(2)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, &serverLog), nil)))
 	err := f(args)
 	var usage usageError
 	switch {

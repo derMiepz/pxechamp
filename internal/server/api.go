@@ -203,6 +203,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/v1/machines/{mac}/log", a.protect(app.handleClientLog))
 	api.HandleFunc("GET /api/v1/machines/{mac}/logs/{log}", a.protect(app.handleOldLog))
 	api.HandleFunc("DELETE /api/logs", a.protect(app.handleDeleteLogs))
+	api.HandleFunc("GET /api/log", a.protect(handleServerLog))
 	api.HandleFunc("GET /api/clients/{mac}/messages", a.protect(app.handleMessages))
 	api.HandleFunc("PUT /api/v1/machines/{mac}", a.protect(app.handleClient))
 	api.HandleFunc("DELETE /api/clients/{mac}", a.protect(app.handleRemoveClient))

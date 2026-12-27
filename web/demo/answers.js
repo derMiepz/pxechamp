@@ -1,7 +1,7 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { fillMachines, images, isos, keymaps, keys, messages, scripts, shellFiles, sizes } from './made-up.js';
+import { fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const now = () => new Date().toISOString();
@@ -313,6 +313,7 @@ const routes = {
 		if (!s.machine(mac).logs[log]) throw new Problem(404, 'this log is deleted');
 		return s.machine(mac).logs[log];
 	},
+	'GET /api/log': () => serverLog(),
 	'DELETE /api/logs': (s) => {
 		for (const m of s.machines) {
 			m.log = [];

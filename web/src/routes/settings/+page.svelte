@@ -17,6 +17,7 @@
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
 	import Fingerprint from '#lib/Fingerprint.svelte';
+	import SystemLog from '#lib/SystemLog.svelte';
 	import TimePicker from '#lib/TimePicker.svelte';
 	import Upgrade from '#lib/Upgrade.svelte';
 	import { focusError, plain, submit } from '#lib/form.js';
@@ -81,6 +82,7 @@
 	);
 	const keepTimes = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'For ever']];
 	let deletingLogs = $state(false);
+	let logOpen = $state(false); // of the server
 	const net = $derived(data.about?.server.net);
 	let savingServer = $state(false);
 	let webError = $state(''); // what the server says about the address of the web UI
@@ -456,6 +458,13 @@
 {#snippet licencesValue()}<a href="/THIRD-PARTY.txt" target="_blank" class="hover:text-link inline-block py-2 text-sm underline underline-offset-4">Licence texts</a>{/snippet}
 
 {#if srv}
+	<Card.Root>
+		<Fold title="Server log" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} triggerClass="px-(--card-spacing)">
+			<Card.Content class="pt-(--card-spacing)">
+				<SystemLog url="/api/log" name="pxechamp" label="Server log" noAnswer="PXEChamp did not answer." bad={/ level=(WARN|ERROR) /} />
+			</Card.Content>
+		</Fold>
+	</Card.Root>
 	<Card.Root>
 		<Fold
 			title="System"
