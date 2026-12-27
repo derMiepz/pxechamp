@@ -7,6 +7,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 - **Set up with one click:** open the link from `docker logs pxechamp` or
   `sudo journalctl -u pxechamp` and set your password. No code to type.
+- **Run it in the background:** `sudo pxechamp serve --daemon` for the single
+  program, `sudo pxechamp stop` ends it.
 
 ## 0.1.0-beta.1 - 2026-12-27
 
