@@ -61,6 +61,8 @@ type client struct {
 	came  string    // see wakeJSON
 
 	found *found // what "Start a broken system" shows (startsystem.go)
+	mute  bool   // its GRUB has not asked us since the last start of that
+	alone bool   // nor the time before: this time it shall not try
 
 	installer time.Time // when it booted into Quick install, zero = that has come up, or another boot
 
@@ -306,6 +308,7 @@ func (cs *clients) starts(c *client, t target) {
 	c.loading, c.failed, c.installer, c.since = slices.Clone(t.files), false, time.Time{}, time.Now()
 	c.restart, c.found, c.started = "", nil, true
 	if t.label == startSystem {
+		c.alone, c.mute = c.mute, true
 		cs.finds(c, &found{State: "starting"}, 20*time.Second)
 	}
 	if c.quickInstall() {
@@ -582,6 +585,7 @@ func (app *webApp) handleFailed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.LastResult, c.LastReason, c.loading, c.failed = "broken", "The machine could not start it, perhaps it has too little memory", nil, true
+	c.mute = false
 	cs.note(c, "MENU", "Boot failed: "+t.label, true)
 	cs.changed(c.MAC)
 }

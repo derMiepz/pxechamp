@@ -2,9 +2,9 @@ The licence texts of the programs that PXEChamp sends to the machines that boot.
 Made by scripts/sources.sh, do not edit. THIRD-PARTY.md lists the programs. Of these files:
 
 df80e26c1d61dd336284dc65899686baa2734edebacae166b2fa2d2ab5a59bed  entries/quick-install/initrd.img
-f16088a5bad46b4f5067933a1d4ebb17fb777833e94bc03ff03033092dcd58c0  entries/start-system/secure.img
-96d9562e53c6e29b664e2f64dbd5b28e537cce79cf214745d02f35a8d7fbec8d  entries/start-system/start.efi
-1950f494b3d306ae842147d264564fb87f7919b4d95c8d51b0172dee7185ce59  entries/start-system/start.0
+978d67a4493d754c8a57c2938fc5201555bc5adc72f912cff328553dea51cd07  entries/start-system/secure.img
+5ce1911a4f0e832840d2d4ca653b1c7b05161333c55b777406684d87a0d7c1eb  entries/start-system/start.efi
+50d2df8e655647ac1969cdfe41f4d1c670f4a3495bf53f12cf4ad234b7a070b9  entries/start-system/start.0
 4922d9885ac92d8ab58e5da4eb8ad6cbfbe651ea9cdc03a1ba67355e5ede83b1  entries/uefi-shell/shellx64.efi
 f236e6393995b5a6d004b455f2aa83b5d903876e07cfabddcf7255671e645974  ipxe/bin/VERSION
 ccb0c430608f453398c8f97004a97aadbafeade952740822bee616fff2aa9b7f  ipxe/signed/mmx64.efi

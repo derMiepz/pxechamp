@@ -21,6 +21,29 @@ func TestStartSystem(t *testing.T) {
 			}
 		}
 	}
+	if !bytes.Contains(read("start.efi"), []byte("the firmware has no HTTP")) {
+		t.Error("start.efi is without scripts/start-system.patch: it hangs when the firmware has no HTTP")
+	}
+}
+
+// A GRUB that never asked gets no addresses the next time, until one has asked.
+func TestStartAlone(t *testing.T) {
+	app := newTestApp(t)
+	get := func(path string) string {
+		_, b := app.call(t, http.DefaultClient, "GET", path, "")
+		return b
+	}
+	const mac = "52:54:00:00:00:01"
+	for i, want := range []bool{true, false, false, true} {
+		get("/client/next?platform=efi&mac=" + mac)
+		get("/client/picked?entry=start-system&mac=" + mac)
+		if got := strings.Contains(get("/files/start-system/secure.img?net=192.168.1.20/255.255.255.0"), "192.168.1.20/24"); got != want {
+			t.Errorf("start %d: addresses %v, want %v", i, got, want)
+		}
+		if i == 2 {
+			get("/client/grub?")
+		}
+	}
 }
 
 // GRUB asks once a second: only the first question and those with a choice or an error are in the log.
