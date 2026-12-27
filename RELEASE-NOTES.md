@@ -30,6 +30,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
   get variables such as `$DISTRO` and `$PKG_MANAGER`.
 - **Ctrl+S** saves a script while you edit it.
 - **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
+- **Quick install** has its own name in the web UI now, with a lightning bolt. The page was called Install before.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

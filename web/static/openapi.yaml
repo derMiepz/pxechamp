@@ -288,6 +288,7 @@ components:
             here: {type: boolean, description: "A Linux is connected now, so it can be restarted", example: true}
             windows: {type: boolean, description: It is Windows Setup, example: false}
             restart: {type: string, description: "It restarts: from the network, or in the order of its firmware (order)", example: network}
+            soon: {type: boolean, description: "Its screen comes as soon as it has started, not only once it has its own network", example: true}
         found:
           type: object
           description: What Start a broken system has found on its disks

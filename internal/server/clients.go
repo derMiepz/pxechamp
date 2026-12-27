@@ -637,6 +637,7 @@ type awaitJSON struct {
 	Windows bool `json:"windows,omitempty"`
 	// Restart: it restarts, asked for here. "network", or "order": its firmware decides what it boots from
 	Restart string `json:"restart,omitempty"`
+	Soon    bool   `json:"soon,omitempty"` // its screen comes as soon as it has started
 }
 
 // findMakers looks up the machines that are new since the last time, all at once. The caller
@@ -670,7 +671,7 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 				since = c.LastAt
 			}
 			o := cs.consoles.get(c.MAC)
-			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, c.restart}
+			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, c.restart, p.Soon}
 		}
 		if c.Next != "" {
 			t, _ := app.target(c.Next, c.Arch)

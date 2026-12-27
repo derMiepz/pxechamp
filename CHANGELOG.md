@@ -27,6 +27,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.
+- The page **Install** is called **Quick install** now. Its address stays `/install`.
+- When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
+  so after 2 minutes instead of 5.
 
 ## 0.1.0-beta.1 - 2026-12-27
 
