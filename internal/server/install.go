@@ -73,24 +73,32 @@ type installStatus struct {
 	Address  string        `json:"address"`
 	User     string        `json:"user,omitempty"`     // both only at the end, and only when
 	Password string        `json:"password,omitempty"` // the password is a random one
+	Page     string        `json:"page,omitempty"`     // where the new system goes on in the browser
 	Offer    *installOffer `json:"offer,omitempty"`
 }
 
 // installOffer is what the machine says about itself, and what there is to pick.
 type installOffer struct {
-	Machine string        `json:"machine"`
-	MAC     string        `json:"mac"`
-	Image   string        `json:"image"` // the only one there is, or ""
-	Address string        `json:"address"`
-	Gateway string        `json:"gateway"`
-	DNS     string        `json:"dns"`
-	Systems []menuItem    `json:"systems"`
-	Disks   []installDisk `json:"disks"`
-	Keymaps []string      `json:"keymaps"`
-	Zones   []string      `json:"zones"`
+	Machine string          `json:"machine"`
+	MAC     string          `json:"mac"`
+	Image   string          `json:"image"` // the only one there is, or ""
+	Address string          `json:"address"`
+	Gateway string          `json:"gateway"`
+	DNS     string          `json:"dns"`
+	Systems []installSystem `json:"systems"`
+	Disks   []installDisk   `json:"disks"`
+	Keymaps []string        `json:"keymaps"`
+	Zones   []string        `json:"zones"`
 
 	Password string          `json:"password"` // a random one, "" = there is a saved one
 	Defaults installDefaults `json:"defaults"`
+}
+
+type installSystem struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Whole bool   `json:"whole,omitempty"` // only the disk is asked for
+	Page  string `json:"-"`
 }
 
 // installDefaults are the answers that are saved in the web UI for every installation.
@@ -535,8 +543,13 @@ func (a *installAnswers) check(o installOffer) (errs fieldErrors) {
 		i, err := netip.ParseAddr(s)
 		return s == "" || err == nil && i.Is4()
 	}
-	want(slices.ContainsFunc(o.Systems, func(s menuItem) bool { return s.ID == a.Image }), "image", "pick a system")
+	system := o.system(a.Image)
+	want(system.ID != "", "image", "pick a system")
 	want(slices.ContainsFunc(o.Disks, func(d installDisk) bool { return d.Name == a.Disk }), "disk", "pick a disk")
+	if system.Whole {
+		*a = installAnswers{ID: a.ID, Confirm: a.Confirm, Image: a.Image, Disk: a.Disk, Hostname: a.Image}
+		return errs
+	}
 	want(installHost.MatchString(a.Hostname), "hostname", "the name of the machine takes only letters, digits and -")
 	errs.add("user", checkUser(a.User))
 	want(a.Password != "" || o.Defaults.Saved, "password", "enter a password")
@@ -607,19 +620,19 @@ func (l *installs) now(mac string) *installNow {
 		return &installNow{State: "conflict"}
 	case run != nil:
 		s := run.status
-		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.system()}
+		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label}
 	}
 	return nil
 }
 
-// system is the name of what is being installed.
-func (i *installRun) system() string {
-	for _, o := range i.offer.Systems {
-		if o.ID == i.image {
-			return o.Label
+// system finds one by its ID, an empty one when it is not there.
+func (o installOffer) system(id string) installSystem {
+	for _, s := range o.Systems {
+		if s.ID == id {
+			return s
 		}
 	}
-	return ""
+	return installSystem{}
 }
 
 // handleInstaller is where install.sh talks to, always with its token: in the body and not in the
@@ -672,12 +685,15 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		if offer.Image == "" && slices.ContainsFunc(offer.Systems, func(s menuItem) bool { return s.ID == last }) {
+		if offer.Image == "" && offer.system(last).ID != "" {
 			offer.Image = last
 		}
 		i = &installRun{until: time.Now().Add(installWaits), offer: offer, status: installStatus{ID: rand.Text(), State: "waiting"}}
 		for _, s := range offer.Systems {
 			fmt.Fprintf(w, "system=%s|%s\n", s.ID, s.Label)
+			if s.Whole {
+				fmt.Fprintf(w, "whole=%s\n", s.ID)
+			}
 		}
 		always := func(s installScript) bool { return s.Always }
 		if boot != 0 && l.gave[offer.MAC] != boot {
@@ -713,7 +729,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		i.image, i.until = r.PostFormValue("start"), time.Now().Add(installKept)
 		s.State, s.Hostname, s.Address = "started", r.PostFormValue("hostname"), r.PostFormValue("address")
 		io.WriteString(w, "state=started\n")
-		if i.hash+i.scripts != "" && l.gave[i.offer.MAC] != i.boot {
+		if i.hash+i.scripts != "" && !i.offer.system(i.image).Whole && l.gave[i.offer.MAC] != i.boot {
 			slog.Info("quick install: the saved password (its hash) and scripts go to a machine", "mac", i.offer.MAC, "ip", remoteIP(r),
 				"password", i.hash != "", "scripts", strings.Count(i.scripts, "\n"))
 			fmt.Fprintf(w, "hash=%s\n%s", i.hash, i.scripts)
@@ -738,9 +754,9 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(installKept)
 		if state == "done" {
-			done, system, hostname = i.offer.MAC, plainText(i.system(), 64), plainText(s.Hostname, 64)
+			done, system, hostname = i.offer.MAC, plainText(i.offer.system(i.image).Label, 64), plainText(s.Hostname, 64)
 		}
-		if state == "done" && slices.ContainsFunc(i.offer.Systems, func(s menuItem) bool { return s.ID == i.image }) {
+		if state == "done" && i.offer.system(i.image).ID != "" {
 			if err := setSetting(app.db, "installed_last", i.image); err != nil {
 				slog.Error("quick install", "err", err)
 			}
@@ -824,7 +840,7 @@ func (app *webApp) handleInstallStatus(w http.ResponseWriter, r *http.Request) {
 	if s.State != "done" {
 		s.User = ""
 	} else {
-		s.Password = i.password
+		s.Password, s.Page = i.password, i.offer.system(i.image).Page
 	}
 	if r.URL.Query().Has("offer") {
 		if err := app.fillOffer(i); err != nil {
@@ -854,10 +870,10 @@ func (app *webApp) fillOffer(i *installRun) error {
 // addSystems lists the systems that are picked and downloaded.
 func (app *webApp) addSystems(o *installOffer) error {
 	states, err := loadStates(app.db)
-	o.Systems = []menuItem{}
+	o.Systems = []installSystem{}
 	if e := app.upd.entry("quick-install"); e != nil {
 		for _, s := range e.ready(app.about.Data, states[e.ID].Picked) {
-			o.Systems = append(o.Systems, menuItem{strings.TrimPrefix(s.Args, "install.image="), s.Name})
+			o.Systems = append(o.Systems, installSystem{strings.TrimPrefix(s.Args, "install.image="), s.Name, s.whole(), s.Page})
 		}
 	}
 	return err
@@ -898,6 +914,9 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 	}
 	if a.Confirm {
 		hash := i.offer.Defaults.Hash
+		if i.offer.system(a.Image).Whole {
+			hash = ""
+		}
 		if a.Password != "" {
 			var err error
 			if hash, err = hashInstall(a.Password); err != nil {

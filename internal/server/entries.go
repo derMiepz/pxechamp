@@ -93,7 +93,11 @@ type Option struct {
 	// their files.
 	File string `yaml:"file"`
 	Size int64  `yaml:"size"`
+	Page string `yaml:"page"` // where the new system goes on in the browser
 }
+
+// whole tells whether the system is a whole disk, which Quick install writes as it is, without questions about it.
+func (o Option) whole() bool { return strings.HasSuffix(o.File, ".img.xz") }
 
 // id is the name as a part of URLs and iPXE labels: "Rescue mode" is rescue-mode.
 func (o Option) id() string {

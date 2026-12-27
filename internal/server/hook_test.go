@@ -96,7 +96,7 @@ func TestResolveEntries(t *testing.T) {
 		"debian-bookworm":     "12.15 https://deb.debian.org/debian/dists/bookworm/main/installer-amd64/current/images/netboot/netboot.tar.gz",
 		"debian-forky":        "2026-12-21 https://d-i.debian.org/daily-images/amd64/20261221-00:19/netboot/netboot.tar.gz e904ba4c54c96d01c2df267ed62d13ced6879dc67b4eaf2e3dba1ef7a4502fbd",
 		"debian-sid":          "2026-12-21 https://d-i.debian.org/daily-images/amd64/20261221-00:19/netboot/netboot.tar.gz e904ba4c54c96d01c2df267ed62d13ced6879dc67b4eaf2e3dba1ef7a4502fbd",
-		"quick-install":       "20261220-79akt https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2 9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96",
+		"quick-install":       "20261220-9546v https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2 9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96",
 		"systemrescue":        "13.04 https://fastly-cdn.system-rescue.org/releases/13.04/systemrescue-13.04-amd64.iso https://www.system-rescue.org/releases/13.04/systemrescue-13.04-amd64.iso.asc",
 		"systemrescue-zfs":    "13.02+2.4.4 https://github.com/nchevsky/systemrescue-zfs/releases/download/v13.02%2B2.4.2/systemrescue%2Bzfs-13.02%2B2.4.4-amd64.iso https://github.com/nchevsky/systemrescue-zfs/releases/download/v13.02%2B2.4.2/systemrescue%2Bzfs-13.02%2B2.4.4-amd64.iso.sha256",
 		"clonezilla":          "3.3.5-12 https://downloads.sourceforge.net/clonezilla/clonezilla-live-3.3.5-12-amd64.zip 9a0dade24ef0a8c8320d0389936b16fc0d08f05bb684be679c80ae96570e17dd",
@@ -168,8 +168,8 @@ func TestResolveEntries(t *testing.T) {
 			if !strings.HasPrefix(got, want[e.ID]) {
 				t.Errorf("got  %s\nwant %s", got, want[e.ID])
 			}
-			for _, f := range r.Files { // Debian does not sign its cloud images
-				if want := (e.keys != nil || slices.Contains([]string{"nixos", "void", "openbsd", "zfsbootmenu"}, e.ID)) && !strings.HasPrefix(f.Name, "debian-"); f.signed != want {
+			for _, f := range r.Files { // Debian does not sign its cloud images, and Home Assistant not with OpenPGP
+				if want := (e.keys != nil || slices.Contains([]string{"nixos", "void", "openbsd", "zfsbootmenu"}, e.ID)) && !strings.HasPrefix(f.Name, "debian-") && f.Name != "homeassistant.img.xz"; f.signed != want {
 					t.Errorf("%s: signed is %v, want %v", f.Name, f.signed, want)
 				}
 			}
