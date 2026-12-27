@@ -20,6 +20,7 @@
 	let { children } = $props();
 	const docs = $derived(page.url.pathname.startsWith('/docs'));
 	const settings = $derived(page.url.pathname.startsWith('/settings'));
+	const settingsTitle = $derived(data.upgrade ? `Settings, PXEChamp ${data.upgrade.version} is out` : 'Settings');
 
 	// the main pages as links next to the logo, docs and settings as buttons on the right
 	const mainPages = [
@@ -100,11 +101,13 @@
 						variant={settings ? 'secondary' : 'outline'}
 						size="icon"
 						href="/settings"
-						title="Settings"
-						aria-label="Settings"
+						title={settingsTitle}
+						aria-label={settingsTitle}
 						aria-current={settings ? 'page' : undefined}
+						class="relative"
 					>
 						<SettingsIcon />
+						{#if data.upgrade}<span class="bg-primary absolute top-0.5 right-0.5 size-2 rounded-full"></span>{/if}
 					</Button>
 				</div>
 			</header>

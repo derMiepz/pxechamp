@@ -40,6 +40,9 @@ func ready() {
 	if exe, err := os.Executable(); err == nil {
 		os.Remove(exe + ".old")
 	}
+	if os.Getenv(upgradeEnv) == "new" {
+		os.Unsetenv(upgradeEnv)
+	}
 	if c, err := net.Dial("unixgram", os.Getenv("NOTIFY_SOCKET")); err == nil {
 		c.Write([]byte("READY=1"))
 		c.Close()

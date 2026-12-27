@@ -9,6 +9,9 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
   `sudo journalctl -u pxechamp` and set your password. No code to type.
 - **Run it in the background:** `sudo pxechamp serve --daemon` for the single
   program, `sudo pxechamp stop` ends it.
+- **Upgrade in the browser:** a dot on the gear shows that a new version is
+  out. Open the settings and click **Upgrade**, or copy the command for apt,
+  dnf or Docker. You can turn the daily look at GitHub off there.
 - **Hardware tests:** the page of a machine shows the last 5, and what got
   worse since the test before.
 - **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#not-a-linux).

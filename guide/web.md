@@ -34,6 +34,11 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"next":"systemrescue"}' http:
 - **Menu timeout**: how long the boot menu waits before the machine starts from its disk. With 0 it waits forever.
 - **Splash pictures**: the background of the boot menu. PNG, 1024 x 768. Turn on several to get a random one at each boot.
 
+A dot on the gear means that a new version of PXEChamp is out. The settings show what to do: click **Upgrade**, or copy
+the command. The upgrade restarts PXEChamp. Machines that are loading or installing break off.
+
+To turn that off: **Look for new versions of PXEChamp**.
+
 Monitoring? `/healthz` answers `ok` without a login.
 
 The logos of the images belong to their projects. Debian logo: Copyright (c) 1999 Software in the Public Interest, Inc.
