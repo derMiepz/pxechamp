@@ -302,24 +302,29 @@ func tryPaste(w *watchVM) {
 	text := "zZyY-_/?@|\\{[]}~^`'\"#+*<>öÄß€é " + strings.Repeat("Pa$$w0rd! ", 20) + "end"
 	same := func(file string) {
 		w.enter("clear; printf %s '" + strings.ReplaceAll(text, "'", `'\''`) + "' | cmp - <(tr -d '\\n' <" + file + ") && echo same-$((40+2))")
-		w.shows("same-42", 10*time.Second)
+		if !w.shows("same-42", 10*time.Second) {
+			w.enter("clear; head -c 200 " + file + " | od -c")
+			w.shot("different")
+		}
 	}
 	w.enter("clear; loadkeys de; cat >/tmp/console")
+	time.Sleep(2 * time.Second)
 	w.enter(text)
 	w.press("\x04")
 	same("/tmp/console")
-	w.enter("startx")
+	// for each keyboard: the page plugs in a new one whenever it opens
+	w.enter(`printf 'Section "InputClass"\nIdentifier "de"\nMatchIsKeyboard "on"\nOption "XkbLayout" "de"\nEndSection\n' >/etc/X11/xorg.conf.d/99-de.conf; startx`)
 	if !w.wait("desktop", 60*time.Second, func(s linuxScreen) bool { return s.Linux != nil && s.Linux.Graphics }) {
 		return
 	}
 	if w.last.Linux.Chars {
 		w.t.Error("the desktop does not read the console")
 	}
-	w.rests()
+	time.Sleep(15 * time.Second) // it has a clock, so it never rests
 	desktop := w.last.Linux.TTY
 	w.tty(2)
 	w.shows("root@sysrescue", 20*time.Second)
-	w.enter("export DISPLAY=:0; setxkbmap de; xfce4-terminal -x sh -c 'cat >/tmp/desktop' &")
+	w.enter("export DISPLAY=:0; xfce4-terminal -x sh -c 'cat >/tmp/desktop' &")
 	time.Sleep(3 * time.Second)
 	w.tty(desktop)
 	time.Sleep(3 * time.Second)
