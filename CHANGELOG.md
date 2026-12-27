@@ -6,6 +6,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - Start a broken system: the menu comes also when the firmware has no HTTP boot, with Secure Boot from the second try
   on. The monitor says what it is doing.
+- New image: Kali Linux, its graphical and its text installer.
+- New image: FreeDOS, for flash tools that need DOS. Only with BIOS.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
   the server paints that picture as soon as a machine loads the menu.
 - **Unpack** for a ZIP on the page of the UEFI Shell: it shows first which files come out of it.

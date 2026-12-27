@@ -1,0 +1,11 @@
+name: FreeDOS
+category: tools
+tags: [live]
+arch: [bios]
+rename: {FD*LIVE.iso: freedos.iso} # the name has the version in it
+extract: [freedos.iso]
+# 0xe0, behind the disks of the machine: as 0x80 DOS would see neither them nor USB sticks. Its CD driver does
+# not find the CD there, so only the live system starts, which is in RAM then.
+script: |
+  console ||
+  sanboot --drive 0xe0 {{.URL}}/freedos.iso || goto failed

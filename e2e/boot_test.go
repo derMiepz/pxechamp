@@ -141,6 +141,7 @@ var bootCases = []bootCase{
 	{id: "proxmox-mail-gateway", bios: proxmoxFiles, uefi: proxmoxFiles, screen: proxmoxShown, memMiB: 8192},
 	{id: "proxmox-backup-server", bios: proxmoxFiles, uefi: proxmoxFiles, screen: proxmoxShown, memMiB: 8192},
 	{id: "freebsd", bios: []string{"freebsd.iso"}, uefi: []string{"freebsd.iso"}, sanboot: true, screen: freebsdShown},
+	{id: "freedos", bios: []string{"freedos.iso"}, sanboot: true, memMiB: 512},
 	{id: "opnsense", bios: []string{"opnsense.iso"}, uefi: []string{"opnsense.iso"}, sanboot: true},   // its login has no colours to look for
 	{id: "truenas", bios: truenasFiles, uefi: truenasFiles, screen: shows(85, 85, 255), memMiB: 8192}, // the title of its menu
 	{id: "opensuse-leap", bios: leapFiles, uefi: leapFiles, screen: shows(99, 187, 178)},              // the desktop of its live system, Agama itself needs the internet
@@ -151,6 +152,7 @@ var bootCases = []bootCase{
 	{id: "grml", bios: grmlFiles, uefi: grmlFiles},
 	{id: "gparted", bios: clonezillaFiles, uefi: clonezillaFiles, screen: shows(170, 0, 0)},         // the question for the keyboard
 	{id: "rescuezilla", bios: rescuezillaFiles, uefi: rescuezillaFiles, screen: shows(52, 82, 120)}, // its banner
+	{id: "kali", bios: debianFiles, uefi: debianFiles, screen: kaliShown},
 	{id: "parrot", bios: parrotFiles, uefi: parrotFiles, screen: parrotShown, memMiB: 10240},
 	{id: "tails", bios: tailsFiles, uefi: tailsFiles, screen: shows(53, 132, 228), memMiB: 8192},                          // the buttons of its welcome screen
 	{id: "shredos", bios: []string{"boot/bzImage"}, uefi: []string{"boot/bzImage"}, screen: shows(0, 0, 170), disk: true}, // the list of nwipe
@@ -241,6 +243,9 @@ func TestBoot(t *testing.T) {
 				t.Run(arch, func(t *testing.T) {
 					t.Parallel()
 					files := map[string][]string{"bios": c.bios, "uefi": c.uefi}[arch]
+					if files == nil && c.bios != nil {
+						t.Skip("only with BIOS")
+					}
 					platform := map[string]string{"bios": "pcbios", "uefi": "efi"}[arch]
 					items := menuItems(string(menu), platform)
 					down := slices.Index(items, c.id) - slices.Index(items, "local")
@@ -488,6 +493,9 @@ func anacondaShown(file string) error {
 	}
 	return nil
 }
+
+// kaliShown looks for the graphical installer: its white page.
+func kaliShown(file string) error { return shows(255, 255, 255)(file) }
 
 // parrotShown looks for the picture of the login screen or of the desktop:
 // Parrot does not always log in by itself.
