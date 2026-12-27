@@ -10,4 +10,4 @@ Starts a system from the disk whose own boot loader is broken. `grub.cfg` looks 
 | `secure.img` | a small disk with the shim and GRUB as Debian signed them, and the two files | Secure Boot |
 
 All from Debian forky: GRUB 2.14-5 (GPL-3.0-or-later), shim 16.1-2 (BSD-2-Clause). `scripts/start-system.sh` makes
-them. Run it after every change of `grub.cfg` or `kernels.cfg`.
+them; one module of `start.efi` has our patch (`scripts/start-system.patch`). Run it after every change of `grub.cfg` or `kernels.cfg`.

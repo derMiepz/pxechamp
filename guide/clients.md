@@ -60,3 +60,5 @@ the system really came up.
 **Hardware** shows what is in the machine. Start the image **Hardware test** once to see it, **Info only** skips the test.
 
 **Log** helps when something fails. Logs of installers can contain passwords.
+
+**History** lists the starts before. Click one to see its log.

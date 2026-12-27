@@ -18,7 +18,7 @@ sudo build/pxechamp serve
 ```
 
 serves on the interface of the default route and on port 7930, and keeps its data in `/var/lib/pxechamp`.
-The log shows the setup code for the web UI.
+The log has a link to set the password of the web UI.
 
 ## Where things are
 

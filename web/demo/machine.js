@@ -18,8 +18,10 @@ export class Machine {
 	notes = '';
 	macs = [];
 	boots = []; // before the last one
+	logs = {}; // of those, by their key
 	installed = null;
 	hardware = null;
+	hwtests = []; // before the last one
 	awaits = null;
 	wake = null;
 	found = null; // by Start a broken system
@@ -73,6 +75,7 @@ export class Machine {
 			await sleep(first);
 			this.splash = any(this.server.state.splash.filter((p) => p.on)).name;
 			this.install = this.found = undefined;
+			this.keepLog();
 			if (this.wake) this.wake.came = 'network';
 			const [firmware, file] = this.arch === 'bios' ? ['BIOS', 'undionly.kpxe'] : ['UEFI', 'snponly-signed-shim.efi'];
 			this.note('DHCP', `${firmware} firmware asked for a boot file: ${file}`);
@@ -90,9 +93,18 @@ export class Machine {
 			this.menu(!wish && waits ? 600 : this.server.state.settings.menu_timeout);
 		});
 	}
-	// as remember in profile.go
-	remember(next) {
-		if (this.last && !next.startsWith(this.last.label)) this.boots = [{ ...this.last }, ...this.boots].slice(0, 4);
+	// as endLog in logs.go
+	keepLog() {
+		if (this.log.length && this.last?.label !== this.server.entry('local').name) this.last && (this.last.log = this.addLog(this.log));
+		this.log = [];
+	}
+	addLog(lines) {
+		const key = Date.parse(lines[0].at);
+		this.logs[key] = lines;
+		return key;
+	}
+	remember() {
+		if (this.last) this.boots = [{ ...this.last }, ...this.boots].slice(0, 100);
 	}
 	// what the hardware test reads
 	readHardware() {
@@ -119,7 +131,7 @@ export class Machine {
 	load(t) {
 		this.do(async (sleep) => {
 			const { entry, variant, label } = t, local = entry?.id === 'local';
-			this.remember(label);
+			this.remember();
 			this.install = undefined;
 			this.last = { label: local ? entry.name : label, at: now(), result: '', reason: '' };
 			if (local || (!entry?.downloads && !entry?.iso)) {
@@ -214,7 +226,7 @@ export class Machine {
 				await sleep(1000);
 			}
 			this.hostname = rest.hostname;
-			this.remember(this.server.entry('local').name);
+			this.remember();
 			this.last = { label: this.server.entry('local').name, at: now(), result: '', reason: '' };
 			this.awaits = null;
 			this.see(null);

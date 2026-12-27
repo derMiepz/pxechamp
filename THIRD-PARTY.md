@@ -21,7 +21,7 @@ installation downloads them from their projects, under their licences.
 | shim and MokManager, signed (`ipxe/signed/`) | ipxe-16.1 | BSD-2-Clause; in them OpenSSL 1.0.2k (OpenSSL and SSLeay licences) and gnu-efi (BSD) | [tag ipxe-16.1](https://github.com/ipxe/shim/tree/ipxe-16.1) |
 | wimboot (`windows/`) | v2.9.0 | GPL-2.0-or-later | [tag v2.9.0](https://github.com/ipxe/wimboot/tree/v2.9.0) |
 | UEFI Shell (`entries/uefi-shell/`) | 26H2, edk2-stable202608 | BSD-2-Clause-Patent | [pbatard/UEFI-Shell](https://github.com/pbatard/UEFI-Shell), [EDK II](https://github.com/tianocore/edk2) |
-| GRUB (`entries/start-system/`): our own image of its modules, and the one signed by Debian | Debian 2.14-5 | GPL-3.0-or-later | [Debian source package](https://sources.debian.org/src/grub2/) |
+| GRUB (`entries/start-system/`): our own image of its modules, and the one signed by Debian | Debian 2.14-5 | GPL-3.0-or-later | [Debian source package](https://sources.debian.org/src/grub2/), with `scripts/start-system.patch` |
 | shim, signed, for that GRUB (in `entries/start-system/secure.img`) | Debian 16.1-2 | BSD-2-Clause; in it OpenSSL and gnu-efi as above | [Debian source package](https://sources.debian.org/src/shim/) |
 | dropbear, built by `watcher/dropbear.sh` (`watcher/dropbear`) | Debian 2025.89-1~deb13u2 | MIT (parts BSD, public domain), with musl 1.2.5 (MIT, Debian 1.2.5-3.1~deb13u1) | [Debian source package](https://sources.debian.org/src/dropbear/) |
 | Our program for the screen of Linux (`watcher/pxechamp-screen`) | – | GPL-3.0-only, with musl 1.2.5 (MIT); in it the helper `egl.c`, which uses the glibc and Mesa of the machine and has the startup code of glibc and GCC from CentOS 7 (manylinux2014) in it | `watcher/*.c` |

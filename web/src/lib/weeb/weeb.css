@@ -1,0 +1,201 @@
+/* The shapes and places of the theme Weeb, loaded by Weeb.svelte. The colors are in themes.css.
+   Everything hangs on data-theme: another theme that is only looked at in the settings shows without it. */
+:root:not([data-theme='weeb']) .weeb {
+	display: none;
+}
+
+/* Drawings only in whole pixels */
+.weeb-host {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	margin: -0.5rem 0 -0.75rem 1.25rem;
+	pointer-events: none;
+}
+/* her feet are on a card: the gap of the layout is 1.5rem */
+.weeb-host:has(+ .weeb-sky + [data-slot='card']) {
+	margin-bottom: -1.5rem;
+}
+.weeb-host img {
+	zoom: 2;
+	image-rendering: pixelated;
+	transform-origin: bottom;
+	animation: weeb-hop 0.5s ease-out 2;
+}
+.weeb-host p {
+	position: relative;
+	border: 2px solid var(--border);
+	border-radius: 1rem;
+	background: var(--card);
+	color: var(--card-foreground);
+	padding: 0.375rem 0.875rem;
+	font-size: 0.875rem;
+	font-weight: 700;
+	animation: weeb-pop 0.35s 0.15s cubic-bezier(0.3, 1.6, 0.6, 1) backwards;
+}
+.weeb-host p::before {
+	content: '';
+	position: absolute;
+	top: calc(50% - 0.375rem);
+	left: calc(-0.375rem - 1px);
+	width: 0.625rem;
+	height: 0.625rem;
+	border: solid var(--border);
+	border-width: 0 0 2px 2px;
+	background: inherit;
+	transform: rotate(45deg);
+}
+@media (width < 40rem) {
+	.weeb-host {
+		margin-left: 0.75rem;
+	}
+	.weeb-host img {
+		zoom: 1;
+	}
+	.weeb-host p {
+		font-size: 0.75rem;
+	}
+}
+
+.weeb-sky {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	overflow: hidden;
+	pointer-events: none;
+}
+.weeb-sky i {
+	position: absolute;
+	top: -1.5rem;
+	width: 0.75rem;
+	height: 0.625rem;
+	border-radius: 100% 0 100% 20%;
+	background: #ff9ec4;
+	opacity: 0;
+	animation: weeb-fall linear 1;
+}
+.dark .weeb-sky i:nth-child(3n) {
+	background: #5fe3ff;
+}
+.weeb-sky b {
+	position: absolute;
+	color: var(--primary);
+	font-size: 1.25rem;
+	line-height: 1;
+	animation: weeb-heart 0.7s ease-out forwards;
+}
+@media (width < 40rem) {
+	.weeb-sky i:nth-child(2n) {
+		display: none;
+	}
+}
+
+:root[data-theme='weeb'] {
+	& body {
+		background-image: radial-gradient(color-mix(in oklab, var(--primary) 14%, transparent) 2px, transparent 2.5px);
+		background-size: 28px 28px;
+	}
+	&.dark body {
+		background-image: radial-gradient(#5fe3ff2e 1px, transparent 1.5px), radial-gradient(90rem 40rem at 80% -10rem, #ff6ec02e, transparent), radial-gradient(70rem 40rem at 0 110%, #5fe3ff1f, transparent);
+		background-size: 28px 28px, auto, auto;
+		background-attachment: fixed;
+	}
+	& [data-slot='card'] {
+		box-shadow: 0 0 0 2px var(--border), 0 6px 0 2px color-mix(in oklab, var(--border) 45%, transparent);
+	}
+	&.dark [data-slot='card'] {
+		box-shadow: 0 0 0 1px #ff6ec080, 0 0 24px #ff6ec026;
+	}
+	& [data-slot='card-title'] {
+		font-weight: 800;
+	}
+	& [data-slot='button'] {
+		border-radius: 999px;
+		font-weight: 600;
+	}
+
+	/* in place of the icon of an empty list */
+	& [data-slot='empty-icon'] {
+		width: 100px;
+		height: 98px;
+		background: url(./susu.svg) center / 100px 98px no-repeat;
+		image-rendering: pixelated;
+		& svg {
+			display: none;
+		}
+	}
+
+	/* the text of a toast stays, a friend stands beside it */
+	& [data-sonner-toast]:is([data-type='success'], [data-type='error']) [data-icon] {
+		width: 42px;
+		height: 49px;
+		margin: 0 0.5rem 0 0;
+		background: url(./patch.svg) center / 42px 49px no-repeat;
+		image-rendering: pixelated;
+		& > * {
+			display: none;
+		}
+	}
+	& [data-sonner-toast][data-type='error'] [data-icon] {
+		width: 50px;
+		background: url(./pani.svg) center / 50px 47px no-repeat;
+	}
+	& [data-sonner-toast][data-type='success'] [data-content]::after {
+		content: var(--weeb-done) / '';
+		color: var(--link);
+		font-weight: 700;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-theme='weeb'] [data-slot='button'] {
+		transition: all 0.25s cubic-bezier(0.3, 2.2, 0.6, 1);
+		&:hover {
+			scale: 1.04;
+		}
+		&:active {
+			scale: 0.93;
+		}
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.weeb-sky {
+		display: none;
+	}
+	.weeb-host * {
+		animation: none !important;
+	}
+}
+
+@keyframes weeb-hop {
+	40% {
+		transform: translateY(-6px) scaleY(1.03);
+	}
+	85% {
+		transform: scaleY(0.96);
+	}
+}
+@keyframes weeb-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+}
+@keyframes weeb-fall {
+	0%, 90% {
+		opacity: 0.85;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(12vw, 105vh) rotate(540deg);
+	}
+}
+@keyframes weeb-heart {
+	from {
+		transform: translate(-50%, -50%) scale(0.5);
+	}
+	to {
+		opacity: 0;
+		transform: translate(-50%, -3rem) scale(1.4);
+	}
+}

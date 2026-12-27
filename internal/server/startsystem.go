@@ -59,6 +59,7 @@ func (app *webApp) handleGrub(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	c.mute = false
 	f, again := c.found, false
 	if f == nil || f.State != "menu" { // iPXE is gone, but says no goodbye on UEFI
 		cs.consoles.close(c.MAC)
@@ -99,6 +100,15 @@ func (app *webApp) handleGrub(w http.ResponseWriter, r *http.Request) {
 		sw.again = again
 	}
 	fmt.Fprintf(w, "answer=%-4s\n", answer) // always as long: UEFI asks for the size first
+}
+
+// startAlone: the GRUB of the machine at ip never asked the last time. The firmware may have no HTTP or hang in it, and
+// only our own GRUB is patched for that, not the signed one. Without addresses in its file it shows its menu at once.
+func (cs *clients) startAlone(ip string) bool {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	c := cs.at(ip)
+	return c != nil && c.alone
 }
 
 // handleStartFound picks one of the systems, or none: the only one does not start by itself then. GRUB fetches that

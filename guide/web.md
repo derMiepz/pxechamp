@@ -1,10 +1,14 @@
 # Web UI
 
-Open `http://SERVER:7930/`. The first time, it asks for a code. You find it in the log of `pxechamp serve`:
+The first time, open the link from the log and set a password. The log shows `docker logs pxechamp` or
+`sudo journalctl -u pxechamp`:
 
 ```text
-msg="setup: open the web UI and set the admin password with this code" url=http://192.168.1.10:7930/ code=1234-5678
+Open this link to set the admin password:
+http://192.168.1.10:7930/#setup=1234-5678
 ```
+
+After that the web UI is at `http://SERVER:7930/`.
 
 Forgot your password? Run `sudo pxechamp passwd`.
 
@@ -29,6 +33,13 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"next":"systemrescue"}' http:
 
 - **Menu timeout**: how long the boot menu waits before the machine starts from its disk. With 0 it waits forever.
 - **Splash pictures**: the background of the boot menu. PNG, 1024 x 768. Turn on several to get a random one at each boot.
+- **Keep logs for**: how long the log of each start is there.
+- **Server log**: what PXEChamp did since it was started. **Errors only** shows what went wrong.
+
+A dot on the gear means that a new version of PXEChamp is out. The settings show what to do: click **Upgrade**, or copy
+the command. The upgrade restarts PXEChamp. Machines that are loading or installing break off.
+
+To turn that off: **Look for new versions of PXEChamp**.
 
 Monitoring? `/healthz` answers `ok` without a login.
 
