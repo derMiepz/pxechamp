@@ -7,6 +7,10 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 - **Your own Windows drivers:** open **Images**, **Windows drivers** and drop
   the `.cab` of the network card that Windows does not know.
+- **Set up with one click:** open the link from `docker logs pxechamp` or
+  `sudo journalctl -u pxechamp` and set your password. No code to type.
+- **Run it in the background:** `sudo pxechamp serve --daemon` for the single
+  program, `sudo pxechamp stop` ends it.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

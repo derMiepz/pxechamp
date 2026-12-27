@@ -58,9 +58,9 @@
 						</Item.Root>
 					{/each}
 				</Item.Group>
-				<p class="text-muted-foreground mt-3 text-sm">In the shell, type <code class="text-foreground font-mono">fs0:</code> and Enter, then <code class="text-foreground font-mono break-words">{program}</code>.</p>
+				<p class="text-muted-foreground mt-3 text-sm">In the shell, type <code class="text-foreground font-mono">fs0:</code> and Enter, then <code class="text-foreground font-mono break-words">{program}</code>. Wrong drive? <code class="text-foreground font-mono">map -r</code> lists them, yours has <code class="text-foreground font-mono">http://</code> in it.</p>
 			{:else}
-				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">Drop files here, like a BIOS update and its flash tool. The shell finds them on <code class="font-mono">fs0:</code>.</p>
+				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">Drop files here, like a BIOS update and its flash tool.</p>
 			{/if}
 		</Card.Content>
 	</Card.Root>

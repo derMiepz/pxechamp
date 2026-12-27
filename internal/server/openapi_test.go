@@ -74,6 +74,7 @@ var notPublic = map[string]string{
 	"GET /loading.png":                       "for machines that boot, without a login",
 	"GET /files/{id}/{path...}":              "for machines that boot, without a login",
 	"GET /custom/uefi-shell/{file}":          "for machines that boot, without a login",
+	"GET /client/uefi-shell":                 "for machines that boot, without a login",
 	"GET /client/next":                       "for machines that boot, without a login",
 	"GET /client/picked":                     "for machines that boot, without a login",
 	"GET /client/failed":                     "for machines that boot, without a login",
