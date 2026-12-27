@@ -142,6 +142,7 @@ paths:
       tags: [Machines]
       operationId: machineOldLog
       summary: Get the log of an earlier boot
+      description: The output of post-install scripts (`result` is `scripts`) is closed to tokens.
       parameters:
         - {$ref: "#/components/parameters/mac"}
         - {name: log, in: path, required: true, description: "`log` in the `boots` of the machine", schema: {type: integer}, example: 1800023280000}
@@ -152,6 +153,7 @@ paths:
             application/json:
               schema: {type: array, items: {$ref: "#/components/schemas/LogLine"}}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
   /api/v1/images:
     get:
@@ -327,6 +329,12 @@ components:
             system: {type: string, example: Debian 13}
             hostname: {type: string, example: nas}
             at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
+            scripts:
+              type: [object, "null"]
+              description: How its post-install scripts went
+              properties:
+                state: {type: string, description: "waiting, ok, failed, restarted (while they ran) or silent (no report came)", example: ok}
+                failed: {type: array, items: {type: string}, description: Their names, example: []}
         hwtests:
           type: array
           description: "The hardware tests before the last one (hwtest of the machine), the newest first, 4 at most"

@@ -157,6 +157,7 @@ func handler(app *webApp) http.Handler {
 	mux.HandleFunc("GET /client/linux", app.handleLinux)
 	mux.HandleFunc("GET /client/timezone", app.handleTimezone)
 	mux.HandleFunc("POST /client/install", app.handleInstaller)
+	mux.HandleFunc("POST /client/report", app.handleReport)
 	mux.HandleFunc("POST /client/hwtest", app.handleHWTest)
 	mux.HandleFunc("POST /client/hardware", app.handleHardware)
 	mux.HandleFunc("POST /client/key", app.handleHasKey)

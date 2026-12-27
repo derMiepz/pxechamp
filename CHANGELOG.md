@@ -19,6 +19,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.
+- Quick install: the page of a machine says which post-install scripts failed, with their output.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

@@ -60,7 +60,8 @@ Turn on **Always on** to run a script every time. The others you tick on the pag
 
 Put no passwords into scripts. Anybody in your network can read them.
 
-Did a script fail? Look into `/var/log/cloud-init-output.log` on the new system.
+Did a script fail? The page of the machine says which one, and **History** has the output. Everything is in
+`/var/log/cloud-init-output.log` on the new system.
 
 ## Problems
 

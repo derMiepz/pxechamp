@@ -57,6 +57,12 @@
 
 	const FEW = 8;
 	let allBoots = $state(false);
+	// how the post-install scripts of Quick install went (scriptsJSON in report.go)
+	const scriptsState = $derived.by(() => {
+		const s = details.installed?.scripts;
+		return s && { waiting: 'Not finished yet', ok: 'All ran', failed: `Failed: ${s.failed.join(', ')}`, restarted: 'The machine restarted while they ran', silent: 'No report came' }[s.state];
+	});
+	const scriptsFailed = $derived(details.installed?.scripts?.state === 'failed' && Date.now() - Date.parse(details.installed.at) < 86400_000);
 
 	// open by itself when something went wrong, until somebody opens or closes it
 	let logOpen = $state(null);
@@ -180,6 +186,7 @@
 			</Card.Action>
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
+			{#if scriptsFailed}<Card.Description><a href="#history" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsState}</a></Card.Description>{/if}
 			{#if newTest}
 				{@const [result, color] = testResult(c.hwtest)}
 				<Card.Description><a href="#hardware-tests" class="{color} phone:py-2 inline-block break-words underline underline-offset-4">Hardware test: {result}{result.startsWith('Running') ? '' : ` · ${testDay} ${formatTime(new Date(c.hwtest.at))}`}</a></Card.Description>
@@ -213,13 +220,14 @@
 	{#if c.hwtest}<HardwareTests tests={[c.hwtest, ...details.hwtests]} />{/if}
 
 	{#if details.boots.length || details.installed}
-		<Card.Root>
+		<Card.Root id="history" class="scroll-mt-4">
 			<Card.Header><Card.Title>History</Card.Title></Card.Header>
 			<Card.Content>
 				<div class="divide-y text-sm">
 					{#if details.installed}
 						{@const i = details.installed}
-						<dl>{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}</dl>
+						<dl>{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
+							{#if i.scripts}{@render row('Post-install scripts', scriptsState, '', i.scripts.state === 'failed' ? 'text-destructive' : '')}{/if}</dl>
 					{/if}
 					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}
 						<BootRow mac={c.mac} boot={b} />

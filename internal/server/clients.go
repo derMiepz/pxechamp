@@ -346,12 +346,13 @@ func (cs *clients) installerCame(mac string) {
 
 // installed notes that Quick install is through on a machine. late: its firmware starts the disk before
 // the network, so the next boot from here does nothing.
-func (cs *clients) installed(mac, system, hostname string, late bool) {
+func (cs *clients) installed(mac string, os installedOS, late bool) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	if c := cs.byMAC[mac]; c != nil && c.quickInstall() {
 		c.LastResult, c.LastReason = "installed", ""
-		c.Installed = &installedOS{system, hostname, time.Now().Unix()}
+		os.At = time.Now().Unix()
+		c.Installed = &os
 		if late {
 			c.LastReason = "network"
 		}

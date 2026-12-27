@@ -739,6 +739,37 @@ func TestQuickInstallScripts(t *testing.T) {
 			if !strings.HasPrefix(own, want) || !strings.Contains(got, "root=yes") || !strings.Contains(own, "\nto the log\n") || !strings.Contains(own, "\nvars=right\n") || !regexp.MustCompile(`packages:\n- tmux\n- git\n`).MatchString(own) {
 				t.Errorf("not %q", want)
 			}
+			var m struct {
+				Boots []struct {
+					Result string
+					Log    int64
+				}
+				Installed struct {
+					Scripts struct {
+						State  string
+						Failed []string
+					}
+				}
+			}
+			for end := time.Now().Add(60 * time.Second); m.Installed.Scripts.State != "failed" && time.Now().Before(end); time.Sleep(time.Second) {
+				json.Unmarshal([]byte(api(t, "GET", "/v1/machines/"+mac, "")), &m)
+			}
+			if s := m.Installed.Scripts; s.State != "failed" || strings.Join(s.Failed, ",") != "packages,fails" { // there is no internet
+				t.Errorf("the report: %+v", s)
+			}
+			output := ""
+			for _, b := range m.Boots {
+				if b.Result == "scripts" {
+					output = api(t, "GET", fmt.Sprintf("/v1/machines/%s/logs/%d", mac, b.Log), "")
+				}
+			}
+			if !strings.Contains(output, `"text":"to the log"`) {
+				t.Errorf("the output of the scripts: %s", output)
+			}
+			left, _ := n.ssh(ip, who, "echo "+who.password+" | sudo -S sh -c 'sleep 3; ls -d /run/pxechamp* /etc/systemd/system/cloud-.service.d 2>/dev/null; systemctl list-units --all --no-legend pxechamp*; echo end' 2>/dev/null")
+			if strings.TrimSpace(left) != "end" {
+				t.Errorf("left in the new system: %s", left)
+			}
 		})
 	}
 }

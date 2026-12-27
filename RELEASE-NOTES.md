@@ -24,6 +24,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
   see what happened. The settings say how long logs are kept,
   and show the log of the server.
+- **Did your scripts run?** After Quick install the page of the machine says
+  which post-install scripts failed, and shows their output.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

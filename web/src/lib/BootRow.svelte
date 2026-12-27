@@ -7,7 +7,7 @@
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 
 	let { mac, boot } = $props();
-	const results = { broken: 'Boot failed', skipped: 'Skipped', installed: 'Installed' }; // the others say nothing new
+	const results = { broken: 'Boot failed', skipped: 'Skipped', installed: 'Installed', scripts: 'Output of the post-install scripts' }; // the others say nothing new
 	const bad = $derived(['broken', 'skipped'].includes(boot.result));
 	let open = $state(false), lines = $state(null), error = $state('');
 

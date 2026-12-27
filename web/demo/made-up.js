@@ -93,7 +93,9 @@ export function fillMachines(s, add) {
 	nas.boots = [last('Boot from local disk', 1500), before(nas, rescue, 2 * 1440, 'loaded', '', ['HTTP', 'vmlinuz sent, 15.5 MiB in 1s'], ['HTTP', 'sysresccd.img sent, 61.0 MiB in 5s'], ['LINUX', 'Its screen is here']),
 		before(nas, rescue, 2 * 1440 + 9, 'broken', 'sysresccd.img: 12.4 MiB of 61.0 MiB', ['HTTP', 'vmlinuz sent, 15.5 MiB in 1s'], ['HTTP', 'sysresccd.img stopped at 12.4 MiB of 61.0 MiB', true]),
 		before(nas, s.target('quick-install').label, 4 * 1440, 'installed', '', ['HTTP', 'linux sent, 11.8 MiB in 1s'], ['HTTP', 'initrd.img sent, 21.4 MiB in 2s'])];
-	nas.installed = { system: 'Debian 13', hostname: 'nas', at: at(4 * 1440) };
+	nas.installed = { system: 'Debian 13', hostname: 'nas', at: at(4 * 1440), scripts: { state: 'failed', failed: ['htop and tmux'] } };
+	const output = [['ERROR', "('scripts_user', RuntimeError('Runparts: 1 failures (part-001) in 1 attempted commands'))", true], ['OUTPUT', 'Reading package lists...'], ['OUTPUT', 'E: Unable to locate package htop']];
+	nas.boots.splice(3, 0, { label: 'First start of Debian 13', at: at(4 * 1440 - 1), result: 'scripts', reason: '', log: nas.addLog(output.map(([source, text, bad = false]) => ({ at: at(4 * 1440 - 1), source, text, bad }))) });
 	running(nas, 'hwtest/8-h', 165, { minutes: 480, seconds: 9900, temp: 71, hottest: 74, failures: [], warnings: ['The disk has bad sectors, so back it up: sda.'], disks: nas.disks });
 
 	const broken = add({ mac: mac('15'), ip: '192.0.2.35', arch: 'bios', hostname: 'old-thinkpad', model: 'Lenovo ThinkPad T430', maker: 'Lenovo', serial: 'DEMO015' });

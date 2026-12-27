@@ -191,11 +191,15 @@ func (cs *clients) boots(c *client) ([]bootJSON, error) {
 
 // handleOldLog returns the log of an earlier start, the oldest line first.
 func (app *webApp) handleOldLog(w http.ResponseWriter, r *http.Request) {
-	cs, lines := app.clients, []byte(nil)
+	cs, lines, result := app.clients, []byte(nil), ""
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	if c := cs.find(parseMAC(r.PathValue("mac"))); c != nil {
-		cs.db.QueryRow(`SELECT lines FROM logs WHERE mac = ? AND at = ?`, c.MAC, r.PathValue("log")).Scan(&lines)
+		cs.db.QueryRow(`SELECT lines, result FROM logs WHERE mac = ? AND at = ?`, c.MAC, r.PathValue("log")).Scan(&lines, &result)
+	}
+	if result == scriptsResult && app.auth.session(r) == "" {
+		problem(w, http.StatusForbidden, "the output of scripts is closed to tokens")
+		return
 	}
 	if lines == nil {
 		problem(w, http.StatusNotFound, "this log is deleted")
