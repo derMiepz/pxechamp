@@ -4,17 +4,20 @@
 	import { page } from '$app/state';
 	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, ago, archs, clientName, date, dateTime, formatTime, networkLate } from '#lib/format.js';
+	import { NETWORK_FIRST, ago, archs, clientName, dateTime, formatTime, networkLate } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import BackLink from '#lib/BackLink.svelte';
+	import BootRow from '#lib/BootRow.svelte';
 	import EditText from '#lib/EditText.svelte';
 	import Fingerprint from '#lib/Fingerprint.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import Hardware from '#lib/Hardware.svelte';
-	import HardwareTest from '#lib/HardwareTest.svelte';
+	import HardwareTests from '#lib/HardwareTests.svelte';
+	import { testResult } from '#lib/HardwareTest.svelte';
+	import LogLines from '#lib/LogLines.svelte';
 	import MachineCard from '#lib/MachineCard.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
@@ -34,7 +37,7 @@
 
 	// every client event reloads the clients: c is a new object then, and the log comes along
 	let log = $state([]);
-	let details = $state({ boots: [], installed: null, hardware: null });
+	let details = $state({ boots: [], installed: null, hardware: null, hwtests: [] });
 	$effect(() => {
 		if (!c) return;
 		let old = false;
@@ -47,11 +50,13 @@
 	const image = $derived(
 		data.entries.filter((e) => `${c?.last?.label} `.startsWith(`${e.name} `)).toSorted((a, b) => b.name.length - a.name.length)[0]
 	);
-	const newTest = $derived(!!c?.hwtest && Date.now() - Date.parse(c.hwtest.at) < 86400_000); // on top of the page
+	const newTest = $derived(!!c?.hwtest && Date.now() - Date.parse(c.hwtest.at) < 86400_000);
+	const testDay = $derived(newTest && new Date(c.hwtest.at).getDate() === new Date().getDate() ? 'today' : 'yesterday');
 	const failed = $derived(['broken', 'skipped'].includes(c?.last?.result));
 	const error = $derived(failed && log.findLast((l) => l.source === 'iPXE' && l.bad)?.text);
 
-	const results = { broken: 'Boot failed', skipped: 'Skipped', installed: 'Installed' }; // the others say nothing new
+	const FEW = 8;
+	let allBoots = $state(false);
 
 	// open by itself when something went wrong, until somebody opens or closes it
 	let logOpen = $state(null);
@@ -149,17 +154,9 @@
 						<ToggleGroup.Item value="system" class="phone:h-11 px-3 text-xs" disabled={!c.awaits?.here && logOf !== 'system'}>System</ToggleGroup.Item>
 					</ToggleGroup.Root>
 					{#if logOf === 'system'}
-						<SystemLog mac={c.mac} {name} here={!!c.awaits?.here} />
+						<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
 					{:else}
-						<ol class="grid grid-cols-[auto_auto_1fr] gap-x-3 gap-y-1.5 pt-1 font-mono text-xs">
-							{#each log as l, i (i)}
-								<li class="col-span-3 grid grid-cols-subgrid items-baseline">
-									<time class="text-muted-foreground" datetime={l.at} title={dateTime(l.at)}>{formatTime(new Date(l.at), '2-digit')}</time>
-									<span class="text-muted-foreground">{l.source}</span>
-									<span class="min-w-0 break-words {l.bad ? 'text-destructive' : ''}">{l.text}</span>
-								</li>
-							{/each}
-						</ol>
+						<LogLines lines={log} />
 					{/if}
 				</Fold>
 			{/if}
@@ -173,8 +170,6 @@
 	</ConfirmDialog>
 	<BackLink href="/">Clients</BackLink>
 
-	{#if newTest}<HardwareTest test={c.hwtest} />{/if}
-
 	<Card.Root>
 		<Card.Header>
 			<Card.Title class="min-w-0">
@@ -185,6 +180,10 @@
 			</Card.Action>
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
+			{#if newTest}
+				{@const [result, color] = testResult(c.hwtest)}
+				<Card.Description><a href="#hardware-tests" class="{color} phone:py-2 inline-block break-words underline underline-offset-4">Hardware test: {result}{result.startsWith('Running') ? '' : ` · ${testDay} ${formatTime(new Date(c.hwtest.at))}`}</a></Card.Description>
+			{/if}
 		</Card.Header>
 		<Card.Content>
 			<dl class="divide-y text-sm">
@@ -211,21 +210,24 @@
 	{@render lastBoot()}
 
 	{#if details.hardware}<Hardware hardware={details.hardware} {name} />{/if}
-	{#if c.hwtest && !newTest}<HardwareTest test={c.hwtest} />{/if}
+	{#if c.hwtest}<HardwareTests tests={[c.hwtest, ...details.hwtests]} />{/if}
 
 	{#if details.boots.length || details.installed}
 		<Card.Root>
 			<Card.Header><Card.Title>History</Card.Title></Card.Header>
 			<Card.Content>
-				<dl class="divide-y text-sm">
+				<div class="divide-y text-sm">
 					{#if details.installed}
 						{@const i = details.installed}
-						{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
+						<dl>{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}</dl>
 					{/if}
-					{#each details.boots as b (b.at + b.label)}
-						{@render row(date(b.at), b.label, results[b.result])}
+					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}
+						<BootRow mac={c.mac} boot={b} />
 					{/each}
-				</dl>
+				</div>
+				{#if !allBoots && details.boots.length > FEW}
+					<Button variant="outline" size="sm" class="phone:h-11 mt-2" onclick={() => (allBoots = true)}>Show all {details.boots.length}</Button>
+				{/if}
 			</Card.Content>
 		</Card.Root>
 	{/if}

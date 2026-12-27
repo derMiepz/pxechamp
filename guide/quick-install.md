@@ -37,6 +37,25 @@ runcmd:
   - [systemctl, enable, --now, fstrim.timer]
 ```
 
+A script for all systems uses the variables:
+
+```sh
+#!/bin/sh
+[ $PKG_MANAGER = dnf ] || apt-get update
+$PKG_MANAGER install -y git
+```
+
+| Variable | Example |
+|---|---|
+| `DISTRO` | `debian`, `ubuntu`, `almalinux`, `rocky` |
+| `DISTRO_VERSION` | `13`, `testing`, `sid`, `26.04`, `10` |
+| `PKG_MANAGER` | `apt`, `dnf` |
+| `INSTALL_USER` | `champ` |
+| `INSTALL_HOSTNAME` | `debian-3f2a` |
+| `PXECHAMP_URL` | `http://192.168.1.5:7930` |
+
+In a cloud-config they work in `runcmd` and `bootcmd`.
+
 Turn on **Always on** to run a script every time. The others you tick on the page of the machine.
 
 Put no passwords into scripts. Anybody in your network can read them.

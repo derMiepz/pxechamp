@@ -39,10 +39,28 @@ both files for you, with the [skill](skill.md). `pxechamp check my-linux` finds 
 
 Delete the folder, and the image and its download are gone.
 
+### Not a Linux
+
+For a Windows PE of your own, put its `boot.wim` beside this `entry.yaml`. You need no wimboot and no BCD.
+
+```yaml
+name: My WinPE
+category: tools
+tags: [windows]
+arch: [bios, efi]
+secure_boot: true
+script: |
+  kernel ${server}/client/wimboot || goto failed
+  initrd {{.URL}}/boot.wim boot.wim || goto failed
+  boot || goto failed
+```
+
+An EFI program needs `arch: [efi]` and `script: chain {{.URL}}/tool.efi || goto failed`.
+
 ## Firmware updates
 
 Open **UEFI Shell** at the end of the page **Images** and drop the flash tool and the firmware there. Or copy them into
-`custom/uefi-shell/`, without folders and without spaces in the names. Pick **UEFI Shell** in the boot menu and start the tool:
+`custom/uefi-shell/`, without folders and without spaces in the names. A ZIP has a button **Unpack**. Pick **UEFI Shell** in the boot menu and start the tool:
 
 ```text
 Shell> fs0:

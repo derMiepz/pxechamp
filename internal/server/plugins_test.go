@@ -141,6 +141,15 @@ func TestPluginFaults(t *testing.T) {
 	}
 }
 
+// A script gets wimboot from the program, and what follows it in the menu never starts by itself.
+func TestPluginScript(t *testing.T) {
+	ts := newTestApp(t, &Entry{ID: "pe", Name: "PE", Always: true, Script: "kernel ${server}/client/wimboot\nboot || goto failed\n"})
+	if m := ts.menu(t); !strings.Contains(m, "/client/wimboot\nboot || goto failed\nimgfree\nchain --replace --autofree --timeout 10000 ${server}/boot.ipxe${own} || goto menu\n") {
+		t.Errorf("menu:\n%s", m)
+	}
+	ts.want(t, http.DefaultClient, "GET", "/client/wimboot", "", 200, string(embedded("windows/wimboot")))
+}
+
 // The labels of the menu itself are no ID.
 func TestMenuLabels(t *testing.T) {
 	ts := newTestApp(t, &Entry{ID: "x", Name: "x", Script: "exit"})
@@ -267,11 +276,11 @@ func TestSkill(t *testing.T) {
 
 	data := t.TempDir()
 	blocks := regexp.MustCompile("(?s)```yaml\n(.*?)```").FindAllStringSubmatch(s, -1)
-	if len(blocks) != 3 {
+	if len(blocks) != 4 {
 		t.Fatalf("%d examples", len(blocks))
 	}
 	guide, _ := os.ReadFile("guide/custom.md")
-	blocks = append(blocks, regexp.MustCompile("(?s)```yaml\n(.*?)```").FindStringSubmatch(string(guide)))
+	blocks = append(blocks, regexp.MustCompile("(?s)```yaml\n(.*?)```").FindAllStringSubmatch(string(guide), -1)...)
 	for i, b := range blocks {
 		id := string(rune('a' + i))
 		if strings.Contains(b[1], "extract:") {

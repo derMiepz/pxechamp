@@ -58,20 +58,45 @@ func cleanWebAddress(s string) (string, error) {
 	return s, nil
 }
 
+// paintAhead paints the picture for the machine at ip, which has just loaded the menu and asks for it next: that
+// takes a Raspberry Pi some tenths of a second.
+func (app *webApp) paintAhead(ip string) {
+	name, ahead := app.randomSplash(), make(chan []byte, 1)
+	app.clients.mu.Lock()
+	c := app.clients.at(ip)
+	if c == nil {
+		app.clients.mu.Unlock()
+		return
+	}
+	c.splash, c.ahead = name, ahead
+	mac := c.MAC
+	app.clients.mu.Unlock()
+	ahead <- app.paintMenu(name, mac)
+}
+
 // splashFor returns a picture for the boot menu of mac, with a QR code that opens its page. again: the one it had.
 func (app *webApp) splashFor(mac string, again bool) []byte {
 	name := app.randomSplash()
 	if mac = parseMAC(mac); mac == "" {
 		return app.splashFile(name)
 	}
+	var ahead chan []byte
 	app.clients.mu.Lock()
 	if c := app.clients.byMAC[mac]; c != nil {
-		if again && c.splash != "" {
+		ahead, c.ahead = c.ahead, nil
+		if (again || ahead != nil) && c.splash != "" {
 			name = c.splash
 		}
 		c.splash = name
 	}
 	app.clients.mu.Unlock()
+	if ahead != nil {
+		return <-ahead
+	}
+	return app.paintMenu(name, mac)
+}
+
+func (app *webApp) paintMenu(name, mac string) []byte {
 	pic := app.splashFile(name)
 	b, err := paint(pic, app.webURL()+"/clients/"+mac, false)
 	if err != nil {
