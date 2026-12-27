@@ -172,6 +172,7 @@ var isoSystems = []struct{ like, id string }{
 	{`rescuezilla`, "rescuezilla"},
 	{`opnsense`, "opnsense"},
 	{`freebsd`, "freebsd"},
+	{`freedos|fd\d+live`, "freedos"},
 	{`memtest|mt86plus`, "memtest"},
 	{`debian\b.*\b13\b`, "debian-trixie"},
 	{`debian\b.*\b12\b`, "debian-bookworm"},

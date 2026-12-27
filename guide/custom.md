@@ -51,4 +51,6 @@ FS0:\> AfuEfix64.efi BIOS.F39 /P
 
 - Wrong drive? `map -r` lists them all.
 - You cannot write to `fs0:`. If the tool has to, copy it to a USB stick first: `cp AfuEfix64.efi fs2:\`.
+- A flash tool for DOS? Put it on a USB stick with FAT and start **FreeDOS** on a machine with BIOS. Plug the stick in before. Your
+  disks and the stick are `C:`, `D:` and so on. The red error about the CD-ROM does not matter.
 - A `startup.nsh` runs by itself on every machine that opens the shell.

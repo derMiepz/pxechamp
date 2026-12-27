@@ -141,6 +141,7 @@ var bootCases = []bootCase{
 	{id: "proxmox-mail-gateway", bios: proxmoxFiles, uefi: proxmoxFiles, screen: proxmoxShown, memMiB: 8192},
 	{id: "proxmox-backup-server", bios: proxmoxFiles, uefi: proxmoxFiles, screen: proxmoxShown, memMiB: 8192},
 	{id: "freebsd", bios: []string{"freebsd.iso"}, uefi: []string{"freebsd.iso"}, sanboot: true, screen: freebsdShown},
+	{id: "freedos", bios: []string{"freedos.iso"}, sanboot: true, memMiB: 512},
 	{id: "opnsense", bios: []string{"opnsense.iso"}, uefi: []string{"opnsense.iso"}, sanboot: true},   // its login has no colours to look for
 	{id: "truenas", bios: truenasFiles, uefi: truenasFiles, screen: shows(85, 85, 255), memMiB: 8192}, // the title of its menu
 	{id: "opensuse-leap", bios: leapFiles, uefi: leapFiles, screen: shows(99, 187, 178)},              // the desktop of its live system, Agama itself needs the internet
@@ -242,6 +243,9 @@ func TestBoot(t *testing.T) {
 				t.Run(arch, func(t *testing.T) {
 					t.Parallel()
 					files := map[string][]string{"bios": c.bios, "uefi": c.uefi}[arch]
+					if files == nil && c.bios != nil {
+						t.Skip("only with BIOS")
+					}
 					platform := map[string]string{"bios": "pcbios", "uefi": "efi"}[arch]
 					items := menuItems(string(menu), platform)
 					down := slices.Index(items, c.id) - slices.Index(items, "local")

@@ -6,6 +6,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 ## Unreleased
 
 - **Kali Linux** is a new image: pick the graphical or the text installer.
+- **FreeDOS** is a new image for machines with BIOS: start a flash tool for DOS from a USB stick.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

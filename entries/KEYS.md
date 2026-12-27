@@ -60,7 +60,7 @@ Debian and Fedora.
 - **Slackware** signs only a list with MD5 sums, not the two files we take.
 - **OPNsense** has another key for each release, on the server of the images.
 - **openSUSE Tumbleweed**: a kind of signature (version 3) that the library does not read.
-- Not signed: Debian Forky and Sid (daily builds), the Debian images of Quick install, Fedora Rawhide, Memtest86+,
+- Not signed: Debian Forky and Sid (daily builds), the Debian images of Quick install, Fedora Rawhide, FreeDOS, Memtest86+,
   netboot.xyz, Nobara, Rescuezilla, ShredOS, SystemRescue with ZFS, Windows.
 
 Void and OpenBSD have another key for each release. The next one of OpenBSD is known half a year before, that of Void only

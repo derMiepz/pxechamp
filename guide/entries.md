@@ -44,6 +44,7 @@ What your machine needs for each image:
 | Tails | 8 GB | see [below](#tails) |
 | ShredOS | | Secure Boot off, see [below](#shredos) |
 | Hardware test | 3.5 GB | Secure Boot off, see [below](#hardware-test) |
+| FreeDOS | | only with BIOS, for [firmware updates](custom.md#firmware-updates). Its installer does not work here |
 | Memtest86+ | | Secure Boot off, runs until you press Esc |
 | netboot.xyz | | internet, Secure Boot off |
 | UEFI Shell | | Secure Boot off, for [firmware updates](custom.md#firmware-updates) |
