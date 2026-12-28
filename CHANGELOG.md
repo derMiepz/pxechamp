@@ -56,6 +56,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
   so after 2 minutes instead of 5.
+- Clonezilla updates again: its site lets no programs in any more, so the checksums come from another server of its makers.
 
 ## 0.1.0-beta.1 - 2026-12-27
 
