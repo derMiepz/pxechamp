@@ -62,8 +62,8 @@ var (
 func (app *webApp) winOffer(r *http.Request, o *installOffer) error {
 	mac, id := app.clients.windowsBoot(r.PostFormValue("boot"), remoteIP(r))
 	e := app.upd.entry(id)
-	if e == nil {
-		return errors.New("this is no Windows Setup that PXEChamp has started")
+	if e == nil || e.iso != nil { // an ISO of the user keeps the normal setup
+		return errors.New("this is no Windows Setup for Quick install")
 	}
 	m, err := app.share.medium(e.shareName(app.about.Data))
 	if err != nil {
@@ -84,7 +84,7 @@ func (app *webApp) winOffer(r *http.Request, o *installOffer) error {
 		if label == "" {
 			label = i.Name
 		}
-		o.Systems = append(o.Systems, menuItem{i.Name, label})
+		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
 		if o.Image == "" && (label == e.Name || i.Type == "Server") { // with a desktop
 			o.Image = i.Name
 		}
@@ -114,7 +114,7 @@ func (a *installAnswers) checkWindows(o installOffer) (errs fieldErrors) {
 		want(a.Disk == strings.Join(own.Disks, ", "), "image", "this answer file was changed meanwhile, reload this page")
 		return errs
 	}
-	want(slices.ContainsFunc(o.Systems, func(s menuItem) bool { return s.ID == a.Image }), "image", "pick a system")
+	want(slices.ContainsFunc(o.Systems, func(s installSystem) bool { return s.ID == a.Image }), "image", "pick a system")
 	want(slices.ContainsFunc(o.Disks, func(d installDisk) bool { return d.Name == a.Disk }), "disk", "pick a disk")
 	want(winHost.MatchString(a.Hostname) && strings.Trim(a.Hostname, "0123456789") != "", "hostname", "the name of the machine takes up to 15 letters, digits and -, and not only digits")
 	if o.Windows.Server {

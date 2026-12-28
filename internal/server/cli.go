@@ -130,7 +130,7 @@ func updateCmd(args []string) error {
 		}
 		ran++
 		if user == nil { // it is on, so it has systems
-			problems = append(problems, finding{"error", e.ID + ": it has no system, add one on the page Install of the web UI", ""})
+			problems = append(problems, finding{"error", e.ID + ": it has no system, add one on the page Quick install of the web UI", ""})
 			continue
 		}
 		id := user.ID // what is on: hwtest, when only that needs the files of systemrescue

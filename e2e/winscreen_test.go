@@ -25,7 +25,10 @@ func TestWindowsScreen(t *testing.T) {
 	seen = w.sees("console", seen)
 	menus := func() int { return logs.count(fetched(ip, "/client/next", "200")) }
 	before := menus()
-	w.tap(17, 25, 18, 22, 20, 23, 38, 57, 19, 18, 48, 24, 24, 20, 28) // wpeutil reboot
+	w.page("6", "windows=wpeutil setkeyboardlayout 0407:00000407\n") // a pasted text is right with any layout
+	w.page("6", "windows=rem zyZY-/@|\\~^ öß€é\n")
+	w.shot("pasted")
+	w.page("6", "windows=wpeutil reboot\n")
 	logs.waitN(t, "menu", before+1, 180*time.Second, fetched(ip, "/client/next", "200"))
 	for start := time.Now(); ; time.Sleep(time.Second) {
 		c := n.api(t, "GET", "/v1/machines", "")

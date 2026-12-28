@@ -1,0 +1,16 @@
+name: Kali Linux
+category: security
+tags: [linux]
+arch: [bios, efi]
+keys: [kali.asc]
+extract: [debian-installer/amd64/linux, debian-installer/amd64/initrd.gz]
+screen: graphical
+screen_net: true # as Debian
+boot:
+  kernel: debian-installer/amd64/linux
+  initrd: [debian-installer/amd64/initrd.gz]
+  cmdline: ip=dhcp vga=788 initrd=initrd.magic
+options:
+  - {name: Graphical installer, default: true}
+  - {name: Text installer, args: DEBIAN_FRONTEND=newt}
+  - {name: Rescue mode, args: rescue/enable=true}

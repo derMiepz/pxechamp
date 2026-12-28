@@ -45,23 +45,32 @@ func install(addr, boot string, command []string) {
 		}
 		defer res.Body.Close()
 		b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-		if err != nil || res.StatusCode != http.StatusOK {
+		switch {
+		case res.StatusCode == http.StatusForbidden:
 			return "refused", ""
+		case err != nil || res.StatusCode != http.StatusOK:
+			return "", ""
 		}
 		state, rest, _ = strings.Cut(string(b), "\n")
 		return strings.TrimPrefix(state, "state="), rest
 	}
 	all := func() string { return hex.EncodeToString([]byte(had)) }
-	hello := func() bool {
+	hello := func() string {
 		state, _ := tell(url.Values{"new": {"1"}, "boot": {boot}, "firmware": {firmware}, "disks": {all()}})
-		return state != "" && state != "refused"
+		return state
 	}
 	for known := false; ; time.Sleep(2 * time.Second) {
 		if setup.ended() {
 			return
 		}
 		if !known {
-			known = hello()
+			switch hello() {
+			case "":
+			case "refused": // not for this Windows
+				return
+			default:
+				known = true
+			}
 			continue
 		}
 		if at, has := progress(), disks(); at > idle || has != had { // somebody has clicked on in Setup

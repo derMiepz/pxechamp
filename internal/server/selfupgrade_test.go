@@ -17,9 +17,10 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
-func TestSelfUpgrade(t *testing.T) {
+// fakeReleases is a server with the release 1.2.0 of program and a key of its own. files are what it
+// has; sign signs its checksums.
+func fakeReleases(t *testing.T, program string) (name string, files map[string]string, sign func(by *openpgp.Entity), key, other *openpgp.Entity) {
 	oldKey, oldReleases := releaseKey, releases
-	t.Cleanup(func() { releaseKey, releases = oldKey, oldReleases })
 	newKey := func() (*openpgp.Entity, []byte) {
 		e, err := openpgp.NewEntity("throwaway", "", "", &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA})
 		if err != nil {
@@ -31,14 +32,12 @@ func TestSelfUpgrade(t *testing.T) {
 		w.Close()
 		return e, b.Bytes()
 	}
-	key, pub := newKey()
-	other, _ := newKey()
-	releaseKey = pub
+	key, releaseKey = newKey()
+	other, _ = newKey()
 
-	program := "#!/bin/sh\necho 1.2.0\n"
-	name := "pxechamp-1.2.0-linux-" + runtime.GOARCH
-	files := map[string]string{}
-	sign := func(by *openpgp.Entity) {
+	name = "pxechamp-1.2.0-linux-" + runtime.GOARCH
+	files = map[string]string{"/download/v1.2.0/" + name: program}
+	sign = func(by *openpgp.Entity) {
 		files["/latest/download/SHA256SUMS"] = fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(program)), name)
 		var sig bytes.Buffer
 		if err := openpgp.ArmoredDetachSign(&sig, by, strings.NewReader(files["/latest/download/SHA256SUMS"]), nil); err != nil {
@@ -53,8 +52,14 @@ func TestSelfUpgrade(t *testing.T) {
 		}
 		http.NotFound(w, r)
 	}))
-	defer s.Close()
 	releases = s.URL
+	t.Cleanup(func() { s.Close(); releaseKey, releases = oldKey, oldReleases })
+	return name, files, sign, key, other
+}
+
+func TestSelfUpgrade(t *testing.T) {
+	program := "#!/bin/sh\necho 1.2.0\n"
+	name, files, sign, key, other := fakeReleases(t, program)
 
 	sign(other)
 	if _, _, _, err := newestRelease(); err == nil || !strings.Contains(err.Error(), "wrong signature") {
@@ -72,7 +77,7 @@ func TestSelfUpgrade(t *testing.T) {
 
 	exe := filepath.Join(t.TempDir(), "pxechamp")
 	os.WriteFile(exe, []byte("old"), 0o755)
-	url := s.URL + "/download/v1.2.0/" + name
+	url := releases + "/download/v1.2.0/" + name
 	is := func(file, want string) {
 		t.Helper()
 		if b, _ := os.ReadFile(file); string(b) != want {

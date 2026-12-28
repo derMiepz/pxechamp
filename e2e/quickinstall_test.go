@@ -637,19 +637,94 @@ func TestQuickInstallWeb(t *testing.T) {
 	}
 }
 
+// TestQuickInstallWhole writes Home Assistant OS to a disk, which asks only for that one: not with BIOS or
+// Secure Boot, and with UEFI to its page in the browser, also after the next start through the menu.
+func TestQuickInstallWhole(t *testing.T) {
+	image := filepath.Join(cacheDir, "disk/homeassistant.img.xz")
+	if _, err := os.Stat(image); err != nil {
+		t.Skip(err) // haos_generic-x86-64-VERSION.img.xz of github.com/home-assistant/operating-system
+	}
+	n := quickInstallNet(t)
+	logs, api := n.quickInstall(t)
+	if err := os.Symlink(image, n.path("data/entries/quick-install/current/homeassistant.img.xz")); err != nil {
+		t.Fatal(err)
+	}
+	api(t, "PUT", "/entries/quick-install", `{"picked":["home-assistant-os"]}`)
+	for _, arch := range []string{"bios", "secure", "uefi"} {
+		t.Run(arch, func(t *testing.T) {
+			disk := n.path(arch + ".disk")
+			if err := exec.Command("truncate", "-s", "32G", disk).Run(); err != nil {
+				t.Fatal(err)
+			}
+			defer exec.Command("sudo", "rm", "-f", disk).Run()
+			hw := []string{"-device", "nvme,drive=d,serial=e2e,bootindex=2", "-drive", "file=" + disk + ",format=raw,if=none,id=d,cache=unsafe", "-cpu", "host", "-smp", "2"}
+			if arch != "bios" {
+				hw = append(hw, n.secureVM(t, "whole-"+arch, arch == "secure")...)
+			}
+			vm, ip := n.clientHW(t, arch != "bios", 4096, "e1000e", hw...)
+			mac, menu := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load()), fetched(ip, "/client/next", "200")
+			logs.wait(t, "menu", 180*time.Second, menu)
+			api(t, "PUT", "/v1/machines/"+mac, `{"next":"quick-install"}`)
+			n.monitor(t, vm, "system_reset")
+			n.installState(t, vm, mac, "waiting", 180*time.Second)
+			time.Sleep(6 * time.Second) // the driver of the disk may come later
+			n.screendump(t, vm, vm+"-overview")
+			start, menus := time.Now(), logs.count(menu)
+			n.sendkeys(t, vm, "ret")
+			if arch != "uefi" {
+				got := n.installState(t, vm, mac, "failed", 30*time.Second)
+				if want := map[string]string{"bios": "needs UEFI", "secure": "Secure Boot"}[arch]; !strings.Contains(got, want) {
+					t.Errorf("not %s: %s", want, got)
+				}
+				n.screendump(t, vm, vm+"-refused")
+				return
+			}
+			n.installState(t, vm, mac, "writing", 120*time.Second)
+			n.screendump(t, vm, vm+"-writing")
+			n.installState(t, vm, mac, "done", 400*time.Second)
+			t.Logf("installed after %s", time.Since(start).Round(time.Second))
+			page := func() {
+				t.Helper()
+				for {
+					out, err := exec.Command("sudo", "ip", "netns", "exec", ns+"-router", "curl", "-sSL", "-m", "5", "http://"+ip).CombinedOutput()
+					if err == nil && strings.Contains(string(out), "Home Assistant") {
+						break
+					}
+					if time.Since(start) > 15*time.Minute {
+						t.Fatalf("no page: %v %s, screen: %s", err, out, n.screendump(t, vm, vm+"-nopage"))
+					}
+					time.Sleep(3 * time.Second)
+				}
+				t.Logf("its page after %s, screen: %s", time.Since(start).Round(time.Second), n.screendump(t, vm, vm+"-page"))
+			}
+			page()
+			if vars, _ := os.ReadFile(n.path("whole-uefi.vars")); !strings.Contains(string(vars), "h\x00o\x00m\x00e\x00a\x00s\x00s\x00i\x00s\x00t\x00a\x00n\x00t\x00") {
+				t.Error("no boot entry")
+			}
+			time.Sleep(30 * time.Second) // it writes at its first start
+			start = time.Now()
+			n.monitor(t, vm, "system_reset")
+			logs.waitN(t, "the menu, before the disk", menus+2, 120*time.Second, menu)
+			time.Sleep(20 * time.Second) // until the network is gone
+			page()
+		})
+	}
+}
+
 // TestQuickInstallScripts installs with post-install scripts from the web UI: the lists of two cloud-configs
 // add up with ours, of a single value the first one counts, and neither broken YAML nor a script that
-// fails keeps the others or the login away. Then from the keyboard, with those that are always on.
+// fails keeps the others or the login away. They get the variables, and nothing of
+// those stays. Then from the keyboard, with those that are always on.
 func TestQuickInstallScripts(t *testing.T) {
 	n := quickInstallNet(t)
 	logs, api := n.quickInstall(t)
 	api(t, "PUT", "/entries/quick-install", `{"picked":["debian-13","almalinux-10"]}`)
 	for _, s := range []struct{ name, kind, text string }{
 		{"broken", "cloud-init", "#cloud-config\npackages: [x\n"},
-		{"one", "cloud-init", "#cloud-config\n# ä\nusers: [{name: second}]\npackages: [tmux]\ntimezone: Asia/Tokyo\nwrite_files:\n  - {path: /etc/one, content: one}\nruncmd:\n  - echo run1 $(id -un) >>/ran\n"},
+		{"one", "cloud-init", "#cloud-config\n# ä\nusers: [{name: second}]\npackages: [tmux]\ntimezone: Asia/Tokyo\nwrite_files:\n  - {path: /etc/one, content: one}\nbootcmd:\n  - echo $DISTRO >/boot-vars\nruncmd:\n  - echo run1 $(id -un) >>/ran\n  - echo $PKG_MANAGER >/run-vars\n"},
 		{"fails", "script", "#!/bin/sh\necho fails >>/ran\necho to the log\nexit 3\n"},
 		{"two", "cloud-init", "#cloud-config\npackages: [git]\ntimezone: America/New_York\nwrite_files:\n  - {path: /etc/two, content: two}\nruncmd:\n  - echo run2 >>/ran\n"},
-		{"works", "script", "#!/bin/sh\necho wörtlich $(cat /etc/one) $(cat /etc/two) >>/ran\n"},
+		{"works", "script", "#!/bin/sh\necho wörtlich $(cat /etc/one) $(cat /etc/two) >>/ran\necho $DISTRO $DISTRO_VERSION $PKG_MANAGER $INSTALL_USER $INSTALL_HOSTNAME $PXECHAMP_URL >/vars\n"},
 		{"left out", "script", "#!/bin/sh\necho left out >>/ran\n"},
 	} {
 		api(t, "POST", "/install/scripts", fmt.Sprintf(`{"name":%q,"type":%q,"text":%q,"always":%v}`, s.name, s.kind, s.text, s.name != "left out"))
@@ -674,7 +749,7 @@ func TestQuickInstallScripts(t *testing.T) {
 	for i, c := range []struct {
 		name, image, vendor string
 		keyboard            bool
-	}{{"debian", "debian-13", "PXEChamp", false}, {"almalinux", "almalinux-10", "QEMU", false}, {"keyboard", "debian-13", "PXEChamp", true}} {
+	}{{"debian", "debian-13", "PXEChamp", false}, {"almalinux", "almalinux-10", "QEMU", false}, {"keyboard", "almalinux-10", "PXEChamp", true}} { // the keyboard: the system installed last
 		t.Run(c.name, func(t *testing.T) {
 			vm, mac, disk := "TestQuickInstallScripts-"+c.name, fmt.Sprintf("52:54:00:99:00:3%d", i), n.path(c.name)
 			if err := exec.Command("truncate", "-s", "20G", disk).Run(); err != nil {
@@ -728,10 +803,14 @@ func TestQuickInstallScripts(t *testing.T) {
 			}
 			logs.waitN(t, "restart", menus+1, 60*time.Second, menu)
 			got := n.waitLogin(t, vm, ip, who)
+			distro, version, _ := strings.Cut(c.image, "-")
+			manager := map[string]string{"debian": "apt", "almalinux": "dnf"}[distro]
+			vars := fmt.Sprintf("%s %s %s %s %s %s $(hostname) http://10.99.0.2:7930", distro, manager, distro, version, manager, who.user)
 			own, err := n.ssh(ip, who, "echo ran=$(cat /ran); echo second=$(id second >/dev/null 2>&1 && echo yes); echo zone=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||'); "+
+				"echo vars=$(cat /boot-vars /run-vars /vars); [ \"$(echo $(cat /boot-vars /run-vars /vars))\" = \""+vars+"\" ] && [ ! -e /etc/systemd/system/cloud-.service.d ] && echo vars=right; "+
 				"echo "+who.password+" | sudo -S sh -c 'cloud-init status --long; grep \"to the log\" /var/log/cloud-init-output.log; sed -n \"/cloud_final_modules/,\\$ p\" /etc/cloud/cloud.cfg; cat /var/lib/cloud/instance/scripts/runcmd /var/lib/cloud/instance/cloud-config.txt; grep -i warn /var/log/cloud-init.log' 2>&1")
 			t.Logf("%v\n%s\n%s", err, got, own)
-			if !strings.HasPrefix(own, want) || !strings.Contains(got, "root=yes") || !strings.Contains(own, "\nto the log\n") || !regexp.MustCompile(`packages:\n- tmux\n- git\n`).MatchString(own) {
+			if !strings.HasPrefix(own, want) || !strings.Contains(got, "root=yes") || !strings.Contains(own, "\nto the log\n") || !strings.Contains(own, "\nvars=right\n") || !regexp.MustCompile(`packages:\n- tmux\n- git\n`).MatchString(own) {
 				t.Errorf("not %q", want)
 			}
 		})

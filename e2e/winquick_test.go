@@ -21,6 +21,7 @@ func TestWindowsQuick(t *testing.T) {
 	}{
 		{"win11", win11, "Windows 11 Pro", "champ", true, true},
 		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
+		{"win10", win10, "Windows 10 Pro", "champ", true, false},
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

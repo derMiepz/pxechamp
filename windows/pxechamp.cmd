@@ -35,6 +35,5 @@ for /f "tokens=6,7 delims=\" %%a in ('reg query %pci% /s /f CC_0200 /d ^| find "
   reg query "%pci%\%%a\%%b" /v Service >nul 2>&1 || (set none=1& echo Windows has no driver for this network card: PCI\%%a)
 )
 if not defined none goto :eof
-echo Put its driver for this Windows, a folder with .inf, .sys and .cat files, into the folder
-echo drivers in the data directory of PXEChamp, and start this machine again.
+echo Add its driver in the web UI of PXEChamp, Images, Windows drivers, and start this machine again.
 echo More about it: the page Windows in the guide of PXEChamp.

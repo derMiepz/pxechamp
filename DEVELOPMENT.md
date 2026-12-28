@@ -18,7 +18,7 @@ sudo build/pxechamp serve
 ```
 
 serves on the interface of the default route and on port 7930, and keeps its data in `/var/lib/pxechamp`.
-The log shows the setup code for the web UI.
+The log has a link to set the password of the web UI.
 
 ## Where things are
 
@@ -34,6 +34,8 @@ are inside the program: `entries` with the images, `web` with the web UI, and so
   no PXE unless `--interface` is given, and a dev page in the web UI.
 - `ipxe/build.sh` rebuilds the iPXE binaries (Docker).
 - `scripts/demo.sh` builds a demo of the web UI as static files, see [web/demo](web/demo/README.md).
+- `scripts/keyboards.py` makes the table of what each key types in the
+  keyboard layouts anew, for the button **Paste** (needs libxkbcommon0 and xkb-data).
 - `scripts/oui.sh` makes the list of the makers of network cards anew, from a
   Debian package (see `internal/oui/README.md`).
 - `go run ./tools/licences` lists the Go modules and their licences anew, after a change of `go.mod`.

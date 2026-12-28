@@ -43,7 +43,17 @@ function resolve(picked) {
       add("rocky-" + v, r[1], rocky + r[0].match(/\((.*)\)/)[1], {sha256: r[2]});
     }
   }
-  const newestDate = dates.map(d => d.slice(0, 8)).sort().pop();
+  let newestDate = dates.map(d => d.slice(0, 8)).sort().pop();
+
+  // The version that Home Assistant names for a PC: the newest release may have files only for other machines.
+  if (picked.includes("homeassistant.img.xz")) {
+    const v = JSON.parse(http.get("https://version.home-assistant.io/stable.json")).hassos["generic-x86-64"];
+    const release = "https://github.com/home-assistant/operating-system/releases/download/" + v + "/", file = "haos_generic-x86-64-" + v + ".img.xz";
+    dates.push(v);
+    newestDate = newestDate || v;
+    files.push({name: "homeassistant.img.xz", url: release + file,
+      sha256: http.get(release + "SHA256SUMS").match("([0-9a-f]{64})  " + file + "\n")[1]});
+  }
 
   // The shim of the Debian installer, for Secure Boot. InRelease is signed, and has the checksum of each list.
   const debian = "https://deb.debian.org/debian/";

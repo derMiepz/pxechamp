@@ -96,7 +96,7 @@ func (c *console) event(what byte, a, b int) error {
 func (c *console) input(b []byte) error {
 	var m []byte
 	for ; len(b) >= 5; b = b[5:] {
-		if strings.IndexByte("kpbw", b[0]) < 0 {
+		if strings.IndexByte("kpbwu", b[0]) < 0 {
 			return errors.New("no such event")
 		}
 		m = append(append(m, 0xfe), b[:5]...)

@@ -90,6 +90,19 @@ func frame(rows map[uint16]string) []byte {
 	return b
 }
 
+// A graphical screen that reads the console, as that of the Debian installer, takes characters.
+func TestChars(t *testing.T) {
+	c := &console{scr: newScreen(4, 2)}
+	c.scr.linux = &linuxState{}
+	for graphics, want := range []linuxState{{}, {Graphics: true}, {Graphics: true, Chars: true}} {
+		b := frame(nil)
+		b[2] = byte(graphics)
+		if err := c.readFrame(bytes.NewReader(b)); err != nil || c.scr.linux.Graphics != want.Graphics || c.scr.linux.Chars != want.Chars {
+			t.Errorf("%d: %v %+v", graphics, err, c.scr.linux)
+		}
+	}
+}
+
 // The yellow of the console is gold in Quick install, and only there.
 func TestGold(t *testing.T) {
 	b := bytes.ReplaceAll(frame(map[uint16]string{0: "x"}), []byte{0, 0, 7}, []byte{0, 0, 6})
@@ -169,7 +182,7 @@ func TestLinuxScreen(t *testing.T) {
 	}
 	none("an image that can not show it")
 	tool := ts.app.upd.entry("tool")
-	tool.Screen, tool.ScreenArgs = "yes", "fb=false"
+	tool.Screen, tool.ScreenArgs, tool.ScreenNet = "yes", "fb=false", true
 
 	// boot returns the token and the key of PXEChamp in the file for the machine
 	boot := func() (string, ssh.PublicKey) {
@@ -198,7 +211,7 @@ func TestLinuxScreen(t *testing.T) {
 		ts.want(t, c, "GET", "/api/v1/machines", "", 200, want)
 	}
 	token, own := boot()
-	awaits(`"seen":false,"here":false}`)
+	awaits(`"seen":false,"here":false,"soon":true}`)
 	ts.want(t, http.DefaultClient, "GET", "/client/linux?token="+token+"x", "", 403, "")
 	ts.want(t, http.DefaultClient, "GET", "/client/linux", "", 403, "")
 	cl, _ := ts.app.clients.whose(token)
@@ -218,7 +231,7 @@ func TestLinuxScreen(t *testing.T) {
 
 	ws, shows := ts.watch(t, c, path+"/screen")
 	shows("Grüß")
-	awaits(`"seen":true,"here":true}`)
+	awaits(`"seen":true,"here":true,"soon":true}`)
 	conn.Write(frame(map[uint16]string{1: "b"}))
 	shows(`170mb"],"x":0,"y":1`)                                        // the cursor
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"screen":false`) // not in the menu

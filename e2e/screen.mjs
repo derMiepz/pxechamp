@@ -1,8 +1,9 @@
 // The screen of a machine as its page gets it, unpacked by the code of the page: node screen.mjs COOKIES MAC SECONDS
 // [KEY...] prints what came within SECONDS as JSON; it presses the keys (codes of Linux, 42+68: together; X,Y: a click
-// there, 0 to 1) after 2 seconds. SECONDS "end": until the screen of iPXE is gone, at most a minute.
+// there, 0 to 1; de=TEXT: what Paste types for that layout, windows=TEXT) after 2 seconds. SECONDS "end": until the screen of iPXE is gone, at most a minute.
 import fs from 'node:fs';
 import { paint } from '../web/src/lib/tiles.js';
+import { characters, typist } from '../web/src/lib/typing.js';
 
 // cookies: the file of curl
 export function open(cookies, mac, onmessage) {
@@ -36,6 +37,8 @@ if (process.argv[1].endsWith('screen.mjs')) {
 	});
 	ws.onopen = () => {
 		const press = (k) => {
+			const [, layout, text] = k.match(/^([a-z]+)=(.*)$/s) ?? [];
+			if (layout) return [...text].forEach((c, i) => setTimeout(() => input(...(layout === 'windows' ? characters : typist(layout))(c).map((e) => [e.t, e.a, e.b])), 30 * i));
 			const [x, y] = k.split(',').map((v) => Math.round(v * 65535)), codes = k.split('+').map(Number);
 			if (k.includes(',')) input(['p', x, y], ['b', 0, 1], ['b', 0, 0]);
 			else input(...codes.map((c) => ['k', c, 1])), input(...codes.reverse().map((c) => ['k', c, 0]));

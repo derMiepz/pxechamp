@@ -14,6 +14,7 @@ and newer, for 64 bits. The setup asks for the edition.
 
 - Windows 10 and 11: pick "I don't have a product key", then **Pro**.
 - The machine restarts during the setup. Do not touch the boot menu then, it goes on by itself.
+- Want Server Core? Pick an edition without "(Desktop Experience)".
 - Windows Server runs for 180 days. Do you have a key? Then run this in Windows:
 
   ```text
@@ -32,7 +33,8 @@ Your own `autounattend.xml`: add it on the page **Install**, then pick it as **S
 Windows does not know every network card. If yours is missing, the setup shows a black window with its hardware ID:
 
 1. Search for the ID in the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com) and download the driver.
-2. Unpack it with `cabextract` into its own folder in `/var/lib/pxechamp/drivers/`. An installer (`.exe`) does not work.
+2. Drop it on the page **Images**, **Windows drivers**, and click **Unpack**. A `.zip` or a folder works, too, an installer
+   (`.exe`) does not.
 3. Restart the machine.
 
 Windows before 11 24H2 and Server 2025 has these drivers only during the setup. Install them again afterwards.

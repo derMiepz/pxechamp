@@ -82,6 +82,7 @@ var (
 		"gparted":             {enter: "(?i)<ok>|which language|which mode", chords: [][]int{{68}}, disk: "64M"},
 		"rescuezilla":         {ready: shows(52, 82, 120), chords: [][]int{{15}}, disk: "64M"},
 		"grml":                {text: "(?i)quick ?config|grml", keys: down, disk: "64M"},
+		"kali":                {ready: kaliShown, chords: [][]int{{108}}},
 		"parrot":              {ready: parrotShown, chords: [][]int{{28}}},
 		"truenas":             {text: "(?i)install/upgrade|console setup", keys: down},
 		"zfsbootmenu":         {text: "(?i)zfsbootmenu|zfs:|zpool|~ #|pool", keys: "x", disk: "64M"},
@@ -848,13 +849,15 @@ func TestNight(t *testing.T) {
 	switch {
 	case c.Option == "text-installer" && c.Image == "opensuse-tumbleweed":
 		r.im = nightImage{text: `(?i)license agreement|\[ *Next *\]`, keys: "\t"}
+	case c.Option == "text-installer" && c.Image == "kali":
+		r.im = debianNight
 	case c.Option == "text-installer":
 		r.im = anacondaText
 	case c.Option == "terminal-installer":
 		r.im = nightImage{text: "(?i)end user license|I agree", keys: "\t", disk: "20G"}
 	case c.Option == "ask-for-language-and-keyboard": // it draws its questions itself, the page has no text of them
 		r.im = nightImage{text: ".", disk: "64M"}
-	case c.Option == "rescue-mode" && strings.HasPrefix(c.Image, "debian"):
+	case c.Option == "rescue-mode" && (strings.HasPrefix(c.Image, "debian") || c.Image == "kali"):
 	case c.Option == "rescue-mode":
 		r.im = nightImage{text: `1\) Continue`, keys: "x"}
 	}

@@ -26,6 +26,8 @@ Here you see what the machine shows. Click it and use your keyboard and mouse. S
 - **1** to **6** switch the console, like Alt+F1 to Alt+F6.
 - **Upload files** copies files to the machine, or drop them on its screen: they land on the desktop, or in `/root`. A restart
   deletes them.
+- **Paste** types your text on the machine, Ctrl+Shift+V does it too. On a desktop, pick the keyboard layout that is set there.
+- To copy from a text console, mark the text and press Ctrl+C.
 - On a phone: tap the screen to type. Not possible on a desktop yet.
 - Everybody with the PXEChamp password can watch and type here. You can turn it off in the settings: **Screen of Linux and
   Windows Setup**.
@@ -44,7 +46,7 @@ You can also scan the QR code in the boot menu to open this page on your phone.
 ssh -p 2222 NAME:PASSWORD@PXECHAMP
 ```
 
-The password changes with every boot. Your SSH keys from the page **Install** work too.
+The password changes with every boot. Your SSH keys from the page **Quick install** work too.
 
 ## Reboot
 
@@ -58,3 +60,5 @@ the system really came up.
 **Hardware** shows what is in the machine. Start the image **Hardware test** once to see it, **Info only** skips the test.
 
 **Log** helps when something fails. Logs of installers can contain passwords.
+
+**History** lists the starts before. Click one to see its log.

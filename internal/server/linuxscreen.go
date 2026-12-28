@@ -44,6 +44,7 @@ const (
 type linuxState struct {
 	TTY      int       `json:"tty"`
 	Graphics bool      `json:"graphics"`
+	Chars    bool      `json:"chars,omitempty"`   // graphical, but it takes characters as a text console does
 	Login    *sshLogin `json:"login,omitempty"`   // from one's own terminal
 	Problem  string    `json:"problem,omitempty"` // why there is no picture
 	Windows  bool      `json:"windows,omitempty"` // it is Windows Setup: the picture, mouse and keys, nothing else
@@ -62,6 +63,7 @@ type pass struct {
 	HostKey  string
 	Windows  bool   // it is for Windows Setup
 	Entry    string // the image
+	Soon     bool   // our program lends the image a network, so its screen comes at once
 }
 
 // sshKeyFile gives the key in a file of the data directory: that for the logins to the watchers, or the
@@ -114,7 +116,7 @@ func (app *webApp) watchLine(c *client, id string, t target) string {
 		return ""
 	}
 	password, _ := app.randomPassword() // "" = no login from a terminal
-	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Entry: e.ID}
+	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Entry: e.ID, Soon: e.ScreenNet}
 	return "set watch 1\nset watchargs " + e.ScreenArgs + "\n"
 }
 
@@ -396,14 +398,14 @@ func (c *console) readFrame(r io.Reader) error {
 	defer c.mu.Unlock()
 	s, l := c.scr, c.scr.linux
 	l.seen = time.Now()
-	if len(b) == 0 && l.TTY == int(f.TTY) && l.Graphics == (f.Graphics != 0) && s.x == int(f.X) && s.y == int(f.Y) {
+	if len(b) == 0 && l.TTY == int(f.TTY) && l.Graphics == (f.Graphics != 0) && l.Chars == (f.Graphics == 2) && s.x == int(f.X) && s.y == int(f.Y) {
 		return nil
 	}
 	if s.cols != int(f.Cols) || len(s.cells) != int(f.Lines) {
 		s.cols, s.cells = int(f.Cols), make([][]cell, f.Lines)
 		s.clear()
 	}
-	l.TTY, l.Graphics, s.x, s.y = int(f.TTY), f.Graphics != 0, int(f.X), int(f.Y)
+	l.TTY, l.Graphics, l.Chars, s.x, s.y = int(f.TTY), f.Graphics != 0, f.Graphics == 2, int(f.X), int(f.Y)
 	colors := vgaColors
 	if l.gold {
 		colors[6], colors[14] = "232;176;32", "232;176;32"

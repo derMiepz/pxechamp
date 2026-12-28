@@ -1,22 +1,31 @@
 #!/bin/sh
 # Makes the programs in entries/start-system from the GRUB and the shim of Debian: our own GRUB, with
 # grub.cfg inside (start.efi, start.0), and a disk with the signed ones for Secure Boot, unchanged
-# (secure.img). Needs Docker.
+# (secure.img). Needs Docker. One module, net, is built from the source with start-system.patch.
 # Run it after every change of the .cfg files there. For a newer GRUB: another SNAPSHOT, and the
 # versions in scripts/sources.sh.
 set -e
 SNAPSHOT=20261220T000000Z
 cd "$(dirname "$0")/../entries/start-system"
-docker run --rm -i --platform linux/amd64 -v "$PWD:/out" -e SNAPSHOT=$SNAPSHOT -e "OWNER=$(id -u):$(id -g)" debian:trixie-slim sh -e <<'END'
+docker run --rm -i --platform linux/amd64 -v "$PWD:/out" -v "$PWD/../../scripts/start-system.patch:/net.patch:ro" -e SNAPSHOT=$SNAPSHOT -e "OWNER=$(id -u):$(id -g)" debian:trixie-slim sh -e <<'END'
 rm /etc/apt/sources.list.d/*
 echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/$SNAPSHOT forky main" >/etc/apt/sources.list
+sed 's/^deb /deb-src /' /etc/apt/sources.list >/etc/apt/sources.list.d/source.list
 echo 'Acquire::Retries "5";' >/etc/apt/apt.conf.d/retries
 apt-get -qq update
 cd /tmp
 apt-get -qq -o APT::Sandbox::User=root download grub2-common grub-common grub-efi-amd64-bin grub-efi-amd64-signed grub-pc-bin shim-signed
 for f in *.deb; do dpkg -x "$f" x; done
-apt-get -qq install -y --no-install-recommends binutils liblzma5 libdevmapper1.02.1 mtools >/dev/null 2>&1
+apt-get -qq install -y --no-install-recommends binutils liblzma5 libdevmapper1.02.1 mtools \
+	dpkg-dev gcc libc6-dev make bison flex gawk python3 autoconf automake autopoint gettext pkg-config patch >/dev/null 2>&1
 grub=/tmp/x/usr/lib/grub
+apt-get -qq -o APT::Sandbox::User=root source grub2 >/dev/null 2>&1
+(
+	cd grub2-*/
+	patch -p1 </net.patch
+	{ ./autogen.sh && ./configure --with-platform=efi --target=x86_64 --disable-werror && make -C grub-core -j4 net.mod; } >/tmp/log 2>&1 || { tail -n 30 /tmp/log; exit 1; }
+	cp grub-core/net.mod $grub/x86_64-efi/
+)
 bin=/tmp/x/usr/bin
 $bin/grub-script-check /out/grub.cfg
 $bin/grub-script-check /out/kernels.cfg

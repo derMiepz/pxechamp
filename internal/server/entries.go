@@ -93,7 +93,11 @@ type Option struct {
 	// their files.
 	File string `yaml:"file"`
 	Size int64  `yaml:"size"`
+	Page string `yaml:"page"` // where the new system goes on in the browser
 }
+
+// whole tells whether the system is a whole disk, which Quick install writes as it is, without questions about it.
+func (o Option) whole() bool { return strings.HasSuffix(o.File, ".img.xz") }
 
 // id is the name as a part of URLs and iPXE labels: "Rescue mode" is rescue-mode.
 func (o Option) id() string {
@@ -347,6 +351,10 @@ func (e *Entry) checkOptions() error {
 	return nil
 }
 
+// afterScript: an EFI program can end. Then the menu starts anew, as the program may have left the screen in
+// text mode. Without this iPXE would go on with the next image in the menu.
+const afterScript = "imgfree\nchain --replace --autofree --timeout 10000 ${server}/boot.ipxe${own} || goto menu\n"
+
 // ipxe returns the iPXE lines that boot the entry from url (where its files are served),
 // with args appended to the kernel command line. A download without progress for a minute
 // fails, so that a dead connection ends in the menu and not in a client that waits forever.
@@ -354,7 +362,7 @@ func (e *Entry) ipxe(url, args string) (string, error) {
 	if e.iso != nil {
 		url += "/" + e.iso.stamp()
 	}
-	text := e.Script
+	text := strings.TrimSpace(e.Script) + "\n" + afterScript
 	if e.Boot != nil {
 		watch, end, net := " ", "", ""
 		if e.ScreenNet {

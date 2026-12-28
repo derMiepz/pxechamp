@@ -1,6 +1,7 @@
 package server
 
 import (
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -11,6 +12,13 @@ import (
 
 // validFile is a name that iPXE takes as one word, and FAT too.
 var validFile = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._+-]*$`)
+
+// loadCustom gets the list of files when the shell starts, not with the menu: that may have been on the screen for long.
+const loadCustom = "chain --autofree --timeout 10000 ${server}/client/uefi-shell || prompt --timeout 10000 Your files did not load, press any key to go on without them ||\n"
+
+func (app *webApp) handleShellList(w http.ResponseWriter, r *http.Request) {
+	io.WriteString(w, "#!ipxe\n"+customFiles(app.about.Data, app.net.Load().base, "uefi-shell"))
+}
 
 // customFiles returns the iPXE lines that load the files of DATA/custom/ID/, no folders, links or
 // hidden files. One that does not load is named on the screen, and the rest goes on.

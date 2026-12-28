@@ -120,6 +120,26 @@ func TestSplashCode(t *testing.T) {
 	}
 }
 
+// The picture is painted when the machine loads the menu, and used once.
+func TestPaintAhead(t *testing.T) {
+	ts := newTestApp(t)
+	ts.app.setSplash([]string{"Champ"})
+	ts.next(t, mac1, "efi")
+	want := ts.get(t, "/splash.png?mac="+mac1)
+	c := ts.app.clients.byMAC[mac1]
+	ts.app.paintAhead(c.IP)
+	if c.ahead == nil {
+		t.Fatal("nothing painted")
+	}
+	ts.app.setSplash([]string{"Midnight"})
+	if ts.get(t, "/splash.png?mac="+mac1) != want || c.ahead != nil {
+		t.Error("not the picture that was painted")
+	}
+	if ts.get(t, "/splash.png?mac="+mac1) == want {
+		t.Error("used twice")
+	}
+}
+
 // Pixie stands above the logo while an image loads, on the picture that the menu had, and her stars go
 // up to the QR code, but not onto its card.
 func TestLoading(t *testing.T) {

@@ -161,7 +161,7 @@
 	});
 
 	let card = $state();
-	// where the QR code at the machine and the page Install lead
+	// where the QR code at the machine and the page Quick install lead
 	const linked = $derived(page.url.hash === '#quick-install');
 
 	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));
@@ -222,7 +222,8 @@
 	// an answer file of one's own says itself which disks it erases
 	const files = $derived((windows && offer.defaults.answer_files) || []);
 	const own = $derived(files.find((f) => `file:${f.id}` === form?.image));
-	const system = $derived(own?.name ?? offer?.systems.find((s) => s.id === form.image)?.label);
+	const picking = $derived(offer?.systems.find((s) => s.id === form.image));
+	const system = $derived(own?.name ?? picking?.label);
 	const disk = $derived(own ? { name: own.disks.join(', '), has: offer.disks.filter((d) => own.disks.includes(d.name)).flatMap((d) => d.has) } : offer?.disks.find((d) => d.name === form.disk));
 	const gb = (n) => `${Math.round(n / 1e9)} GB`;
 	const keymaps = $derived(keymapItems(offer?.keymaps ?? []));
@@ -239,7 +240,7 @@
 			return {
 				system: { label: 'Answer file', value: own.name, note: own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk', ask: 'What to install', fields: ['image'] }
 			};
-		return {
+		const all = {
 			system: { label: 'System', value: system ?? 'Pick one', ask: 'What to install', fields: ['image'] },
 			disk: {
 				label: 'Disk',
@@ -269,6 +270,7 @@
 				scripts: { label: 'Scripts', value: listed(scriptsOn), ask: 'Post-install scripts', fields: ['scripts'] }
 			})
 		};
+		return picking?.whole ? { system: all.system, disk: all.disk } : all;
 	});
 	const half = $derived(Math.ceil(Object.keys(lines).length / 2)); // the rows of each column
 	const errorOf = (id) => fieldsOf(id).map((f) => (id === asked ? before : errors)[f]).find(Boolean);
@@ -339,7 +341,7 @@
 			card?.querySelector('[data-refused]')?.focus();
 		} else if (confirm) {
 			status = { ...status, state: 'answered' };
-			if (!own && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
+			if (!own && !picking.whole && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
 		} else {
 			review = true;
 			armed = false;
@@ -431,6 +433,8 @@
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>
 		{#if secret}
 			<Card.Description>Note down the password: it is shown only here, until you leave this page.</Card.Description>
+		{:else if status.page}
+			<Card.Description>In a few minutes, go on at <a href={status.page} target="_blank" rel="noreferrer" class="text-foreground underline">{status.page.replace('http://', '')}</a></Card.Description>
 		{:else if !status.user}
 			<Card.Description>If the machine shows a password, note it down and press Enter there.</Card.Description>
 		{/if}
@@ -439,7 +443,7 @@
 		<dl class="divide-y">
 			{#if secret}{@render login()}{/if}
 			{@render row('Name', status.hostname)}
-			{@render row('Address', status.address || 'From DHCP, the login screen shows it')}
+			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : 'From DHCP, the login screen shows it'))}
 			{#if networkLate(c)}
 				{@render row('Boot order', NETWORK_FIRST)}
 			{/if}
@@ -484,7 +488,7 @@
 			<!-- the row of Install, as high: nothing moves, and Keep is where Install was -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<div bind:this={last} role="group" aria-labelledby="last-question" class="flex w-full items-center gap-2" onmousedown={(ev) => armed || ev.preventDefault()}>
-				<p id="last-question" class="min-w-0 flex-1 text-sm leading-tight font-medium break-words sm:text-right {disk.has.length ? 'text-destructive' : ''}">{own && !own.disks.length ? 'Start Windows Setup' : `${disk.has.length ? 'Erase' : 'Install on'} ${disk.name}`} in {c.name || c.hostname || offer.machine || mac}?{#if windows}<span class="text-muted-foreground block font-normal">You accept the license terms of Microsoft.</span>{/if}</p>
+				<p id="last-question" class="min-w-0 flex-1 text-sm leading-tight font-medium break-words sm:text-right {disk.has.length ? 'text-destructive' : ''}">{own && !own.disks.length ? 'Start Windows Setup' : `${disk.has.length ? 'Erase' : 'Install on'} ${disk.name}`} in {c.name || c.hostname || offer.machine || mac}?{#if windows}<span class="text-muted-foreground block font-normal">You accept the <a class="underline" href="https://www.microsoft.com/useterms" target="_blank" rel="noreferrer">license terms of Microsoft</a>.</span>{/if}</p>
 				<Button variant={disk.has.length ? 'destructive' : 'default'} size="lg" class="min-w-18 max-sm:h-12" disabled={!armed} loading={busy} onclick={() => send(true)}>{disk.has.length ? 'Erase' : 'Install'}</Button>
 				<Button data-keep variant="outline" size="lg" class="min-w-18 max-sm:h-12" disabled={busy} onclick={() => armed && leaveQuestion()}>{disk.has.length ? 'Keep' : 'Back'}</Button>
 			</div>

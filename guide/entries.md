@@ -39,10 +39,12 @@ What your machine needs for each image:
 | Clonezilla | | |
 | GParted Live, Grml | 2 GB | |
 | ZFSBootMenu | | Secure Boot off |
+| Kali Linux | 2 GB | internet, Secure Boot off |
 | Parrot Security | 10 GB, better 12 | Secure Boot off, no password, press Enter to log in |
 | Tails | 8 GB | see [below](#tails) |
 | ShredOS | | Secure Boot off, see [below](#shredos) |
 | Hardware test | 3.5 GB | Secure Boot off, see [below](#hardware-test) |
+| FreeDOS | | only with BIOS, for [firmware updates](custom.md#firmware-updates). Its installer does not work here |
 | Memtest86+ | | Secure Boot off, runs until you press Esc |
 | netboot.xyz | | internet, Secure Boot off |
 | UEFI Shell | | Secure Boot off, for [firmware updates](custom.md#firmware-updates) |
@@ -75,7 +77,7 @@ the first FAT or Windows partition it finds.
 ## Hardware test
 
 Tests CPU and RAM under full load and reads the health of the disks. Your disks stay as they are. At the end it says PASS or
-FAIL. If the machine freezes or restarts, it has failed.
+FAIL. If the machine freezes or restarts, it has failed. The page of the machine shows the last 5 under **Hardware tests**.
 
 Run it again with `hwtest 60`, for 60 minutes. Memtest86+ tests the RAM more thoroughly.
 

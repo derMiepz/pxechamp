@@ -1,8 +1,8 @@
 # Quick install
 
-Installs Debian, Ubuntu Server, AlmaLinux or Rocky Linux in about 20 seconds.
+Installs Debian, Ubuntu Server, AlmaLinux or Rocky Linux in about 20 seconds, and Home Assistant OS in about a minute.
 
-1. Open **Install** in the web UI and add a system.
+1. Open **Quick install** in the web UI and add a system.
 2. Restart the machine and pick **Quick install** in the boot menu, or set it as the [next boot](clients.md#next-boot).
 3. Press Enter at the machine. Or scan the QR code and click **Install**.
 
@@ -12,9 +12,15 @@ You get a random password unless you set one. It is shown only once.
 
 The machine needs 2 GB of RAM. AlmaLinux 10 and Rocky Linux 10 also need a CPU from about 2013 or newer.
 
+## Home Assistant OS
+
+It only asks for the disk. When the machine has restarted, open `http://homeassistant.local`.
+
+It needs UEFI, and Secure Boot turned off.
+
 ## Defaults
 
-Set your user, password, keyboard and SSH keys once under **Install**, and every installation uses them.
+Set your user, password, keyboard and SSH keys once under **Quick install**, and every installation uses them.
 
 Passwords go to the machine unencrypted, also with HTTPS. For the time zone, PXEChamp asks `get.geojs.io` on the internet.
 
@@ -36,6 +42,25 @@ packages: [tmux, git]
 runcmd:
   - [systemctl, enable, --now, fstrim.timer]
 ```
+
+A script for all systems uses the variables:
+
+```sh
+#!/bin/sh
+[ $PKG_MANAGER = dnf ] || apt-get update
+$PKG_MANAGER install -y git
+```
+
+| Variable | Example |
+|---|---|
+| `DISTRO` | `debian`, `ubuntu`, `almalinux`, `rocky` |
+| `DISTRO_VERSION` | `13`, `testing`, `sid`, `26.04`, `10` |
+| `PKG_MANAGER` | `apt`, `dnf` |
+| `INSTALL_USER` | `champ` |
+| `INSTALL_HOSTNAME` | `debian-3f2a` |
+| `PXECHAMP_URL` | `http://192.168.1.5:7930` |
+
+In a cloud-config they work in `runcmd` and `bootcmd`.
 
 Turn on **Always on** to run a script every time. The others you tick on the page of the machine.
 

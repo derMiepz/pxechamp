@@ -5,6 +5,35 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+- **Paste** or Ctrl+Shift+V on the **Screen** of a machine types your text
+  there. On a desktop, pick the keyboard layout that is set there.
+- **Start a broken system** now shows its menu on PCs without HTTP boot in the firmware, too.
+- **Kali Linux** is a new image: pick the graphical or the text installer.
+- **FreeDOS** is a new image for machines with BIOS: start a flash tool for DOS from a USB stick.
+- **Your own Windows drivers:** open **Images**, **Windows drivers** and drop
+  the `.cab` of the network card that Windows does not know.
+- The boot menu comes up faster on UEFI machines.
+- **Set up with one click:** open the link from `docker logs pxechamp` or
+  `sudo journalctl -u pxechamp` and set your password. No code to type.
+- **Run it in the background:** `sudo pxechamp serve --daemon` for the single
+  program, `sudo pxechamp stop` ends it.
+- **Upgrade in the browser:** a dot on the gear shows that a new version is
+  out. Open the settings and click **Upgrade**, or copy the command for apt,
+  dnf or Docker. You can turn the daily look at GitHub off there.
+- **Hardware tests:** the page of a machine shows the last 5, and what got
+  worse since the test before.
+- **Logs of earlier starts:** click a start in the **History** of a machine to
+  see what happened. The settings say how long logs are kept,
+  and show the log of the server.
+- **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#not-a-linux).
+- One script for all systems: [post-install scripts](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts)
+  get variables such as `$DISTRO` and `$PKG_MANAGER`.
+- **Home Assistant OS on a mini PC:** add it under **Quick install**, start Quick install on the machine and pick the disk.
+  Then open `http://homeassistant.local`. It needs UEFI with Secure Boot off.
+- **Ctrl+S** saves a script while you edit it.
+- **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
+- **Quick install** has its own name in the web UI now, with a lightning bolt. The page was called Install before.
+
 ## 0.1.0-beta.1 - 2026-12-27
 
 The first release. PXEChamp installs any PC over the network, right from

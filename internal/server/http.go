@@ -40,6 +40,9 @@ func ready() {
 	if exe, err := os.Executable(); err == nil {
 		os.Remove(exe + ".old")
 	}
+	if os.Getenv(upgradeEnv) == "new" {
+		os.Unsetenv(upgradeEnv)
+	}
 	if c, err := net.Dial("unixgram", os.Getenv("NOTIFY_SOCKET")); err == nil {
 		c.Write([]byte("READY=1"))
 		c.Close()
@@ -84,6 +87,7 @@ func handler(app *webApp) http.Handler {
 		}
 		w.Write(b.Bytes())
 		app.clients.noteMenu(remoteIP(r))
+		go app.paintAhead(remoteIP(r))
 	})
 	mux.HandleFunc("GET /splash.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")
@@ -125,7 +129,11 @@ func handler(app *webApp) http.Handler {
 			dir = windowsFS{app, e.shareName(data), app.oldWindows(e)}
 		}
 		if id == "start-system" {
-			dir = grubFS{dir, app.net.Load().base, r.URL.Query().Get("net")}
+			machine := r.URL.Query().Get("net")
+			if app.clients.startAlone(remoteIP(r)) {
+				machine = ""
+			}
+			dir = grubFS{dir, app.net.Load().base, machine}
 		}
 		if e.iso != nil && !e.Windows && e.ownFile(name) == nil {
 			var err error
@@ -158,6 +166,10 @@ func handler(app *webApp) http.Handler {
 	mux.HandleFunc("POST /client/key", app.handleHasKey)
 	mux.HandleFunc("GET /client/pxechamp.cer", app.handleCert)
 	mux.HandleFunc("GET /client/mmx64.efi", app.handleMokManager)
+	mux.HandleFunc("GET /client/uefi-shell", app.handleShellList)
+	mux.HandleFunc("GET /client/wimboot", func(w http.ResponseWriter, r *http.Request) { // for a Windows PE of the user
+		http.ServeFileFS(w, r, embeddedFiles, "windows/wimboot")
+	})
 	mux.HandleFunc("GET /custom/uefi-shell/{file}", app.handleShellFile)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := getSetting(app.db, "admin_hash"); err != nil {
