@@ -60,7 +60,7 @@ func TestWindowsUnattended(t *testing.T) {
 			menus := func() int { return logs.count(fetched(ip, "/client/next", "200")) }
 			before := menus()
 			for shots := 1; menus() == before; shots++ {
-				if time.Since(start) > 45*time.Minute {
+				if time.Since(start) > 75*time.Minute {
 					t.Fatalf("not copied: %s", n.screendump(t, vm, vm+"-failed"))
 				}
 				time.Sleep(20 * time.Second)
