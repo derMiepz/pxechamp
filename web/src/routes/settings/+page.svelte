@@ -123,7 +123,8 @@
 	// --- splash pictures ---
 	let fileInput = $state(null);
 	let uploading = $state(false);
-	let confirmDelete = $state(null);
+	let picture = $state(''); // the one to delete
+	let deletingPicture = $state(false);
 	// the server refuses to turn off the last one, run() shows why
 	const setPicture = (name, on) => run(() => api.put(`/splash/${encodeURIComponent(name)}`, { on }));
 	const onlyOn = (name) => data.splash.every((p) => p.on === (p.name === name));
@@ -133,10 +134,6 @@
 		e.target.value = '';
 		uploading = false;
 	}
-	const deletePicture = (name) => {
-		confirmDelete = null;
-		run(() => api.del(`/splash/${encodeURIComponent(name)}`), `${name} deleted`);
-	};
 
 	// --- password ---
 	let pw = $state({ current: '', password: '', again: '' });
@@ -427,7 +424,7 @@
 						{#if p.built_in}
 							<Badge variant="secondary">Built-in</Badge>
 						{:else}
-							<Button variant="ghost" size="icon-sm" title="Delete" aria-label="Delete {p.name}" onclick={() => (confirmDelete = p.name)}>
+							<Button variant="ghost" size="icon-sm" title="Delete" aria-label="Delete {p.name}" onclick={() => ((picture = p.name), (deletingPicture = true))}>
 								<TrashIcon />
 							</Button>
 						{/if}
@@ -438,20 +435,9 @@
 	</Card.Content>
 </Card.Root>
 
-<AlertDialog.Root bind:open={() => !!confirmDelete, (o) => !o && (confirmDelete = null)}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>Delete {confirmDelete}?</AlertDialog.Title>
-			<AlertDialog.Description>
-				{onlyOn(confirmDelete) ? 'The file is deleted from the server, and Midnight shows instead.' : 'The file is deleted from the server.'}
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>Keep</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" onclick={() => deletePicture(confirmDelete)}><TrashIcon /> Delete</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<ConfirmDialog bind:open={deletingPicture} title="Delete {picture}?" onconfirm={() => run(() => api.del(`/splash/${encodeURIComponent(picture)}`), `${picture} deleted`)}>
+	Deletes the file from the server.{onlyOn(picture) ? ' Midnight shows instead.' : ''}
+</ConfirmDialog>
 
 <Card.Root>
 	<Card.Header>
