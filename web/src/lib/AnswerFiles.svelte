@@ -56,7 +56,7 @@
 <Card.Root>
 	<Card.Header>
 		<Card.Title>Your own answer files</Card.Title>
-		<Card.Description>Optional: your own autounattend.xml. Start a Windows with Unattended, then pick the file as System on the page of the machine.</Card.Description>
+		<Card.Description>Optional: your own autounattend.xml.</Card.Description>
 		{#if files.length}<Card.Action>{@render addButton()}</Card.Action>{/if}
 	</Card.Header>
 	<Card.Content>

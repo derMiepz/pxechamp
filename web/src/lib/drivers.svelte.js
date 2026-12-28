@@ -49,23 +49,3 @@ export function addFiles(files) {
 export function addFolder(files) {
 	if (files.length) add([folder(files[0].webkitRelativePath.split('/')[0], files.map((f) => [f.webkitRelativePath.split('/').slice(1).join('/'), f]))]);
 }
-
-// dropped: files, and folders with all that is in there
-export async function addDropped(files, entries) {
-	const dirs = entries.filter((e) => e?.isDirectory);
-	const single = files.filter((f) => !dirs.some((d) => d.name === f.name));
-	if (single.length) addFiles(single);
-	for (const dir of dirs) add([folder(dir.name, await read(dir, ''))]);
-}
-
-async function read(dir, path) {
-	const reader = dir.createReader(), files = [];
-	for (;;) {
-		const some = await new Promise((resolve, reject) => reader.readEntries(resolve, reject)); // not all at once
-		if (!some.length) return files;
-		for (const e of some) {
-			if (e.isDirectory) files.push(...(await read(e, path + e.name + '/')));
-			else files.push([path + e.name, await new Promise((resolve, reject) => e.file(resolve, reject))]);
-		}
-	}
-}

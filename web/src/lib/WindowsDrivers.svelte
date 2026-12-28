@@ -1,13 +1,10 @@
 <script>
-	// Drivers for Windows, from drivers in the data directory.
+	// Drivers for Windows, from drivers in the data directory: a card of the page Windows.
 	import { api } from '#lib/api.js';
 	import { data, run } from '#lib/store.svelte.js';
 	import { bytes } from '#lib/format.js';
-	import { addDropped, addFiles, addFolder, cancelUpload, drivers, loadDrivers, uploads } from '#lib/drivers.svelte.js';
-	import BackLink from '#lib/BackLink.svelte';
+	import { addFiles, addFolder, cancelUpload, drivers, loadDrivers, uploads } from '#lib/drivers.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-	import EntryIcon from '#lib/EntryIcon.svelte';
-	import FileDrop from '#lib/FileDrop.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import UploadRow from '#lib/UploadRow.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -46,8 +43,6 @@
 	const classes = { net: 'Network card', 'wi-fi': 'Wi-Fi', scsiadapter: 'Disk controller', hdc: 'Disk controller', display: 'Graphics', media: 'Sound', system: 'Chipset', usb: 'USB', bluetooth: 'Bluetooth' };
 	const what = (d) => [classes[d.class.toLowerCase()] ?? d.class, d.provider, d.version, d.date, d.windows && `${d.windows} and newer`, d.devices > 1 && `fits ${d.devices} models`].filter(Boolean).join(' · ');
 </script>
-
-<svelte:head><title>Windows drivers · PXEChamp</title></svelte:head>
 
 {#snippet facts(d)}
 	{#if d.problem}<span class="text-warning">{d.problem}</span>{' · '}{/if}{what(d)}
@@ -88,11 +83,9 @@
 {/snippet}
 
 {#if data.loaded && drivers.packs}
-	<BackLink href="/images">Images</BackLink>
-
 	<Card.Root>
 		<Card.Header>
-			<Card.Title class="flex min-w-0 items-center gap-2 text-xl"><EntryIcon e={{ id: 'windows-drivers' }} class="text-muted-foreground size-6 shrink-0" /> Windows drivers</Card.Title>
+			<Card.Title>Drivers</Card.Title>
 			<Card.Description>For all Windows images and ISOs. Before Windows 11 24H2 and Server 2025 only drivers of network cards work, and only during the setup.</Card.Description>
 			<Card.Action class="flex gap-2">
 				<Button variant="outline" class="max-sm:hidden" onclick={() => folderInput.click()}><FolderIcon /> Add folder</Button>
@@ -108,7 +101,7 @@
 					{#each yours.filter((p) => !uploads.some((u) => u.name === p.name)) as p (p.name)}{@render row(p)}{/each}
 				</Item.Group>
 			{:else}
-				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">Drop a .cab or .zip here, or a folder with the .inf, .sys and .cat files of a driver.</p>
+				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">A .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
 			{/if}
 			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}
@@ -118,7 +111,6 @@
 		</Card.Content>
 	</Card.Root>
 
-	<FileDrop text="Drop the driver here" onfiles={addDropped} />
 	<ConfirmDialog bind:open={deleting} title="Delete {pack?.name}?" onconfirm={remove}>Deletes it from the server.</ConfirmDialog>
 	<ConfirmDialog bind:open={unpacking} title="Unpack {pack?.name}?" confirm="Unpack" keep="Not now" variant="default" Icon={PackageOpenIcon} onconfirm={unpack}>It has {count(pack?.found ?? 0)}. Windows cannot read archives.</ConfirmDialog>
 {/if}

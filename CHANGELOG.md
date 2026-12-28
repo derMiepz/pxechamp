@@ -15,7 +15,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - New image: FreeDOS, for flash tools that need DOS. Only with BIOS. Drop your files on its page, and they are there in DOS, no USB
   stick needed.
 - Your own ISO can be a FreeBSD or an OPNsense, too.
-- Images, Windows drivers: a page for your own drivers. Drop a .cab, a .zip or a folder. It shows what each driver is for, and why
+- Images, Windows: your own drivers. Add a .cab, a .zip or a folder. It shows what each driver is for, and why
   Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
   the server paints that picture as soon as a machine loads the menu.
@@ -49,7 +49,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Quick install: the page of a machine says which post-install scripts failed, with their output.
 - Windows 11 Pro, 10 Pro and Server 2025 have two choices in the boot menu and as next boot: **Setup** and **Unattended**.
   Unattended installs Windows by itself after a click on the page of the machine. The ID of the image alone still starts the setup.
-- Images, Windows Unattended: a page for your own `autounattend.xml`.
+- Images, Windows: your own `autounattend.xml`, and defaults for Unattended.
 - The page **Clients** is called **Machines** now. Its addresses and the API stay. Buttons say **Delete** instead of **Remove**.
 - The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says

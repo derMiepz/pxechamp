@@ -25,8 +25,8 @@ Pick Windows 11, 10 or Server 2025 in the boot menu, then **Unattended**.
 
 - Answer once on the page of the machine: disk, name, user, password. Come back to the finished desktop.
 - **It erases the disk** that you pick. It asks first.
-- Your own `autounattend.xml` works, too: **Images**, **Windows Unattended**.
-- Your network card is unknown to Windows? Drop its `.cab` on **Images**, **Windows drivers**.
+- Your own `autounattend.xml` works, too: **Images**, **Windows**.
+- Your network card is unknown to Windows? Add its `.cab` under **Images**, **Windows**.
 
 ### 💿 New images
 
