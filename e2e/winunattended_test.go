@@ -146,6 +146,63 @@ func TestWindowsChoices(t *testing.T) {
 	}
 }
 
+// TestWindowsReboot presses Reboot in Windows Setup, while Windows Unattended waits, and while it writes: each time the
+// machine is back in the menu within a minute and starts its next boot.
+func TestWindowsReboot(t *testing.T) {
+	n, logs := newWindows(t, server2025)
+	id, _, _ := strings.Cut(server2025, "/")
+	vm, ip := n.clientHW(t, true, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, n.sataDisk(t)...)...)
+	mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
+	menu := fetched(ip, "/client/next", "200")
+	next := func(what string) { n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+"/"+what+`"}`) }
+	reboot := func(when string) {
+		t.Helper()
+		t.Logf("%s: %s", when, n.screendump(t, vm, vm+"-"+when))
+		before, start := logs.count(menu), time.Now()
+		n.api(t, "POST", "/v1/machines/"+mac+"/restart", "")
+		if s := n.api(t, "GET", "/v1/machines", ""); !strings.Contains(s, `"restart":"network"`) || strings.Contains(s, `"install"`) {
+			t.Errorf("%s, right after it: %s", when, s)
+		}
+		logs.waitN(t, "menu", before+1, time.Minute, menu)
+		t.Logf("%s: in the menu after %s", when, time.Since(start).Round(time.Second))
+		if s := n.api(t, "GET", "/install/"+mac, ""); !strings.Contains(s, `"state":"none"`) {
+			t.Errorf("%s, in the menu: %s", when, s)
+		}
+	}
+	setup := func() {
+		t.Helper()
+		for start := time.Now(); !strings.Contains(n.api(t, "GET", "/v1/machines", ""), `"setup":true`); time.Sleep(time.Second) {
+			if time.Since(start) > 10*time.Minute {
+				t.Fatalf("Windows Setup is not connected: %s", n.screendump(t, vm, vm+"-failed"))
+			}
+		}
+	}
+	logs.wait(t, "menu", 180*time.Second, menu)
+	next("setup")
+	n.monitor(t, vm, "system_reset")
+	setup()
+	n.waitScreen(t, vm, 180*time.Second, setupShown)
+	next("unattended")
+	reboot("setup")
+	setup()
+	n.installState(t, vm, mac, "waiting", 6*time.Minute)
+	next("unattended")
+	reboot("waiting")
+	setup()
+	offer := n.installState(t, vm, mac, "waiting", 6*time.Minute)
+	run := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)
+	n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"Windows Server 2025 SERVERSTANDARDCORE","disk":"Disk 0","hostname":"winbox","user":"Administrator","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`,
+		run[1], regexp.MustCompile(randomPassword).FindString(offer)))
+	n.installState(t, vm, mac, "writing", 3*time.Minute)
+	time.Sleep(2 * time.Minute) // it copies
+	next("setup")
+	reboot("writing")
+	setup()
+	if s := n.api(t, "GET", "/v1/machines", ""); !strings.Contains(s, " · Setup") || strings.Contains(s, `"install"`) {
+		t.Errorf("Setup after all that: %s", s)
+	}
+}
+
 // screendumpSoft: a VM that is off has no screen.
 func (n *testnet) screendumpSoft(vm string) string {
 	if err := exec.Command("sudo", "test", "-S", n.path(vm+".mon")).Run(); err != nil {

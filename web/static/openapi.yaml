@@ -99,8 +99,8 @@ paths:
       operationId: restartMachine
       summary: Restart a machine
       description: |
-        Only while a Linux started by PXEChamp runs there (`awaits.here` is true), or Start a broken system asks what to start (`found.state` is `menu`). **What is not saved is lost, and an installation breaks off.**
-        While Quick install runs, a token gets a 409. Needs a control token.
+        Only while a Linux started by PXEChamp runs there (`awaits.here` is true), or Windows Setup (`awaits.setup`), or Start a broken system asks what to start (`found.state` is `menu`). **What is not saved is lost, and an installation breaks off.**
+        While Quick install or Windows Unattended runs, a token gets a 409. Needs a control token.
       parameters: [{$ref: "#/components/parameters/mac"}]
       responses:
         "204": {description: It restarts}
@@ -290,6 +290,7 @@ components:
             seen: {type: boolean, description: It was connected once, example: true}
             here: {type: boolean, description: "A Linux is connected now, so it can be restarted", example: true}
             windows: {type: boolean, description: It is Windows Setup, example: false}
+            setup: {type: boolean, description: "Windows Setup is connected now, so it can be restarted", example: false}
             restart: {type: string, description: "It restarts: from the network, or in the order of its firmware (order)", example: network}
             soon: {type: boolean, description: "Its screen comes as soon as it has started, not only once it has its own network", example: true}
         found:

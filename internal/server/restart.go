@@ -11,7 +11,7 @@ import (
 )
 
 // Restarting a machine, so that it boots what is picked next: one whose Linux shows its screen (restart in watcher.c),
-// or whose GRUB asks what to start (startsystem.go).
+// or that is in Windows Setup (watcher/windows/restart.go), or whose GRUB asks what to start (startsystem.go).
 
 // restart returns what decides where the machine boots from then: "network", or "order", that of its firmware.
 func (c *console) restart() (string, error) {
@@ -43,13 +43,14 @@ func (app *webApp) handleRestart(w http.ResponseWriter, r *http.Request) {
 	under := cl != nil && cl.restart != "" && time.Since(cl.since) < 5*time.Minute // as long as the page waits
 	grub := cl != nil && cl.found != nil && cl.found.State == "menu"
 	cs.mu.Unlock()
-	if !grub && !under && (c == nil || c.scr.linux.Windows) {
-		problem(w, http.StatusNotFound, "there is no Linux that shows its screen")
+	if !grub && !under && c == nil {
+		problem(w, http.StatusNotFound, "there is no Linux and no Windows Setup that shows its screen")
 		return
 	}
 	// the web UI asks before it breaks off an installation, a script can't answer
 	if i := app.installs.now(mac); !grub && i != nil && tokenName(r) != "" && !slices.Contains([]string{"waiting", "done", "failed"}, i.State) {
-		problem(w, http.StatusConflict, "Quick install runs on this machine, reboot it in the web UI")
+		what := map[bool]string{true: "Windows Unattended", false: "Quick install"}[i.Unattended]
+		problem(w, http.StatusConflict, what+" runs on this machine, reboot it in the web UI")
 		return
 	}
 	if under {
@@ -57,12 +58,17 @@ func (app *webApp) handleRestart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	boots, source, err := "order", "MENU", error(nil)
+	windows := !grub && c.scr.linux.Windows
 	if !grub {
 		source = "LINUX"
 		boots, err = c.restart()
 	}
 	if err != nil {
 		slog.Error("restart", "mac", mac, "err", err)
+		if windows && strings.HasPrefix(err.Error(), "ssh: command") { // the program refuses it
+			problem(w, http.StatusBadGateway, "Windows Setup was started before the update of PXEChamp, reboot it at the machine")
+			return
+		}
 		problem(w, http.StatusBadGateway, "the machine does not answer, reboot it there")
 		return
 	}
@@ -79,12 +85,15 @@ func (app *webApp) handleRestart(w http.ResponseWriter, r *http.Request) {
 		if grub { // it asks once a second
 			cs.finds(cl, &found{State: "reboots", Systems: []string{}}, 5*time.Minute)
 		}
-		cl.restart, cl.since, cl.rebooted = boots, time.Now(), time.Time{}
+		cl.restart, cl.since, cl.rebooted, cl.installer = boots, time.Now(), time.Time{}, time.Time{}
 		if tokenName(r) == "" {
 			cl.rebooted = time.Now()
 		}
 		cl.restarted = cs.note(cl, source, text, false)
 	}
 	cs.mu.Unlock()
+	if windows {
+		app.installs.cutOff(mac)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }

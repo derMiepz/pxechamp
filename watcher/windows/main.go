@@ -2,7 +2,7 @@
 
 // The screen of Windows Setup in the web UI: pxechamp.cmd starts this program in WinPE. It connects to PXEChamp as
 // watcher.c does for a Linux and is the SSH server on that connection, for PXEChamp alone. All it can do is send
-// the picture of the desktop and take mouse and keys: no shell, no files. It ends with WinPE. As
+// the picture of the desktop, take mouse and keys, and restart the machine: no shell, no files. It ends with WinPE. As
 // "pxechamp-screen.exe ask" and "pxechamp-screen.exe setup PROGRAM" it is Windows Unattended (install.go).
 package main
 
@@ -110,9 +110,13 @@ func serve(conn net.Conn, config *ssh.ServerConfig) {
 		}
 		go func() {
 			for r := range reqs {
-				r.Reply(r.Type == "shell", nil)
+				again := r.Type == "exec" && string(r.Payload[min(4, len(r.Payload)):]) == "restart" // its length comes first
+				r.Reply(r.Type == "shell" || again, nil)
 				if r.Type == "shell" {
 					go stream(ch)
+				} else if again {
+					fmt.Fprintf(ch, "restart %s\n", bootNext())
+					restart()
 				} else if r.Type == "exec" {
 					ch.Close()
 				}

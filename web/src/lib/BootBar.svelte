@@ -24,7 +24,7 @@
 		starting = false;
 	}
 
-	// a Linux runs there: it reboots, after a question
+	// a Linux or Windows Setup runs there: it reboots, after a question
 	let asking = $state(false);
 	const writes = $derived(['started', 'loading', 'writing'].includes(c.install?.state));
 	const reboot = () => (onpress(), run(() => api.post(`/v1/machines/${c.mac}/restart`), `${name} reboots`));
@@ -53,14 +53,16 @@
 			: 'No answer yet. In its BIOS setup turn on Wake-on-LAN and turn off ErP.'
 	);
 
-	const linux = $derived(!!c.awaits?.here || rebooting);
+	const linux = $derived(!!c.awaits?.here || !!c.awaits?.setup || rebooting);
 	const grub = $derived(c.found?.state === 'menu' || c.found?.state === 'reboots'); // nothing is lost there, so no question
 	const can = $derived(linux || grub || starting || (c.screen && !!c.next));
 </script>
 
 <ConfirmDialog bind:open={asking} title="Reboot {name}?" confirm="Reboot" keep="Cancel" Icon={RotateIcon} onconfirm={reboot} onCloseAutoFocus={(ev) => back() && ev.preventDefault()}>
 	{#if writes}
-		<strong class="text-destructive block pb-2">{installName(c)} is writing to its disk right now. Nothing on that disk will start after this.</strong>
+		<strong class="text-destructive block pb-2">{c.install.unattended ? c.last.label : installName(c)} is writing to its disk right now. Nothing on that disk will start after this.</strong>
+	{:else if c.awaits?.setup && !c.install}
+		<strong class="text-destructive block pb-2">Does it copy files already? Then nothing on that disk will start after this.</strong>
 	{/if}
 	{c.last?.label ?? 'A Linux'} runs there. What is not saved is lost, and an installation breaks off.
 	After that {c.next ? `${c.next.label} starts` : 'the boot menu waits for you'}{c.arch === 'bios' ? ', unless the machine starts from its disk first' : ''}.

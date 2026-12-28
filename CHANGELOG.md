@@ -50,6 +50,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Windows 11 Pro, 10 Pro and Server 2025 have two choices in the boot menu and as next boot: **Setup** and **Unattended**.
   Unattended installs Windows by itself after a click on the page of the machine. The ID of the image alone still starts the setup.
 - Images, Windows: your own `autounattend.xml`, and defaults for Unattended.
+- **Reboot** on the page of a machine also works while Windows Setup runs.
+- Images, Windows Unattended: a page for your own `autounattend.xml`.
 - The page **Clients** is called **Machines** now. Its addresses and the API stay. Buttons say **Delete** instead of **Remove**.
 - The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says

@@ -656,6 +656,7 @@ type awaitJSON struct {
 	Here  bool       `json:"here"` // a Linux is connected now
 	// Windows: it is Windows Setup, whose screen is gone for good after its restart
 	Windows bool `json:"windows,omitempty"`
+	Setup   bool `json:"setup,omitempty"` // that one is connected now
 	// Restart: it restarts, asked for here. "network", or "order": its firmware decides what it boots from
 	Restart string `json:"restart,omitempty"`
 	Soon    bool   `json:"soon,omitempty"` // its screen comes as soon as it has started
@@ -692,7 +693,7 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 				since = c.LastAt
 			}
 			o := cs.consoles.get(c.MAC)
-			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, c.restart, p.Soon}
+			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, o != nil && o.scr.linux != nil && p.Windows, c.restart, p.Soon}
 		}
 		if c.Next != "" {
 			id := app.startID(c.Next)
