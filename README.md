@@ -106,7 +106,7 @@ sudo ./pxechamp serve
 
 ## 💿 Included images
 
-| | |
+| Category | Images |
 |---|---|
 | **Linux servers** | Debian (12, 13, testing, sid), Ubuntu Server (22.04, 24.04, 26.04 LTS and the newest), AlmaLinux (8, 9, 10), Rocky Linux (8, 9, 10), Oracle Linux 10, Proxmox VE, Proxmox Backup Server, Proxmox Mail Gateway, Proxmox Datacenter Manager, TrueNAS |
 | **Linux desktops** | Ubuntu Desktop (26.04 LTS and the newest), Linux Mint, Fedora (also Rawhide), openSUSE (Leap, Tumbleweed), KDE neon, CachyOS, EndeavourOS, Manjaro, Bazzite, Nobara, Omarchy |
