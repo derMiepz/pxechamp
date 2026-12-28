@@ -15,4 +15,3 @@ options:
   - {name: 20 min, args: hwtest.minutes=20, default: true} # autorun has the same default
   - {name: 1 h, args: hwtest.minutes=60}
   - {name: 8 h, args: hwtest.minutes=480}
-  - {name: Info only, args: hwtest.minutes=0}

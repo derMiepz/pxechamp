@@ -267,14 +267,9 @@ send_reports() {
 }
 
 minutes=${1:-$(grep -oP '(^|\s)hwtest\.minutes=\K\S+' /proc/cmdline | tail -n 1)}
-[[ $minutes =~ ^(0|[1-9][0-9]{0,4})$ ]] || minutes=20
+[[ $minutes =~ ^[1-9][0-9]{0,4}$ ]] || minutes=20
 info=$(hardware)
 send_info() { [[ $server && $mac ]] && curl -sf -m 5 --retry 20 --retry-delay 3 --retry-all-errors --data-binary "mac $mac"$'\n'"$info" "$server/client/hardware"; }
-if ((minutes == 0)); then # only the hardware, no test
-	printf '\e[H\e[2J \e[1mPXEChamp hardware info\e[0m\n\n%s\n\n' "$info"
-	if send_info; then echo " It is on the page of this machine now."; else echo " PXEChamp does not answer: hwtest 0 tries again."; fi
-	exit
-fi
 send_info </dev/null &>/dev/null &
 disown $!
 read -r total free < <(awk '/^MemTotal/ {t = $2} /^MemAvailable/ {f = $2} END {print int(t / 1024), int(f / 1024)}' /proc/meminfo)

@@ -106,7 +106,7 @@ export class Machine {
 	remember() {
 		if (this.last) this.boots = [{ ...this.last }, ...this.boots].slice(0, 100);
 	}
-	// what the hardware test and Quick install read
+	// what the hardware test, Quick install and hwinfo read
 	readHardware() {
 		const rows = { CPU: ['Demo CPU, 4 cores, 8 threads'], RAM: ['16 GB, 1 of 2 slots used'], 'RAM slots': ['DIMM 1: 16 GB DDR4 3200 MT/s', 'DIMM 2: empty'], Disks: this.disks.map((d) => `${d.name}: ${d.model}`), Graphics: ['Demo graphics'], Network: [`eno1: ${this.mac}`], Mainboard: [this.model], BIOS: ['1.0, 2026-01-15'], 'Secure Boot': ['off'], TPM: ['2.0'] };
 		this.hardware = { at: now(), rows: Object.entries(rows).flatMap(([label, values]) => values.map((value) => ({ label, value }))) };
@@ -144,7 +144,7 @@ export class Machine {
 			}
 			this.last.result = 'loading';
 			const quick = entry.files === 'quick-install'; // or Home Assistant OS
-			if (quick) this.install = { state: 'starting', percent: 0, began: Date.now() };
+			if (quick && entry.id !== 'hwinfo') this.install = { state: 'starting', percent: 0, began: Date.now() };
 			if (entry.screen !== 'no') this.awaits = { since: now(), seen: false, here: false };
 			const files = /^debian-/.test(entry.id) ? [['linux', 11.6], ['initrd.gz', 39.8]] : quick ? [['linux', 11.8], ['initrd.img', 21.4], ['kernel-image.udeb', 2.1], ['ext4-modules.udeb', 0.4], ['nic-modules.udeb', 3.3], ['scsi-modules.udeb', 1.2]] : [['vmlinuz', 15.5], ['initrd.img', 78]];
 			const view = new Loading(this);

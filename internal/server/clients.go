@@ -724,6 +724,9 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusBadRequest, "next, name or notes is missing")
 		return
 	}
+	if req.Next != nil && *req.Next == "hwtest/info-only" { // its name in 0.1.0-beta.1
+		*req.Next = "hwinfo"
+	}
 	if req.Next != nil && *req.Next != "" {
 		if t, _ := app.target(*req.Next, c.Arch); t.problem != "" {
 			problem(w, http.StatusBadRequest, t.label+" "+t.problem+", so it can't be the next boot")

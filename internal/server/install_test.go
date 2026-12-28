@@ -136,6 +136,41 @@ func TestInstallFromWebUI(t *testing.T) {
 	ts.want(t, c, "PUT", path, good, 409, "started already")
 }
 
+// The entry that shows the hardware uses the small Linux of Quick install, with an install.sh of its own. It works
+// without a system, and nothing calls it Quick install.
+func TestHardwareEntry(t *testing.T) {
+	ts, c := newInstallApp(t)
+	current := filepath.Join(ts.app.about.Data, "entries/quick-install/current")
+	os.Rename(current, filepath.Join(filepath.Dir(current), "1"))
+	os.Symlink("1", current)
+	os.WriteFile(filepath.Join(current, "debian-13.qcow2"), make([]byte, 900), 0o644)
+	os.WriteFile(filepath.Join(current, "shimx64.efi"), nil, 0o644)
+	ts.app.db.Exec(`UPDATE entries SET version = '1', size = 1000 WHERE id = 'quick-install'`)
+	ts.next(t, mac1, "efi")
+	const next = `{"next":"hwtest/info-only"}` // as 0.1.0-beta.1 called it
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, next, 400, "is not in the menu")
+	setEnabled(ts.app.db, "hwinfo", true)
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"size":100,`) // without the system
+	ts.app.db.Exec(`UPDATE entries SET picked = '' WHERE id = 'quick-install'`)
+	states, _ := loadStates(ts.app.db)
+	if u := userOf(ts.app.upd.list(), states, "quick-install"); u == nil || u.ID != "hwinfo" {
+		t.Errorf("the files are kept for %v", u)
+	}
+	if m := ts.menu(t); !strings.Contains(m, "\nitem hwinfo ") || strings.Contains(m, "item quick-install") || !strings.Contains(m, "/files/hwinfo/shimx64.efi ||") {
+		t.Error(m)
+	}
+	for file, want := range map[string]string{"install.sh": "restarts the machine", "hardware": "all_disks"} {
+		ts.want(t, http.DefaultClient, "GET", "/files/hwinfo/"+file, "", 200, want)
+	}
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, next, 204, "")
+	if s := ts.next(t, mac1, "efi"); !strings.HasSuffix(s, "\nset target hwinfo\n") {
+		t.Error(s)
+	}
+	if _, body := ts.call(t, c, "GET", "/api/v1/machines", ""); strings.Contains(body, `"install"`) || strings.Contains(body, "Quick install") {
+		t.Error(body)
+	}
+}
+
 // A whole disk: only the disk is asked for, and neither the saved password nor the scripts go out. Home Assistant
 // OS is an image of its own: it is offered alone, and never beside the systems of Quick install.
 func TestInstallWhole(t *testing.T) {

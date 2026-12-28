@@ -1,7 +1,7 @@
 The licence texts of the programs that PXEChamp sends to the machines that boot.
 Made by scripts/sources.sh, do not edit. THIRD-PARTY.md lists the programs. Of these files:
 
-ec2769f4453d828c4db5eaf82a78d4de61027bbe4d2833db49b14fe93f04c70f  entries/quick-install/initrd.img
+73d40db5d63c965d16d23fe6c9837faecd421c7ece1cd04e7daefab4a93c5e43  entries/quick-install/initrd.img
 978d67a4493d754c8a57c2938fc5201555bc5adc72f912cff328553dea51cd07  entries/start-system/secure.img
 5ce1911a4f0e832840d2d4ca653b1c7b05161333c55b777406684d87a0d7c1eb  entries/start-system/start.efi
 50d2df8e655647ac1969cdfe41f4d1c670f4a3495bf53f12cf4ad234b7a070b9  entries/start-system/start.0

@@ -127,7 +127,7 @@ class Server {
 		const e = users()[0];
 		if (!e) return;
 		const size = files === 'quick-install' ? main.systems.filter((s) => s.picked).reduce((n, s) => n + s.size, 60e6) : (parts[0]?.size ?? e.size);
-		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size });
+		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size }, u.id === 'hwinfo' && { size: images.hwinfo.size });
 		this.settle();
 		this.send('run', { id: files, name: main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
 	}
