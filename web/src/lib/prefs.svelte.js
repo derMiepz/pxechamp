@@ -24,6 +24,9 @@ export const themes = [
 	{ value: 'weeb', label: 'Weeb', light: ['#ffeaf4', '#d6297f'], dark: ['#150b2b', '#ff6ec0'] }
 ];
 
+// the theme that the settings only show while the mouse is on it, null = the chosen one
+export const peek = $state({ theme: null });
+
 // locale for Intl (null = formatted by hand), first day of the week (0 = Sunday, 1 = Monday)
 // and how the hour is written (04:00 vs 4:00 AM)
 export const regions = {

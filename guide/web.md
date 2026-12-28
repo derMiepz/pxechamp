@@ -39,7 +39,7 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"next":"systemrescue"}' http:
 A dot on the gear means that a new version of PXEChamp is out. The settings show what to do: click **Upgrade**, or copy
 the command. The upgrade restarts PXEChamp. Machines that are loading or installing break off.
 
-To turn that off: **Look for new versions of PXEChamp**.
+PXEChamp looks once a day. To turn that off: **Look for new versions of PXEChamp**. **Look now** looks at once.
 
 Monitoring? `/healthz` answers `ok` without a login.
 

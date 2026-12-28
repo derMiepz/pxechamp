@@ -10,6 +10,7 @@
 	import Logo from '#lib/Logo.svelte';
 	import Login from '#lib/Login.svelte';
 	import Setup from '#lib/Setup.svelte';
+	import { peek } from '#lib/prefs.svelte.js';
 	import { data, run, needsLogin, needsSetup } from '#lib/store.svelte.js';
 	import BookTextIcon from '@lucide/svelte/icons/book-text';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
@@ -49,7 +50,7 @@
 
 <!-- the friends of the theme Weeb, loaded only with it -->
 {#snippet friends()}
-	{#if theme.current === 'weeb'}
+	{#if [theme.current, peek.theme].includes('weeb')}
 		{#await import('#lib/weeb/Weeb.svelte') then { default: Weeb }}<Weeb />{/await}
 	{/if}
 {/snippet}

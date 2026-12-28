@@ -281,7 +281,7 @@ const routes = {
 		if (!s.tokens.some((t) => t.id === +id)) throw new Problem(404, 'no such token');
 		s.tokens = s.tokens.filter((t) => t.id !== +id);
 	},
-	'GET /api/state': ({ newer, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases ? newer : null }),
+	'GET /api/state': ({ newer, asked, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases || asked ? newer : null }),
 	'GET /api/v1/images': ({ state: { images, isos, plugins } }) => ({ images, isos, plugins }),
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
@@ -388,6 +388,9 @@ const routes = {
 		const name = body.interface || 'eth0';
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);
+	},
+	'POST /api/upgrade/look': (s) => {
+		s.asked = true;
 	},
 	'POST /api/upgrade': (s) => {
 		if (!s.newer || s.newer.busy) throw new Problem(409, s.newer ? 'the upgrade runs already' : 'there is no newer release');

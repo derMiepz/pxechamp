@@ -75,6 +75,8 @@ type webApp struct {
 
 	upgradeMu sync.Mutex
 	newer     *newRelease // nil = none is known (upgrade.go)
+	// somebody clicked Look now
+	askedForRelease bool
 
 	// the PXE listeners: flagIface is --interface (it wins over the setting), startPXE starts
 	// them on an interface and returns how to stop them (tests replace it)
@@ -226,6 +228,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("DELETE /api/install/scripts/{id}", a.protect(app.handleDeleteScript))
 	api.HandleFunc("PUT /api/settings", a.protect(app.handleSettings))
 	api.HandleFunc("POST /api/upgrade", a.protect(app.handleUpgrade))
+	api.HandleFunc("POST /api/upgrade/look", a.protect(app.handleLook))
 	api.HandleFunc("POST /api/splash", a.protect(app.handleSplashUpload))
 	api.HandleFunc("GET /api/splash/{name}", a.protect(app.handleSplashGet))
 	api.HandleFunc("PUT /api/splash/{name}", a.protect(app.handleSplash))

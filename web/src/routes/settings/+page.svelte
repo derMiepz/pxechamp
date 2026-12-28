@@ -12,7 +12,7 @@
 	import { setMode, setTheme, theme, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';
-	import { prefs, setPref, themes, weekStartsOn } from '#lib/prefs.svelte.js';
+	import { peek, prefs, setPref, themes, weekStartsOn } from '#lib/prefs.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
@@ -29,6 +29,7 @@
 	import MoonIcon from '@lucide/svelte/icons/moon';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import UploadIcon from '@lucide/svelte/icons/upload';
+	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 
 	// Browser = only this browser (localStorage: light/dark and the color theme are mode-watcher's,
@@ -44,7 +45,19 @@
 	// saved; picking one saves it (mode-watcher), closing without a pick goes back to the saved one
 	const currentTheme = $derived(theme.current || 'default');
 	const themeOf = (value) => themes.find((t) => t.value === value) ?? themes[0];
-	const showTheme = (value) => (document.documentElement.dataset.theme = value === 'default' ? '' : value);
+	const showTheme = (value) => (document.documentElement.dataset.theme = (peek.theme = value) === 'default' ? '' : value);
+	// Weeb moves the page: the open list stays where it is, so no other theme gets under the mouse
+	let themeButton = $state(null);
+	let themeAnchor = $state(null);
+	function themeList(open) {
+		if (open) {
+			const place = themeButton.getBoundingClientRect();
+			themeAnchor = { getBoundingClientRect: () => place };
+		} else {
+			showTheme(currentTheme);
+			peek.theme = null;
+		}
+	}
 	const regionOptions = [
 		{ value: 'auto', label: 'Auto' },
 		{ value: 'de', label: 'DE' },
@@ -82,6 +95,15 @@
 	);
 	const keepTimes = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'For ever']];
 	let deletingLogs = $state(false);
+	let looking = $state(false);
+	async function look() {
+		looking = true;
+		if (await run(() => api.post('/upgrade/look'))) {
+			if (data.upgrade) scrollTo({ top: 0, behavior: 'smooth' }); // its card
+			toast.success(data.upgrade ? `PXEChamp ${data.upgrade.version} is out` : 'You have the newest version');
+		}
+		looking = false;
+	}
 	let logOpen = $state(false); // of the server
 	const net = $derived(data.about?.server.net);
 	let savingServer = $state(false);
@@ -199,13 +221,13 @@
 		type="single"
 		value={currentTheme}
 		onValueChange={(v) => v && setTheme(v === 'default' ? '' : v)}
-		onOpenChange={(open) => !open && showTheme(currentTheme)}
+		onOpenChange={themeList}
 	>
-		<Select.Trigger size="sm" class="w-40 text-xs" aria-label="Theme">
+		<Select.Trigger bind:ref={themeButton} size="sm" class="w-40 text-xs" aria-label="Theme">
 			{@const t = themeOf(currentTheme)}
 			<span class="flex items-center gap-2"><ThemeSwatch theme={t} /> {t.label}</span>
 		</Select.Trigger>
-		<Select.Content align="end">
+		<Select.Content align="end" customAnchor={themeAnchor}>
 			{#each themes as t (t.value)}
 				<Select.Item value={t.value} label={t.label} class="text-xs" onHighlight={() => showTheme(t.value)}>
 					<ThemeSwatch theme={t} />
@@ -298,7 +320,10 @@
 	<Button variant="outline" onclick={() => (deletingLogs = true)}><TrashIcon /> Delete all logs</Button>
 {/snippet}
 {#snippet releasesControl()}
-	<Switch id="look-for-releases" bind:checked={form.look_for_releases} />
+	<div class="flex items-center gap-4">
+		<Button variant="outline" loading={looking} onclick={look}><RefreshIcon /> Look now</Button>
+		<Switch id="look-for-releases" bind:checked={form.look_for_releases} />
+	</div>
 {/snippet}
 {#snippet tokensControl()}
 	<Button variant="outline" href="/docs?tab=tokens">Manage tokens <ArrowRightIcon /></Button>
