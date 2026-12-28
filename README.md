@@ -32,7 +32,7 @@ And next time the ISO is old. I wanted to turn on a machine, pick a system and d
 - See the screen of the machine live in your browser with keyboard, mouse and a root console.
 - [Quick install](guide/quick-install.md): Debian, Ubuntu Server, AlmaLinux or Rocky Linux on the disk in about 20 seconds.
 - Your [own ISOs](guide/custom.md#your-own-iso): drop them on the page and boot them.
-- [Windows 10, 11 and Windows Server](guide/windows.md) out of the box.
+- [Windows 10, 11 and Windows Server](guide/windows.md) with setup or fully unattended.
 - Secure Boot can stay on for [many images](guide/entries.md).
 - One binary, everything included. Low resource usage: a Raspberry Pi is more than enough.
 
@@ -99,22 +99,22 @@ sudo ./pxechamp serve
 
 ## 🚀 Getting started
 
-1. Open `http://SERVER:7930` and enter the setup code. It is in `docker logs pxechamp` or `sudo journalctl -u pxechamp`.
+1. Open the link in the log and set a password: `docker logs pxechamp` or `sudo journalctl -u pxechamp`. Or open `http://SERVER:7930` and enter the code from the log.
 2. Click **Images** ➜ **Add image** and pick what you want.
 3. Turn on [network boot](guide/machines.md) in the UEFI/BIOS setup of the machine and restart it.
-4. Pick an image in the boot menu or under **Clients** in your browser.
+4. Pick an image in the boot menu or under **Machines** in your browser.
 
 ## 💿 Included images
 
 | Category | Images |
 |---|---|
-| **Linux servers** | Debian (12, 13, testing, sid), Ubuntu Server (22.04, 24.04, 26.04 LTS and the newest), AlmaLinux (8, 9, 10), Rocky Linux (8, 9, 10), Oracle Linux 10, Proxmox VE, Proxmox Backup Server, Proxmox Mail Gateway, Proxmox Datacenter Manager, TrueNAS |
+| **Linux servers** | Debian (12, 13, testing, sid), Ubuntu Server (22.04, 24.04, 26.04 LTS and the newest), AlmaLinux (8, 9, 10), Rocky Linux (8, 9, 10), Oracle Linux 10, Proxmox VE, Proxmox Backup Server, Proxmox Mail Gateway, Proxmox Datacenter Manager, TrueNAS, Home Assistant OS |
 | **Linux desktops** | Ubuntu Desktop (26.04 LTS and the newest), Linux Mint, Fedora (also Rawhide), openSUSE (Leap, Tumbleweed), KDE neon, CachyOS, EndeavourOS, Manjaro, Bazzite, Nobara, Omarchy |
-| **More Linux** | Arch Linux, Artix Linux, Alpine Linux, NixOS, Gentoo, Void Linux, Slackware, Tails, Parrot Security |
+| **More Linux** | Arch Linux, Artix Linux, Alpine Linux, NixOS, Gentoo, Void Linux, Slackware, Tails, Parrot Security, Kali Linux |
 | **Windows** | Windows 11 Pro, Windows 10 Pro, Windows Server 2025 |
 | **BSD** | FreeBSD, OpenBSD, OPNsense |
 | **Rescue** | Start a broken system, SystemRescue (also with ZFS), Rescuezilla, Clonezilla, Grml, GParted Live, ZFSBootMenu |
-| **Tools** | Hardware test, Memtest86+, ShredOS, UEFI Shell, Network info, netboot.xyz |
+| **Tools** | Hardware scan, Hardware test, Memtest86+, ShredOS, UEFI Shell, FreeDOS, Network info, netboot.xyz |
 
 ## 📖 Docs
 
