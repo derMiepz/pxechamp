@@ -29,22 +29,20 @@ func zipped(t *testing.T, files map[string]string) string {
 }
 
 func TestUnzip(t *testing.T) {
-	limits := zipLimits{files: 2, size: 10}
-	try := func(b string, change func(*zip.File)) (names string, err error) {
-		files, err := zipFiles(strings.NewReader(b), int64(len(b)), limits)
-		if err != nil {
+	limits := archiveLimits{files: 2, size: 10}
+	try := func(b string, change func()) (names string, err error) {
+		z := readZIP(strings.NewReader(b), int64(len(b)))
+		if err := eachFile(z, limits, func(archived) error { return nil }); err != nil {
 			return "", err
 		}
-		for _, f := range files {
-			change(f)
-		}
-		return names, unzip(files, limits, func(f *zip.File, r io.Reader) error {
+		change()
+		return names, unpackFiles(z, limits, func(name string, r io.Reader) error {
 			b, err := io.ReadAll(r)
-			names += f.Name + "=" + string(b)
+			names += name + "=" + string(b)
 			return err
 		})
 	}
-	nothing := func(*zip.File) {}
+	nothing := func() {}
 	if s, err := try(zipped(t, map[string]string{"a/b": "text", "a/": ""}), nothing); s != "a/b=text" || err != nil {
 		t.Errorf("%q %v", s, err)
 	}
@@ -60,7 +58,7 @@ func TestUnzip(t *testing.T) {
 	// a bomb says that it is small
 	limits.size = 11
 	b := zipped(t, map[string]string{"a": large})
-	if _, err := try(b, func(*zip.File) { limits.size = 10 }); err == nil || !strings.Contains(err.Error(), "larger than") {
+	if _, err := try(b, func() { limits.size = 10 }); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("a bomb: %v", err)
 	}
 }

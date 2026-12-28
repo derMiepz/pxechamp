@@ -30,7 +30,7 @@ export const shellFiles = [['AfuEfix64.efi', 655e3], ['E7D25AMS.1K0', 33.6e6], [
 // for Windows
 const driver = (file, name, cls, provider, version, date, windows = '', problem = '') => ({ file, name, devices: 1, class: cls, provider, version, date, windows, problem });
 export const driverPacks = [
-	{ name: 'e2f68', size: 1.4e6, loads: 1.4e6, own: false, archive: false, found: 0, problem: '', drivers: [driver('e2f68.inf', 'Demo Ethernet Controller (3) I226-V', 'Net', 'Demo', '2.1.5.7', '2026-03-12', 'Windows 11 24H2')] },
+	{ name: 'e2f68', size: 1.4e6, loads: 1.4e6, own: false, archive: false, found: 0, problem: '', drivers: [{ ...driver('e2f68.inf', 'Demo Ethernet Controller (3) I226-V', 'Net', 'Demo', '2.1.5.7', '2026-03-12', 'Windows 11 24H2'), devices: 8 }] },
 	{ name: 'rtl8127_1127.9', size: 1.1e6, loads: 1.1e6, own: true, archive: false, found: 0, problem: '', drivers: [driver('rt25cx21x64.inf', 'Realtek Gaming 10GbE Family Controller', 'Net', 'Realtek', '1127.9', '2026-06-02', 'Windows 11 24H2')] }
 ];
 

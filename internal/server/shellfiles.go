@@ -1,11 +1,11 @@
 package server
 
 import (
-	"archive/zip"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"iter"
 	"net/http"
 	"os"
 	"path"
@@ -29,6 +29,7 @@ const shellFileNames = "The name can only have letters, digits and ._+-, and no 
 func (app *webApp) registerShellFiles(api *http.ServeMux) {
 	removeParts(app.shellDir())
 	api.HandleFunc("GET /api/uefi-shell", app.auth.protect(app.handleShellFiles))
+	api.HandleFunc("DELETE /api/uefi-shell", app.auth.protect(app.handleShellDeleteAll))
 	api.HandleFunc("POST /api/uefi-shell/{file}", app.auth.protect(app.handleShellUpload))
 	api.HandleFunc("DELETE /api/uefi-shell/{file}", app.auth.protect(app.handleShellDelete))
 	api.HandleFunc("GET /api/uefi-shell/{file}/unpack", app.auth.protect(app.handleShellUnpack))
@@ -98,30 +99,30 @@ func (app *webApp) handleShellUpload(w http.ResponseWriter, r *http.Request) {
 }
 
 // Every machine that starts the shell loads all of it into its RAM.
-var shellLimits = zipLimits{files: 200, size: 512 << 20}
+var shellLimits = archiveLimits{files: 200, size: 512 << 20}
 
-// shellZIP is what unpacking a ZIP leads to. The shell gets no folders: all files go into one.
-type shellZIP struct {
-	Files []shellZIPFile `json:"files"`
-	Left  []string       `json:"left"` // paths in the ZIP that the shell can not take: the name, or an empty file
+// shellArchive is what unpacking an archive leads to. The shell gets no folders: all files go into one.
+type shellArchive struct {
+	Files   []shellArchived `json:"files"`
+	Left    []string        `json:"left"` // paths in the archive that the shell can not take: the name, or an empty file
+	archive iter.Seq[archived]
 }
 
-type shellZIPFile struct {
+type shellArchived struct {
 	Name string `json:"name"`
-	From string `json:"from"` // its path in the ZIP
+	From string `json:"from"` // its path in the archive
 	Size int64  `json:"size"`
-	file *zip.File
+	path string // the same as the archive has it
 }
 
-// readShellZIP says what comes out of a ZIP. A name that is there already, or twice in the ZIP, is an error.
-func readShellZIP(f *os.File, there []shellFile) (shellZIP, error) {
-	z := shellZIP{Files: []shellZIPFile{}, Left: []string{}}
+// readShellArchive says what comes out of an archive. A name that is there already, or twice in it, is an error.
+func readShellArchive(f *os.File, there []shellFile) (shellArchive, error) {
+	z := shellArchive{Files: []shellArchived{}, Left: []string{}}
 	st, err := f.Stat()
 	if err != nil {
 		return z, err
 	}
-	files, err := zipFiles(f, st.Size(), shellLimits)
-	if err != nil {
+	if z.archive, err = readArchive(f.Name(), f, st.Size(), shellLimits); err != nil {
 		return z, err
 	}
 	old, seen := map[string]bool{}, map[string]bool{} // in the shell upper and lower case are the same
@@ -129,12 +130,12 @@ func readShellZIP(f *os.File, there []shellFile) (shellZIP, error) {
 		old[strings.ToLower(f.Name)] = true
 	}
 	var clash, twice []string
-	for _, f := range files {
-		from := strings.ReplaceAll(f.Name, "\\", "/")
+	err = eachFile(z.archive, shellLimits, func(f archived) error {
+		from := strings.TrimPrefix(strings.ReplaceAll(f.name, "\\", "/"), "./")
 		name := strings.ReplaceAll(path.Base(from), " ", "_")
-		if !validFile.MatchString(name) || len(name) > 100 || f.UncompressedSize64 == 0 {
+		if !validFile.MatchString(name) || len(name) > 100 || f.size == 0 {
 			z.Left = append(z.Left, strings.ToValidUTF8(from, "?"))
-			continue
+			return nil
 		}
 		lower := strings.ToLower(name)
 		if seen[lower] {
@@ -143,9 +144,12 @@ func readShellZIP(f *os.File, there []shellFile) (shellZIP, error) {
 			clash = append(clash, name)
 		}
 		seen[lower] = true
-		z.Files = append(z.Files, shellZIPFile{name, from, int64(f.UncompressedSize64), f})
-	}
+		z.Files = append(z.Files, shellArchived{name, from, f.size, f.name})
+		return nil
+	})
 	switch {
+	case err != nil:
+		return z, err
 	case len(twice) > 0:
 		return z, errors.New("It has files with the same name in different folders, and the shell gets no folders: " + someNames(twice))
 	case len(clash) > 0:
@@ -164,7 +168,7 @@ func someNames(names []string) string {
 }
 
 // unpack puts the files into dir, all of them or none.
-func (z shellZIP) unpack(dir string) (err error) {
+func (z shellArchive) unpack(dir string) (err error) {
 	var made []string
 	defer func() {
 		if err != nil {
@@ -176,16 +180,20 @@ func (z shellZIP) unpack(dir string) (err error) {
 	need := &space{}
 	defer need.release()
 	part := func(name string) string { return filepath.Join(dir, "."+name+partSuffix) }
-	names, files := map[*zip.File]string{}, []*zip.File{}
+	names := map[string]string{}
 	for _, f := range z.Files {
-		names[f.file], files = f.Name, append(files, f.file)
+		names[f.path] = f.Name
 		need.left += f.Size
 	}
 	if err := need.reserve(dir, 0); err != nil {
 		return errors.New(strings.Replace(err.Error(), "the download", "It", 1))
 	}
-	if err := unzip(files, shellLimits, func(e *zip.File, r io.Reader) error {
-		f, err := os.OpenFile(part(names[e]), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err := unpackFiles(z.archive, shellLimits, func(path string, r io.Reader) error {
+		name := names[path]
+		if name == "" {
+			return nil // left out
+		}
+		f, err := os.OpenFile(part(name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err != nil {
 			return err // there already: somebody uploads it right now
 		}
@@ -207,7 +215,7 @@ func (z shellZIP) unpack(dir string) (err error) {
 	return nil
 }
 
-// handleShellUnpack tells what comes out of a ZIP (GET), and unpacks it (POST). The ZIP stays.
+// handleShellUnpack tells what comes out of an archive (GET), and unpacks it (POST). The archive stays.
 func (app *webApp) handleShellUnpack(w http.ResponseWriter, r *http.Request) {
 	app.shellMu.Lock()
 	defer app.shellMu.Unlock()
@@ -227,7 +235,7 @@ func (app *webApp) handleShellUnpack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	z, err := readShellZIP(f, files)
+	z, err := readShellArchive(f, files)
 	if err == nil && r.Method == http.MethodPost {
 		err = z.unpack(app.shellDir())
 	}
@@ -262,4 +270,22 @@ func (app *webApp) handleShellDelete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	problem(w, http.StatusNotFound, "no file "+name)
+}
+
+// handleShellDeleteAll deletes all but folders and what is uploaded right now.
+func (app *webApp) handleShellDeleteAll(w http.ResponseWriter, r *http.Request) {
+	app.shellMu.Lock()
+	defer app.shellMu.Unlock()
+	files, err := app.shellFiles()
+	for _, f := range files {
+		if !f.Folder {
+			err = errors.Join(err, os.Remove(filepath.Join(app.shellDir(), f.Name)))
+		}
+	}
+	app.upd.ev.send("images", nil)
+	if err != nil {
+		internal(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
