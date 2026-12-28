@@ -304,7 +304,7 @@ func (app *webApp) addDrivers(name string, need int64, fill func(*driverDir) err
 	if !hasINF(d.dir) {
 		return errors.New(noINF)
 	}
-	return errors.Join(syncFS(d.dir), os.Rename(d.dir, dst))
+	return moveTree(d.dir, dst)
 }
 
 func (app *webApp) handleDrivers(w http.ResponseWriter, r *http.Request) {
