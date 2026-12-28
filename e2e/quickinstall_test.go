@@ -269,7 +269,7 @@ func (n *testnet) quickInstallOne(t *testing.T, logs *logLines, api func(t *test
 			t.Fatalf("Enter only has erased the disk: %q", out)
 		}
 		n.installState(t, vm, mac, "waiting", 5*time.Second)
-		if n.waitText(t, vm, "Nothing was erased|Overwrite", 10*time.Second) != "Overwrite" { // a busy computer lost one Enter
+		if shows(255, 255, 255)(n.screendump(t, vm, vm+"-enter-only")) != nil { // not the overview: a busy computer lost one Enter
 			answer("ret")
 		}
 		answer("down", "ret")
