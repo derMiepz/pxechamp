@@ -57,7 +57,7 @@
 <Card.Root>
 	<Card.Header>
 		<Card.Title class="flex min-w-0 items-center gap-2 text-xl"><EntryIcon e={{ id: 'windows-unattended' }} class="text-muted-foreground size-6 shrink-0" /> Windows Unattended</Card.Title>
-		<Card.Description>Your own autounattend.xml, to pick as System on the page of the machine. The defaults for user and keyboard are on the page <a class="underline" href="/install">Quick install</a>.</Card.Description>
+		<Card.Description>Optional: your own autounattend.xml. Start a Windows with Unattended, then pick the file as System on the page of the machine.</Card.Description>
 		{#if files.length}<Card.Action>{@render addButton()}</Card.Action>{/if}
 	</Card.Header>
 	<Card.Content>
