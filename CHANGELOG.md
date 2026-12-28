@@ -4,6 +4,14 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- **Paste** on the tab **Screen**, or Ctrl+Shift+V, types a text on the machine: on a text console, on a desktop and in
+  Windows Setup.
+- Start a broken system: the menu comes also when the firmware has no HTTP boot, with Secure Boot from the second try
+  on. The monitor says what it is doing.
+- New image: Kali Linux, its graphical and its text installer.
+- New image: FreeDOS, for flash tools that need DOS. Only with BIOS.
+- Images, Windows drivers: a page for your own drivers. Drop a .cab, a .zip or a folder. It shows what each driver is for, and why
+  Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
   the server paints that picture as soon as a machine loads the menu.
 - **Unpack** for a ZIP on the page of the UEFI Shell: it shows first which files come out of it.
@@ -16,10 +24,14 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them.
+- Quick install: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.
 - Quick install: the page of a machine says which post-install scripts failed, with their output.
+- The page **Install** is called **Quick install** now. Its address stays `/install`.
+- When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
+  so after 2 minutes instead of 5.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

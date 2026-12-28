@@ -64,8 +64,9 @@ const catalogueESD = "http://dl.delivery.mp.microsoft.com/files/CLIENTCONSUMER_R
 
 // redirects of the upstreams, by HOST/PATH?linkid
 var redirects = map[string]string{
-	"go.microsoft.com/fwlink/?2345730": evalISO + "en-us.iso",
-	"go.microsoft.com/fwlink/?2345827": evalISO + "de-de.iso",
+	"http.kali.org/dists/kali-rolling/main/installer-amd64/current/images/SHA256SUMS?": "https://http.kali.org/dists/kali-dev/main/installer-amd64/20261221+kali1+b1/images/SHA256SUMS",
+	"go.microsoft.com/fwlink/?2345730":                                                 evalISO + "en-us.iso",
+	"go.microsoft.com/fwlink/?2345827":                                                 evalISO + "de-de.iso",
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -96,7 +97,7 @@ func TestResolveEntries(t *testing.T) {
 		"debian-bookworm":     "12.15 https://deb.debian.org/debian/dists/bookworm/main/installer-amd64/current/images/netboot/netboot.tar.gz",
 		"debian-forky":        "2026-12-21 https://d-i.debian.org/daily-images/amd64/20261221-00:19/netboot/netboot.tar.gz e904ba4c54c96d01c2df267ed62d13ced6879dc67b4eaf2e3dba1ef7a4502fbd",
 		"debian-sid":          "2026-12-21 https://d-i.debian.org/daily-images/amd64/20261221-00:19/netboot/netboot.tar.gz e904ba4c54c96d01c2df267ed62d13ced6879dc67b4eaf2e3dba1ef7a4502fbd",
-		"quick-install":       "20261220-79akt https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2 9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96",
+		"quick-install":       "20261220-9546v https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-generic-amd64-20261217-2695.qcow2 9f1a8c1fbca490070086a4c815400a9e6da6815aabe14cc855f295177feb51b4d24eb88beeafcd8979231f7b0571b03cea264aa4a1c4eb8e18fcbcf8fb953c96",
 		"systemrescue":        "13.04 https://fastly-cdn.system-rescue.org/releases/13.04/systemrescue-13.04-amd64.iso https://www.system-rescue.org/releases/13.04/systemrescue-13.04-amd64.iso.asc",
 		"systemrescue-zfs":    "13.02+2.4.4 https://github.com/nchevsky/systemrescue-zfs/releases/download/v13.02%2B2.4.2/systemrescue%2Bzfs-13.02%2B2.4.4-amd64.iso https://github.com/nchevsky/systemrescue-zfs/releases/download/v13.02%2B2.4.2/systemrescue%2Bzfs-13.02%2B2.4.4-amd64.iso.sha256",
 		"clonezilla":          "3.3.5-12 https://downloads.sourceforge.net/clonezilla/clonezilla-live-3.3.5-12-amd64.zip 9a0dade24ef0a8c8320d0389936b16fc0d08f05bb684be679c80ae96570e17dd",
@@ -125,8 +126,10 @@ func TestResolveEntries(t *testing.T) {
 		"shredos":             "2025.11_32 https://github.com/PartialVolume/shredos.x86_64/releases/download/v2025.11_32_x86-64_0.43.1/shredos-2025.11_32_x86-64_v0.43.1_20261010_lite.iso 84064283c005f6436c735bdb9568c451edb9c965606d2b4a120a7e111b31bbe1",
 		"opnsense":            "26.7 https://pkg.opnsense.org/releases/mirror/OPNsense-26.7-dvd-amd64.iso.bz2 95cafedda6d5b22ce832e249dc2309110fbee19f813ad78cf28bb3d387186bfb",
 		"truenas":             "27.0.1 https://iso.sys.truenas.net/TrueNAS-27/27.0.1/TrueNAS-27.0.1.iso d12b027bd75e93bed0bd98b4f3d7baec2e23a5a7c1780430fe28c5dd58de4502",
+		"kali":                "2026-12-21 https://http.kali.org/dists/kali-dev/main/installer-amd64/20261221+kali1+b1/images/netboot/gtk/netboot.tar.gz 53d75445590d8d0e197c06ca525f4acc056921f45da494f4020b1e5500c8021f",
 		"parrot":              "7.5 https://deb.parrot.sh/parrot/iso/7.5/Parrot-security-7.5_amd64.iso 37336807e077fa709fb4d8db75ada9dce0316b64e0badb046d21e0e99c369f97",
 		"tails":               "7.19.1 https://download.tails.net/tails/stable/tails-amd64-7.19.1/tails-amd64-7.19.1.iso 26722e1b1505997e10a661834f3c7d9c26b9da2970abae4fc27f6b97f2b29c0e",
+		"freedos":             "1.4 https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/FD14-LiveCD.zip 2020ff6bb681967fd6eff8f51ad2e5cd5ab4421165948cef4246e4f7fcaf6339",
 		"memtest":             "9.20 https://memtest.org/download/v9.20/mt86plus_9.20.binaries.zip https://memtest.org/download/v9.20/sha256sum.txt",
 		"zfsbootmenu":         "3.1.0 https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0/zfsbootmenu-recovery-x86_64-v3.1.0-linux6.12.tar.gz 01d7836a523245e394f8b938ea45b48fb809281e7c2f85fc2b7bf2665161f4d8",
 		"fedora":              "45 https://download.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-netinst-x86_64-45-1.4.iso https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-45-1.4-x86_64-CHECKSUM https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-45-1.4-x86_64-CHECKSUM",
@@ -168,8 +171,8 @@ func TestResolveEntries(t *testing.T) {
 			if !strings.HasPrefix(got, want[e.ID]) {
 				t.Errorf("got  %s\nwant %s", got, want[e.ID])
 			}
-			for _, f := range r.Files { // Debian does not sign its cloud images
-				if want := (e.keys != nil || slices.Contains([]string{"nixos", "void", "openbsd", "zfsbootmenu"}, e.ID)) && !strings.HasPrefix(f.Name, "debian-"); f.signed != want {
+			for _, f := range r.Files { // Debian does not sign its cloud images, and Home Assistant not with OpenPGP
+				if want := (e.keys != nil || slices.Contains([]string{"nixos", "void", "openbsd", "zfsbootmenu"}, e.ID)) && !strings.HasPrefix(f.Name, "debian-") && f.Name != "homeassistant.img.xz"; f.signed != want {
 					t.Errorf("%s: signed is %v, want %v", f.Name, f.signed, want)
 				}
 			}

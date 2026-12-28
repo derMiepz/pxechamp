@@ -1,6 +1,6 @@
 #!/bin/sh
 # Quick install: writes the cloud image of a distribution to a disk and leaves the answers there for
-# cloud-init. Runs in the small Linux of installer/ (busybox sh, gum). The installed system never
+# cloud-init. A whole disk (.img.xz) goes there as it is, and only the disk is asked for. Runs in the small Linux of installer/ (busybox sh, gum). The installed system never
 # needs PXEChamp again: the seed of cloud-init is on its own disk.
 set -u -o pipefail
 arg() { sed -n "s/.*\b$1=\([^ ]*\).*/\1/p" /proc/cmdline; }
@@ -186,6 +186,8 @@ typed_name='' typed_user=
 use() {
 	image=$1 name=$(echo "$systems" | sed -n "s/^$1|//p")
 	[ "$name" ] || fail "There is no system $1."
+	whole=$(get "$saved" whole | grep -xF "$1")
+	[ "$whole" ] && file=$1.img.xz || file=$1.qcow2
 	[ "$typed_name" ] || hostname=${image%%-*}-$suffix
 	[ "$typed_user" ] || user=${saved_user:-${image%%-*}}
 }
@@ -231,15 +233,17 @@ paint() {
 	if [ "$disk" ]; then row disk Disk "$(about "$line")"
 	elif [ "$table" ]; then row disk Disk "Pick one of $(echo "$table" | wc -l)"
 	else row disk Disk "None that Linux sees"; fi
-	row name Name "$hostname"
-	row user User "$user"
-	row password Password "$(show_password)"
-	i=$(echo "$keys" | grep -c .)
-	row keys "SSH keys" "$([ "$i" = 0 ] && echo none || echo "$i")"
-	row network Network "${address:-DHCP}"
-	row zone "Time zone" "$timezone"
-	row keyboard Keyboard "$(sed -n "s/^$keymap //p" /layouts)"
-	[ -z "$names" ] || row scripts Scripts "$(echo "$names" | wc -l): $(echo "$names" | tr '\n' ',' | sed 's/,$//; s/,/, /g')" # no line to pick
+	[ "$whole" ] || {
+		row name Name "$hostname"
+		row user User "$user"
+		row password Password "$(show_password)"
+		i=$(echo "$keys" | grep -c .)
+		row keys "SSH keys" "$([ "$i" = 0 ] && echo none || echo "$i")"
+		row network Network "${address:-DHCP}"
+		row zone "Time zone" "$timezone"
+		row keyboard Keyboard "$(sed -n "s/^$keymap //p" /layouts)"
+		[ -z "$names" ] || row scripts Scripts "$(echo "$names" | wc -l): $(echo "$names" | tr '\n' ',' | sed 's/,$//; s/,/, /g')" # no line to pick
+	}
 	n=$((n + 1))
 	for i in $(seq $n 22); do put "$i" '' ''; done
 	if [ "$held" ]; then
@@ -285,7 +289,11 @@ draw() {
 	paint
 	fetched || fetch
 }
-order() { [ "$held" ] && echo "system disk name user password keys network zone keyboard stop install" || echo "system disk name user password keys network zone keyboard install stop"; }
+order() {
+	echo "system disk"
+	[ "$whole" ] || echo "name user password keys network zone keyboard"
+	[ "$held" ] && echo "stop install" || echo "install stop"
+}
 move() { # 1 or -1
 	at=$(order | tr ' ' '\n' | awk -v at="$at" -v by="$1" '{l[NR] = $0} $0 == at {i = NR} END {print l[(i - 1 + by + NR) % NR + 1]}')
 }
@@ -381,15 +389,15 @@ drop() {
 		killall wget
 		sleep 0.1
 	done 2>/dev/null
-	rm -f /image/qcow2 /run/loaded /run/image
+	rm -f /image/file /run/loaded /run/image
 }
 # fetch: starts to load the whole image into RAM, so that nothing is erased when the server fails. No
 # with a reason in $why. The HTTP driver of qemu-img would save the RAM, but now and then it hangs.
 fetch() {
 	drop
 	echo "$image" >/run/image
-	size=$(wget -T 5 -S --spider "$url/$image.qcow2" 2>&1 | sed -n 's/.*Content-Length: *\([0-9]*\).*/\1/p' | tail -n 1)
-	why="The server has no $image.qcow2."
+	size=$(wget -T 5 -S --spider "$url/$file" 2>&1 | sed -n 's/.*Content-Length: *\([0-9]*\).*/\1/p' | tail -n 1)
+	why="The server has no $file."
 	[ "$size" ] || return
 	why="Too little memory: $name needs $((size / 1024 / 1024 + 500)) MB of RAM."
 	[ "$(awk '/^MemAvailable/ {print $2}' /proc/meminfo)" -ge $((size / 1024 + 150000)) ] || return
@@ -398,7 +406,7 @@ fetch() {
 	echo "$size" >/run/size
 	touch /run/loading
 	{
-		wget -q -T 60 -O /image/qcow2 "$url/$image.qcow2" && touch /run/loaded
+		wget -q -T 60 -O /image/file "$url/$file" && touch /run/loaded
 		rm /run/loading
 	} 2>/dev/null &
 }
@@ -460,15 +468,19 @@ if [ "$web" ]; then
 	one() { get "$web" "$1" | head -n 1; }
 	keymap=$(one keymap) image=$(one image) disk=$(one disk) hostname=$(one hostname) user=$(one user) hash=$(one hash) keys=$(get_keys "$web")
 	address=$(one address) gateway=$(one gateway) dns=$(one dns) timezone=$(one timezone) scripts=$(get_scripts "$web")
-	fits "$keymap" '[a-z]{2,5}' && fits "$image" '[a-z0-9.-]+' && fits "$disk" '[a-z0-9]+' && fits "$hostname" "$ok_name" &&
-		fits "$user" "$ok_user" && ! fits "$user" "$taken" && fits "$hash" "$ok_hash" &&
-		[ "$(get "$web" script | wc -l)" = "$(get_scripts "$web" | wc -l)" ] &&
-		[ "$(get "$web" key | wc -l)" = "$(get_keys "$web" | wc -l)" ] && fits "$address" "($ok_address)?" && fits "$gateway" "($ok_ip)?" && fits "$dns" "($ok_ip)?" &&
-		grep -qxF "$timezone" /zones || fail "The answers from the web UI do not look right. Nothing was erased."
+	wrong="The answers from the web UI do not look right. Nothing was erased."
+	fits "$image" '[a-z0-9.-]+' && fits "$disk" '[a-z0-9]+' && fits "$hostname" "$ok_name" || fail "$wrong"
 	typed_name=1 typed_user=1 picked=1
 	use "$image"
+	[ "$whole" ] || { fits "$keymap" '[a-z]{2,5}' && fits "$user" "$ok_user" && ! fits "$user" "$taken" && fits "$hash" "$ok_hash" &&
+		[ "$(get "$web" script | wc -l)" = "$(get_scripts "$web" | wc -l)" ] &&
+		[ "$(get "$web" key | wc -l)" = "$(get_keys "$web" | wc -l)" ] && fits "$address" "($ok_address)?" && fits "$gateway" "($ok_ip)?" && fits "$dns" "($ok_ip)?" &&
+		grep -qxF "$timezone" /zones; } || fail "$wrong"
 	line=$(echo "$table" | grep "^$disk|") || fail "There is no disk $disk. Nothing was erased."
 	held=$(has "$disk")
+elif [ "$whole" ]; then
+	hostname=$image
+	server "start=$image&hostname=$hostname" >/dev/null
 else
 	reply=$(server "start=$image&hostname=$hostname&address=$address")
 	scripts=$(get_scripts "$reply")
@@ -530,6 +542,7 @@ report() {
 # the path that all systems share; then the shim makes the entry and restarts once more, and it may come
 # before the network. A variable is a file, 4 bytes of attributes and the value, which is hex here.
 efi=/sys/firmware/efi/efivars
+efivars() { [ -d /sys/firmware/efi ] && { grep -q " $efi " /proc/mounts || mount -t efivarfs efivarfs "$efi" 2>/dev/null; }; }
 var_file() { echo "$efi/$1-8be4df61-93ca-11d2-aa0d-00e098032b8c"; }
 get_var() { cat "$(var_file "$1")" 2>/dev/null | hex | cut -c 9-; }
 set_var() { # NAME VALUE
@@ -568,6 +581,7 @@ new_entry() {
 	[ "$esp" ] && mount -t vfat -o ro "$esp" /mnt 2>/dev/null || return
 	for f in /mnt/EFI/*/BOOTX64.CSV /mnt/EFI/*/shimx64.efi /mnt/EFI/*/grubx64.efi; do [ ! -e "$f" ] || break; done
 	text=$(tr -cd '\n\040-\176' <"$f" 2>/dev/null | head -n 1) # LOADER,NAME,,TEXT in UTF-16
+	[ -z "$whole" ] || f=/mnt/EFI/BOOT/BOOTX64.EFI text=$name
 	umount /mnt
 	[ "$text" ] || return
 	dir=${f%/*} loader=${f##*/} title=${image%%-*}
@@ -582,7 +596,7 @@ new_entry() {
 # behind the one that the machine has started from, the network. When that is behind a disk or not in the
 # order, the owner has set it so: then the new one comes where the old one was, else last.
 set_order() {
-	[ -d /sys/firmware/efi ] && mount -t efivarfs efivarfs "$efi" 2>/dev/null || return
+	efivars || return
 	new=$(new_entry) network=$(get_var BootCurrent) before=$(get_var BootOrder | fold -w 4)
 	hint="Next boot needs the network first in the boot order of the firmware."
 	for i in $before; do
@@ -621,24 +635,81 @@ set_order() {
 	[ "$after" = "$(echo "$before" | tr -d '\n')" ] || set_var BootOrder "$after"
 }
 
+# finish: the new system is on the disk
+ran= # the names of the post-install scripts whose report will come
+finish() {
+	set_order # when that fails, the system starts all the same
+	sync
+	server "state=done&percent=100${hint:+&network=late}${ran:+&scripts=$ran}" >/dev/null
+	took=$(($(cut -d. -f1 /proc/uptime) - started))
+	clear
+	if [ -z "$wait" ]; then
+		box --width 76 "$name is on $disk, in $took seconds." "" "Let the machine boot from its disk." ${hint:+"$hint"}
+		for i in 3 2 1; do
+			printf '\r  It restarts in %s ' "$i"
+			sleep 1
+		done
+		reboot -f
+	fi
+	box --width 76 --padding "2 6" "$(bold "$name is on $disk, in $took seconds.")" "" \
+		"User        $(bold --foreground "$gold" "$user")" "" "Password    $(bold --foreground "$gold" "$password")" "" \
+		"Note them down: the password is shown only here." "The new system shows its address on its login screen." ${hint:+"$hint"}
+	printf '\n  Press Enter to restart the machine.'
+	enter
+	reboot -f
+}
+
 # load: waits for what is left of the image
 load() {
 	{
 		while [ -e /run/loading ]; do
-			stat -c %s /image/qcow2 2>/dev/null
+			stat -c %s /image/file 2>/dev/null
 			sleep 1
 		done
 		[ ! -e /run/loaded ] || cat /run/size
 	} | percent "$(cat /run/size)" | report loading | gauge "Loading"
 	[ -e /run/loaded ]
 }
+# unpacked: the bytes in the .xz. Its last block, the index, has two numbers for each block, the second is that size
+unpacked() {
+	index=$((($(tail -c 8 /image/file | head -c 4 | od -An -tu4) + 1) * 4))
+	tail -c $((index + 12)) /image/file | head -c $index | od -An -v -tu1 | tr -s ' ' '\n' | grep . | awk '
+		NR == 1 {m = 1; next}
+		{v += $1 % 128 * m; m *= 128}
+		$1 < 128 {n++; if (n == 1) last = 2 * v + 1; else if (n <= last && n % 2) sum += v; v = 0; m = 1}
+		END {printf "%.0f", sum}'
+}
+# write_whole: as it is. How far it is, the disk tells
+write_whole() {
+	sectors() { awk '{print $7}' "/sys/block/$disk/stat"; }
+	before=$(sectors)
+	rm -f /run/written
+	touch /run/writing
+	{
+		{ xzcat /image/file | dd of="/dev/$disk" bs=1M iflag=fullblock conv=fsync; } 2>/run/write.log && touch /run/written
+		rm /run/writing
+	} &
+	{
+		while [ -e /run/writing ]; do
+			echo $((($(sectors) - before) * 512))
+			sleep 1
+		done
+		[ ! -e /run/written ] || echo "$need"
+	} | percent "$need" | report writing | gauge "Writing to $disk"
+	[ -e /run/written ]
+}
+[ -z "$whole" ] || {
+	efivars || fail "$name needs UEFI. Turn off Legacy or CSM in the firmware setup. Nothing was erased."
+	[ "$(get_var SecureBoot)" != 01 ] || fail "$name does not start with Secure Boot. Turn it off in the firmware setup. Nothing was erased."
+}
 started=$(cut -d. -f1 /proc/uptime)
 { fetched && { [ -e /run/loading ] || [ -e /run/loaded ]; } && load; } || {
 	fetch || fail "$why"
-	load || fail "Loading $image.qcow2 failed. Nothing was erased."
+	load || fail "Loading $file failed. Nothing was erased."
 }
-need=$(qemu-img info --output=json /image/qcow2 | sed -n 's/.*"virtual-size": \([0-9]*\).*/\1/p' | sort -n | tail -n 1)
-[ "$need" ] || fail "$image.qcow2 cannot be read. Nothing was erased."
+if [ "$whole" ]; then need=$(unpacked)
+else need=$(qemu-img info --output=json /image/file | sed -n 's/.*"virtual-size": \([0-9]*\).*/\1/p' | sort -n | tail -n 1); fi
+[ "${need:-0}" -gt 0 ] || fail "$file cannot be read. Nothing was erased."
 [ "$(bytes "$disk")" -ge "$need" ] || fail "The disk is too small: $name needs $(gb "$need"). Nothing was erased."
 
 # write, when it is still the disk that was picked
@@ -647,12 +718,16 @@ need=$(qemu-img info --output=json /image/qcow2 | sed -n 's/.*"virtual-size": \(
 gone=$(parts == | guids) hint=
 # shellcheck disable=SC2046
 wipefs -af $(lsblk -nrpo NAME "/dev/$disk" | sed 1d) "/dev/$disk" >/dev/null 2>/run/write.log || fail "$disk is in use. $(cat /run/write.log)"
-qemu-img convert -p -n -W -f qcow2 -O host_device /image/qcow2 "/dev/$disk" 2>/run/write.log |
-	tr '\r' '\n' | while IFS='(.' read -r _ percent _; do echo "$percent"; done | report writing | gauge "Writing to $disk" ||
-	fail "Writing to $disk failed. $(tail -n 3 /run/write.log)"
-rm /image/qcow2 /run/image
+if [ "$whole" ]; then
+	write_whole
+else
+	qemu-img convert -p -n -W -f qcow2 -O host_device /image/file "/dev/$disk" 2>/run/write.log |
+		tr '\r' '\n' | while IFS='(.' read -r _ percent _; do echo "$percent"; done | report writing | gauge "Writing to $disk"
+fi || fail "Writing to $disk failed. $(tail -n 3 /run/write.log)"
+rm /image/file /run/image
 sync
 blockdev --rereadpt "/dev/$disk"
+[ -z "$whole" ] || finish
 
 # the root file system is the one with cloud-init, wherever it is
 root=
@@ -764,6 +839,7 @@ for _ in $(seq 60); do ! send 20 || break; pause 60; done
 cd / && rm -r /run/pxechamp /run/pxechamp-report
 END
 	} >$env/report
+	ran=$(echo "$scripts" | cut -d ' ' -f 2- | hex)
 	cat >$env/pxechamp.conf <<END
 [Service]
 Environment=DISTRO=${image%%-*} DISTRO_VERSION=${image#*-} PKG_MANAGER=$manager
@@ -773,22 +849,4 @@ END
 	[ -z "$label" ] || setfattr -n security.selinux -v system_u:object_r:systemd_unit_file_t:s0 $env $env/*
 fi
 umount /mnt || fail "Unmounting $root failed."
-set_order # when that fails, the system starts all the same
-sync
-server "state=done&percent=100${hint:+&network=late}${scripts:+&scripts=$(echo "$scripts" | cut -d ' ' -f 2- | hex)}" >/dev/null
-took=$(($(cut -d. -f1 /proc/uptime) - started))
-clear
-if [ -z "$wait" ]; then
-	box --width 76 "$name is on $disk, in $took seconds." "" "Let the machine boot from its disk." ${hint:+"$hint"}
-	for i in 3 2 1; do
-		printf '\r  It restarts in %s ' "$i"
-		sleep 1
-	done
-	reboot -f
-fi
-box --width 76 --padding "2 6" "$(bold "$name is on $disk, in $took seconds.")" "" \
-	"User        $(bold --foreground "$gold" "$user")" "" "Password    $(bold --foreground "$gold" "$password")" "" \
-	"Note them down: the password is shown only here." "The new system shows its address on its login screen." ${hint:+"$hint"}
-printf '\n  Press Enter to restart the machine.'
-enter
-reboot -f
+finish

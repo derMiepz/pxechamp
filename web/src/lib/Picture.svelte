@@ -5,7 +5,7 @@
 	// socket: the one that the tiles come from. problem: why there is no picture
 	// shape: its width by its height, once there is one
 	let { socket, problem, shape = $bindable(0) } = $props();
-	let canvas = $state(), size = $state({ w: 0, h: 0 });
+	let canvas = $state(), catcher = $state(), size = $state({ w: 0, h: 0 });
 
 	// one after the other; it throws when a message is broken, then all of it has to come again
 	let last = null, drawing = Promise.resolve();
@@ -57,6 +57,7 @@
 	function key(ev) {
 		const a = codes[ev.code], b = ev.type === 'keydown' ? 1 : 0;
 		if (!a || ev.metaKey || (a === 15 && ev.shiftKey)) return; // Shift+Tab leaves it
+		if (a === 47 && ev.ctrlKey && ev.shiftKey) return catcher.focus(); // Ctrl+Shift+V: the browser pastes, see Screen.svelte
 		ev.preventDefault();
 		if (ev.repeat || (!b && !down.delete(a))) return;
 		if (b) down.add(a);
@@ -66,12 +67,21 @@
 		send(...[...down].map((a) => ({ t: 'k', a, b: 0 })));
 		down.clear();
 	}
+	// for Paste.svelte: done when the line has taken all
+	export async function type(events_) {
+		release();
+		if (socket?.readyState !== WebSocket.OPEN) throw new Error('no connection');
+		send(...events_);
+		while (events.length) await new Promise((next) => setTimeout(next, 10));
+	}
 	export const tap = (...keys) => send(...keys.map((a) => ({ t: 'k', a, b: 1 })), ...keys.toReversed().map((a) => ({ t: 'k', a, b: 0 })));
 </script>
 
 {#if problem}
 	<p class="text-muted-foreground py-8 text-center text-sm">This graphical screen can't be shown ({problem}).</p>
 {/if}
+<!-- Firefox pastes only into a field -->
+<input bind:this={catcher} tabindex="-1" aria-hidden="true" class="pointer-events-none absolute size-px opacity-0" onkeyup={() => canvas.focus()} />
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <canvas
 	bind:this={canvas}

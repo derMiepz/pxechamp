@@ -135,6 +135,30 @@ func TestInstallFromWebUI(t *testing.T) {
 	ts.want(t, c, "PUT", path, good, 409, "started already")
 }
 
+// A whole disk: only the disk is asked for, and neither the saved password nor the scripts go out.
+func TestInstallWhole(t *testing.T) {
+	ts, c := newInstallApp(t)
+	dir := filepath.Join(ts.app.about.Data, "entries/quick-install/current")
+	os.WriteFile(filepath.Join(dir, "homeassistant.img.xz"), nil, 0o644)
+	ts.app.db.Exec(`UPDATE entries SET picked = 'debian-13 home-assistant-os' WHERE id = 'quick-install'`)
+	const path = "/api/install/" + installer1
+	if got := ts.newInstaller(t, testToken); !strings.Contains(got, "system=homeassistant|Home Assistant OS\nwhole=homeassistant\n") {
+		t.Error(got)
+	}
+	ts.want(t, c, "GET", path+"?offer=1", "", 200, `{"id":"homeassistant","label":"Home Assistant OS","whole":true}`)
+	id := ts.app.installs.runs[testToken].status.ID
+	ts.want(t, c, "PUT", path, `{"id":"`+id+`","confirm":true,"image":"homeassistant","disk":"sdx"}`, 422, "pick a disk")
+	ts.want(t, c, "PUT", path, `{"id":"`+id+`","confirm":true,"image":"homeassistant","disk":"sda","user":"root","password":"x"}`, 204, "")
+	if got := ts.machine(t, testToken, url.Values{}); !strings.HasPrefix(got, "state=start\nimage=homeassistant\ndisk=sda\nhostname=homeassistant\nuser=\nhash=\n") {
+		t.Error(got)
+	}
+	ts.machine(t, testToken, url.Values{"state": {"done"}})
+	_, body := ts.call(t, c, "GET", path, "")
+	if !strings.Contains(body, `"page":"http://homeassistant.local"`) || strings.Contains(body, "password") {
+		t.Error(body)
+	}
+}
+
 // After Enter at the machine, when it is gone, and when two say they are it, nothing can be started
 // from the web UI.
 func TestInstallRefused(t *testing.T) {

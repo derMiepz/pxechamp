@@ -492,7 +492,7 @@ void input(int what, uint16_t a, uint16_t b) {
 	if (fd < 0)
 		return;
 	if (what == 'k' && a < 248)
-		emit(fd, EV_KEY, a, b);
+		emit(fd, EV_KEY, a, b), usleep(1000); // a pasted text: the system has room for 64 events
 	else if (what == 'p')
 		emit(fd, EV_ABS, ABS_X, a), emit(fd, EV_ABS, ABS_Y, b);
 	else if (what == 'b' && a < 3)

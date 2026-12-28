@@ -8,6 +8,7 @@
 	import { LATE, formatTime, onDisk } from '#lib/format.js';
 	import { data } from '#lib/store.svelte.js';
 	import DropFile from '#lib/DropFile.svelte';
+	import Paste from '#lib/Paste.svelte';
 	import Picture from '#lib/Picture.svelte';
 	import StartMenu from '#lib/StartMenu.svelte';
 	import TextScreen from '#lib/TextScreen.svelte';
@@ -16,6 +17,7 @@
 	import { Content as CardContent } from '#lib/components/ui/card/index.js';
 	import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
+	import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
 	import UploadIcon from '@lucide/svelte/icons/upload';
 
 	// there: there is, or was, something to show since the page was opened. large: the box is (MachineCard.svelte).
@@ -83,10 +85,13 @@
 	$effect(() => {
 		if (!away && !linux && c.last?.result === 'loading') loads = true; // the page was opened in the middle of it
 	});
+	// no word at all after this time: there is most likely no driver for the network card
+	const patience = $derived(c.awaits?.soon && !c.awaits.seen ? 2 * 60_000 : LATE);
+	const driver = $derived(c.awaits?.windows ? '' : ` Maybe the system has no driver for the network card.${/^Debian (Bookworm|Trixie)/.test(c.last?.label) ? ' Debian Forky has newer drivers.' : ''}`);
 	$effect(() => {
 		late = false;
 		if (!away || !c.awaits || c.last?.result === 'loading') return;
-		const timer = setTimeout(() => (late = true), Math.max(lost, new Date(c.awaits.since).getTime()) + LATE - Date.now());
+		const timer = setTimeout(() => (late = true), Math.max(lost, new Date(c.awaits.since).getTime()) + patience - Date.now());
 		return () => clearTimeout(timer);
 	});
 
@@ -132,6 +137,13 @@
 	const files = $derived(!!linux?.files && !away && !['started', 'loading', 'writing'].includes(c.install?.state));
 
 	let copier = $state(), chooser = $state(null); // for Upload files
+	let paste = $state(), pasting = $state(false);
+	// not into the boot menu: there each letter is a key
+	function pasted(ev) {
+		ev.preventDefault();
+		ev.stopPropagation(); // xterm.js would type it, too
+		paste?.ask(ev.clipboardData.getData('text/plain'));
+	}
 
 	// one after the other, so that they arrive in order
 	let last = Promise.resolve();
@@ -139,9 +151,12 @@
 	const named = { [UP]: 'ArrowUp', [DOWN]: 'ArrowDown', [ENTER]: 'Enter', [ESC]: 'Escape' };
 	function press(keys, tty) {
 		if (asks) return choice.press(named[keys]);
+		if (picture && linux?.graphics && tapped[keys]) return onpress(), picture.tap(...tapped[keys]);
+		post(keys, tty).catch((e) => e.status !== 401 && toast.error(e.message));
+	}
+	function post(keys, tty) {
 		onpress();
-		if (picture && linux?.graphics && tapped[keys]) return picture.tap(...tapped[keys]);
-		last = last.then(() => api.post(`/clients/${mac}/keys`, { keys, tty })).catch((e) => e.status !== 401 && toast.error(e.message));
+		return (last = last.catch(() => {}).then(() => api.post(`/clients/${mac}/keys`, { keys, tty })));
 	}
 
 	// iPXE takes 32 bytes at once
@@ -227,7 +242,7 @@
 	{:else if gone}
 		Windows Setup is not connected any more. After its restart, Windows can't be shown here.
 	{:else if !c.awaits?.seen}
-		{late ? `No word from ${c.last?.label} for 5 minutes. Look at the machine.` : startsUp}
+		{late ? `No word from ${c.last?.label} for ${patience / 60_000} minutes. Look at the machine.${driver}` : startsUp}
 	{:else}
 		{late
 			? `No word from ${c.last?.label} since ${formatTime(new Date(c.awaits.since))}. Look at the machine.`
@@ -240,7 +255,7 @@
 			<!-- on a phone there is nothing to click for: the buttons below are the keys -->
 			<p class={['text-muted-foreground -mt-2 max-sm:hidden', large && 'hidden', away && 'invisible']}>Click it to use your keyboard{linux?.graphics ? ' and mouse' : ''}{linux ? ', Shift+Tab leaves it' : ''}.</p>
 			<!-- with a phone held sideways the keys are beside the screen -->
-			<div bind:this={view} tabindex="-1" class={['side:grid-cols-[minmax(0,1fr)_8rem] grid gap-3 outline-none', large ? 'side:grid-rows-1 h-full grid-rows-[minmax(0,1fr)_auto]' : 'side:-mx-3']}>
+			<div bind:this={view} tabindex="-1" onpastecapture={pasted} class={['side:grid-cols-[minmax(0,1fr)_8rem] grid gap-3 outline-none', large ? 'side:grid-rows-1 h-full grid-rows-[minmax(0,1fr)_auto]' : 'side:-mx-3']}>
 			<div bind:clientWidth={width} bind:clientHeight={height} style:min-height={large || small ? null : `${fitted || Math.max(floor, tall)}px`} style:max-height={held ? `${fitted}px` : null} class={['relative min-w-0 rounded-md bg-black', held && 'overflow-clip', large ? LARGE : 'grid']}>
 			<!-- inert: no keys and no mouse while nobody is there to take them -->
 			<div inert={away} class={['min-w-0', covered && '[grid-area:1/1]', toDisk || covered ? 'invisible' : away && 'opacity-40', large ? 'grid h-full place-content-center' : ['grid grid-cols-[minmax(0,1fr)]', (linux?.graphics || behind) && 'content-center']]}>
@@ -253,6 +268,7 @@
 			{/if}
 			</div>
 			<DropFile bind:this={copier} {mac} on={files} />
+			<Paste bind:this={paste} bind:busy={pasting} linux={away ? null : linux} boot={c.last?.at} keys={post} input={(events) => picture.type(events)} onclose={focus} />
 			{#if covered}
 				<div class={['grid rounded-md bg-black', large ? 'absolute inset-0 overflow-y-auto' : 'relative [grid-area:1/1]']}>
 					{#if asks}
@@ -293,9 +309,12 @@
 					</div>
 					{/if}
 				{/if}
+				{#if linux && !away}
+					<Button variant="outline" size="sm" class={['phone:h-12 side:w-full side:text-sm phone:text-base touch-manipulation max-sm:w-full', !files && 'max-sm:col-span-2 side:col-span-2']} disabled={pasting || !paste?.can()} onclick={() => (onpress(), paste.ask())}><ClipboardPasteIcon class="phone:hidden size-3.5" /> Paste</Button>
+				{/if}
 				{#if files}
 					<input type="file" multiple hidden bind:this={chooser} onchange={(ev) => (onpress(), copier.add([...ev.target.files]), (ev.target.value = ''), large && focus())} />
-					<Button variant="outline" size="sm" class="side:col-span-2 side:ml-0 side:w-full side:text-sm phone:h-12 phone:text-base touch-manipulation max-sm:col-span-2 max-sm:w-full sm:ml-auto" onclick={() => chooser.click()}><UploadIcon class="phone:size-5 size-3.5" /> Upload files</Button>
+					<Button variant="outline" size="sm" aria-label="Upload files" class="side:ml-0 side:w-full side:text-sm phone:h-12 phone:text-base touch-manipulation max-sm:w-full sm:ml-auto" onclick={() => chooser.click()}><UploadIcon class="phone:hidden size-3.5" /> Upload<span class={['side:hidden', large && 'max-sm:hidden']}>files</span></Button>
 				{/if}
 			</div>
 			</div>

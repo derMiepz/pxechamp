@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,9 +33,9 @@ type linuxScreen struct {
 	Rows    []string // with the colors of a terminal
 	Picture string   // the path of the one behind the menu
 	Linux   *struct {
-		TTY            int
-		Graphics, Type bool
-		Login          struct{ User, Host, Port, Password string }
+		TTY             int
+		Graphics, Chars bool
+		Login           struct{ User, Host, Port, Password string }
 	}
 }
 
@@ -198,8 +199,8 @@ func (w *watchVM) press(keys string) {
 
 // enter types a line, in parts: 32 bytes are the limit.
 func (w *watchVM) enter(line string) {
-	for i := 0; i < len(line); i += 30 {
-		w.press(line[i:min(i+30, len(line))])
+	for r := range slices.Chunk([]rune(line), 10) {
+		w.press(string(r))
 	}
 	w.press("\r")
 }
@@ -221,7 +222,10 @@ var watchImages = []struct {
 	try              func(w *watchVM)
 }{
 	{"debian-trixie", "", "", 1024, tryDebian},
-	{"systemrescue", "", "", 4096, func(w *watchVM) { tryShell(w, "root@sysrescue", 240) }},
+	{"systemrescue", "", "", 4096, func(w *watchVM) {
+		tryShell(w, "root@sysrescue", 240)
+		tryPaste(w)
+	}},
 	{"alpine", "", "alpine_repo=http://10.99.0.2:7930/files/alpine-repo/alpine/main", 1024, tryAlpine},
 	{"archlinux", "", "", 3072, func(w *watchVM) { tryShell(w, "root@archiso", 240) }},
 	{"almalinux-10", "", "inst.text", 4096, tryAnaconda},
@@ -275,7 +279,10 @@ func tryDebian(w *watchVM) {
 	yes := w.sees("yes", route)
 	w.tap(28)
 	server := w.sees("name-server", yes)
-	w.tap(2, 11, 52, 10) // 10.9
+	if !w.last.Linux.Chars {
+		w.t.Error("the installer takes characters, but the page does not know")
+	}
+	w.press("10.9")
 	w.sees("typed", server)
 	w.tty(2)
 	w.shows("activate this console", 10*time.Second)
@@ -288,6 +295,45 @@ func tryDebian(w *watchVM) {
 	w.tty(1)
 	w.wait("graphical screen again", 10*time.Second, graphical)
 	w.sees("back", nil)
+}
+
+// tryPaste: with a German keyboard on the machine a text arrives as it is, on the console and on the desktop.
+func tryPaste(w *watchVM) {
+	text := "zZyY-_/?@|\\{[]}~^`'\"#+*<>öÄß€é " + strings.Repeat("Pa$$w0rd! ", 20) + "end"
+	same := func(file string) {
+		w.enter("clear; printf %s '" + strings.ReplaceAll(text, "'", `'\''`) + "' | cmp - <(tr -d '\\n' <" + file + ") && echo same-$((40+2))")
+		if !w.shows("same-42", 10*time.Second) {
+			w.enter("clear; head -c 200 " + file + " | od -c")
+			w.shot("different")
+		}
+	}
+	w.enter("clear; loadkeys de; cat >/tmp/console")
+	time.Sleep(2 * time.Second)
+	w.enter(text)
+	w.press("\x04")
+	same("/tmp/console")
+	// for each keyboard: the page plugs in a new one whenever it opens
+	w.enter(`printf 'Section "InputClass"\nIdentifier "de"\nMatchIsKeyboard "on"\nOption "XkbLayout" "de"\nEndSection\n' >/etc/X11/xorg.conf.d/99-de.conf; startx`)
+	if !w.wait("desktop", 60*time.Second, func(s linuxScreen) bool { return s.Linux != nil && s.Linux.Graphics }) {
+		return
+	}
+	if w.last.Linux.Chars {
+		w.t.Error("the desktop does not read the console")
+	}
+	time.Sleep(15 * time.Second) // it has a clock, so it never rests
+	desktop := w.last.Linux.TTY
+	w.tty(2)
+	w.shows("root@sysrescue", 20*time.Second)
+	w.enter("export DISPLAY=:0; xfce4-terminal -x sh -c 'cat >/tmp/desktop' &")
+	time.Sleep(3 * time.Second)
+	w.tty(desktop)
+	time.Sleep(3 * time.Second)
+	w.page("15", "de="+text)
+	w.shot("pasted")
+	w.tap(28, "29+32") // Enter, Ctrl+D
+	w.tty(2)
+	time.Sleep(time.Second)
+	same("/tmp/desktop")
 }
 
 func tryShell(w *watchVM, prompt string, seconds int) {
