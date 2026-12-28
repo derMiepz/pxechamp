@@ -72,6 +72,11 @@ func TestWindowsUnattended(t *testing.T) {
 			t.Logf("installed after %s", time.Since(start).Round(time.Second))
 			time.Sleep(time.Minute)
 			t.Log(n.screendump(t, vm, vm+"-desktop"))
+			again := menus() + 1 // the automatic sign-in was for once
+			n.monitor(t, vm, "system_reset")
+			logs.waitN(t, "menu after the installation", again, 180*time.Second, fetched(ip, "/client/next", "200"))
+			time.Sleep(4 * time.Minute)
+			t.Log(n.screendump(t, vm, vm+"-signin"))
 			n.monitor(t, vm, "system_powerdown")
 			time.Sleep(90 * time.Second)
 			t.Log(n.screendumpSoft(vm))
@@ -167,7 +172,7 @@ print(best[1] * 512, best[0] * 512)
 END
 )
 d=$(losetup -r --show -f -o $3 --sizelimit $4 "$1")
-timeout 600 7z x -y -o$o $d Windows/Panther Windows/System32/config Windows/System32/Sysprep Windows/Setup '$WINDOWS.~BT' '$Windows.~BT' >$o.log 2>&1; tail -4 $o.log
+timeout 600 7z x -y -o$o $d Windows/Panther Windows/System32/config Windows/System32/Sysprep Windows/Setup '$WINDOWS.~BT' '$Windows.~BT' >$o.log 2>&1; grep ERROR $o.log; tail -4 $o.log
 losetup -d $d
 python3 -I - $o "$2" <<'END'
 import base64, os, sys
@@ -188,6 +193,8 @@ for at, _, files in os.walk(root):
 for f in ('unattend.xml', 'unattend-original.xml'):
     if os.path.exists(root + '/Windows/Panther/' + f): print('LEFT', f)
 hive = os.path.join(root, 'Windows/System32/config/SYSTEM') # it has the name of the machine, so the search works
+soft = open(os.path.join(root, 'Windows/System32/config/SOFTWARE'), 'rb').read()
+if b'AutoLogonCount' in soft: print('the name AutoLogonCount is in SOFTWARE') # also when it is deleted
 print(n, 'files looked at' if os.path.exists(hive) and 'winbox'.encode('utf-16-le') in open(hive, 'rb').read() else 'files, but no registry')
 END
 rm -rf $o $o.log

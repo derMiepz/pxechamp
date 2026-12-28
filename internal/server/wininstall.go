@@ -163,6 +163,7 @@ const firstLogon = `$b=@{token='{{.Token}}';state='password'}; $u='{{.URL}}/clie
 	`for($i=0;$i -lt 60 -and !$p;$i++){try{$p=irm $u -Method Post -Body $b}catch{sleep 5}}; ` +
 	`if($p){Set-LocalUser '{{.User}}' -Password (ConvertTo-SecureString ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))) -AsPlainText -Force)}` +
 	`else{echo 'PXEChamp does not answer. Type a new password for {{.User}}:'; net user '{{.User}}' *}; ` +
+	`$w='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'; sp $w AutoAdminLogon 0; rp $w AutoLogonCount -ea 0; ` + // else it signs in once more
 	`del $env:windir\Panther\unattend*.xml; $b.state='done'; irm $u -Method Post -Body $b`
 
 // answerFile makes the answer file. token: with it the new Windows asks for its password, and says that it is there.
