@@ -24,8 +24,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The page of a machine shows its last 5 hardware tests, and what got worse.
 - Each start of a machine keeps its log: click it in **History**. **Keep logs for** in the settings says how long.
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
-- Images of your own: a second example, `talos` for Talos Linux, a project on GitHub with checksums. It comes to who still has the
-  first one, too.
+- Images of your own: two more examples, `talos` for Talos Linux, a project on GitHub with checksums, and `winpe` for a Windows PE of
+  your own. They come to who still has the first one, too.
 - Images of your own: `http.signed` in a `resolve.js` checks signatures of OpenPGP, signify and minisign. `http.signify` stays for
   images that have it.
 - Images of your own: the example `tinycore` explains each line, and the guide says what `resolve()` gives back. A login in an

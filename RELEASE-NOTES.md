@@ -26,7 +26,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Logs of earlier starts:** click a start in the **History** of a machine to
   see what happened. The settings say how long logs are kept,
   and show the log of the server.
-- **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#not-a-linux).
+- **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#a-windows-pe).
 - One script for all systems: [post-install scripts](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts)
   get variables such as `$DISTRO` and `$PKG_MANAGER`.
 - **Home Assistant OS on a mini PC:** add it under **Images**, start it on the machine and pick the disk.

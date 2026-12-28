@@ -34,7 +34,7 @@ boot:
 
 Everybody in your network can load the files that `entry.yaml` names.
 
-A `resolve.js` downloads the image and keeps it current. The folders `tinycore` and `talos` are examples to copy. An AI agent can write
+A `resolve.js` downloads the image and keeps it current. The folders `tinycore`, `talos` and `winpe` are examples to copy. An AI agent can write
 both files for you, with the [skill](skill.md). `pxechamp check my-linux` finds faults.
 
 Delete the folder, and the image and its download are gone.
@@ -75,23 +75,47 @@ The [skill](skill.md) has all the others.
 Does the server want a login? Write it into the address: `https://user:password@example.org/file`. PXEChamp does not show it in
 its log, and gives it to no other server.
 
-### Not a Linux
+### A Windows PE
 
-For a Windows PE of your own, put its `boot.wim` beside this `entry.yaml`. You need no wimboot and no BCD.
+The folder `winpe` is an example. It needs only your `boot.wim`, no wimboot and no BCD:
 
-```yaml
-name: My WinPE
-category: tools
-tags: [windows]
-arch: [bios, efi]
-secure_boot: true
-script: |
-  kernel ${server}/client/wimboot || goto failed
-  initrd {{.URL}}/boot.wim boot.wim || goto failed
-  boot || goto failed
+1. Install the [Windows ADK and its WinPE add-on](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) on any Windows.
+2. Open **Deployment and Imaging Tools Environment** as administrator and type `copype amd64 C:\WinPE`.
+3. Copy `C:\WinPE\media\sources\boot.wim` into `custom/image-plugins/winpe/`. PXEChamp needs no restart.
+4. Add **My WinPE** on the page **Images**.
+
+To start a tool of your own in it, do this before step 3, and write `mytool.exe` below `wpeinit` in `startnet.cmd`:
+
+```bat
+Dism /Mount-Image /ImageFile:"C:\WinPE\media\sources\boot.wim" /index:1 /MountDir:"C:\WinPE\mount"
+copy mytool.exe C:\WinPE\mount\Windows\System32
+notepad C:\WinPE\mount\Windows\System32\startnet.cmd
+Dism /Unmount-Image /MountDir:"C:\WinPE\mount" /commit
 ```
 
-An EFI program needs `arch: [efi]` and `script: chain {{.URL}}/tool.efi || goto failed`.
+The page **Windows drivers** is only for Windows Setup. A driver for your Windows PE goes in there, too:
+`Dism /Add-Driver /Image:"C:\WinPE\mount" /Driver:"C:\driver\driver.inf"`
+
+It starts with BIOS and UEFI, and Secure Boot can stay on. 4 GB of RAM are enough.
+
+Do you build it anew again and again? Put `boot.wim`, `version.txt` and `sha256sum.txt` on a web server, and this `resolve.js` beside
+`entry.yaml` in place of `boot.wim`:
+
+```js
+function resolve() {
+  const base = "https://files.example.org/winpe/";
+  return {
+    version: http.get(base + "version.txt").trim(),
+    files: [{ url: base + "boot.wim", sumsUrl: base + "sha256sum.txt" }],
+  };
+}
+```
+
+PXEChamp loads `boot.wim` when there is another version in `version.txt`. A machine that is loading the old one still gets all of it.
+
+### Not a Linux
+
+An EFI program needs `arch: [efi]` and `script: chain {{.URL}}/tool.efi || goto failed` in place of `boot`.
 
 ## Firmware updates
 
