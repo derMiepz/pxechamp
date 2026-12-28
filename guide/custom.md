@@ -39,6 +39,42 @@ both files for you, with the [skill](skill.md). `pxechamp check my-linux` finds 
 
 Delete the folder, and the image and its download are gone.
 
+Do you build the image with a script of your own? Then leave `resolve.js` out: it cannot start programs. Let cron or a systemd timer
+copy the files there, PXEChamp needs no restart. Rename them last, so that no machine loads half a file:
+
+```sh
+cd /var/lib/pxechamp/custom/image-plugins/my-linux
+cp ~/build/vmlinuz .new && mv .new vmlinuz
+```
+
+### What resolve() gives back
+
+The newest version and its files. PXEChamp downloads them when the version is a new one.
+
+| | |
+|---|---|
+| `version` | shown in the boot menu |
+| `files` | the list of files, each with its `url` |
+| `name` | of a file, when not the end of its `url` |
+| `sha256` | the checksum of a file |
+| `sumsUrl` | or the address of a list of checksums |
+| `cmdline` | options for the kernel that change with the version |
+
+These functions help to find them:
+
+| | |
+|---|---|
+| `http.get(url)` | the text there |
+| `http.json(url)` | the JSON there |
+| `github.latest("owner/repo", "iso$")` | the newest release and its first file whose name fits: `version`, `url`, `name`, `sha256` |
+| `html.select(text, "a")` | the links in a web page, each with `attr("href")` and `text()` |
+| `log(text)` | writes a line into the log of the server |
+
+The [skill](skill.md) has all the others.
+
+Does the server want a login? Write it into the address: `https://user:password@example.org/file`. PXEChamp does not show it in
+its log, and gives it to no other server.
+
 ### Not a Linux
 
 For a Windows PE of your own, put its `boot.wim` beside this `entry.yaml`. You need no wimboot and no BCD.

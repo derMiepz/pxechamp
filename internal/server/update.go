@@ -60,7 +60,7 @@ func lockUpdates(data string) (func(), error) {
 // version stays as it was.
 func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res Result, err error) {
 	start := time.Now()
-	defer func() { res.Took = time.Since(start) }()
+	defer func() { res.Took, err = time.Since(start), withoutLogin(err) }()
 	res.Old = installed(data, e.ID)
 	res.New = res.Old
 	if e.Resolve == "" {
@@ -446,7 +446,7 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 		}
 		return nil
 	}
-	t := &transfer{url: f.URL, shown: f.URL, out: out, h: h, need: need, report: func(done, total int64) { prog("downloading", done, total) }}
+	t := &transfer{url: f.URL, shown: hideLogin(f.URL), out: out, h: h, need: need, report: func(done, total int64) { prog("downloading", done, total) }}
 	for again := false; ; again = true {
 		if err := t.run(ctx); err != nil {
 			return err
@@ -458,7 +458,7 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 		if again || !t.resumed {
 			return err
 		}
-		slog.Info("download put together wrong, once more from the start", "url", f.URL, "err", err)
+		slog.Info("download put together wrong, once more from the start", "url", t.shown, "err", err)
 		if err := t.restart(); err != nil {
 			return err
 		}

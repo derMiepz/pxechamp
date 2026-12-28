@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -54,6 +55,12 @@ func TestPlugins(t *testing.T) {
 			t.Errorf("%s: %d, want %d", path, status, want)
 		}
 	}
+	// a script of the user puts a new kernel there: taken at once
+	next := filepath.Join(p.dir, "mine", ".next")
+	if err := errors.Join(os.WriteFile(next, []byte("newer"), 0o644), os.Rename(next, filepath.Join(p.dir, "mine", "vmlinuz"))); err != nil {
+		t.Fatal(err)
+	}
+	ts.want(t, http.DefaultClient, "GET", "/files/mine/vmlinuz", "", 200, "newer")
 	if to, ok := ts.app.target("mine", "efi"); !ok || to.problem != "" {
 		t.Errorf("as the next boot: %+v", to)
 	}

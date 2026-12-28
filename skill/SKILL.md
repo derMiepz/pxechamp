@@ -145,7 +145,7 @@ several files. PXEChamp downloads only when `version` is new.
 | `version` | letters, digits and `._+~-` |
 | `cmdline` | kernel arguments that change with the version |
 | `files` | the list of files |
-| `url` | http or https |
+| `url` | http or https, with a login as `https://user:password@host/file`. `http.get` and the others take one, too |
 | `name` | of the file, when not the end of `url` |
 | `sha256`, `sha512` | the checksum |
 | `sumsUrl` | a list of SHA-256 or SHA-512 checksums with a line for `name` |

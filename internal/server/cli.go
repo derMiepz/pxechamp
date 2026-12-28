@@ -186,7 +186,7 @@ func checkCmd(args []string) error {
 		for _, f := range r.Files {
 			sum := "no checksum"
 			if err := checkSigned(f); err != nil {
-				problems = append(problems, finding{"error", e.ID + ": " + f.Name + ": " + err.Error(), ""})
+				problems = append(problems, finding{"error", e.ID + ": " + f.Name + ": " + hideLogin(err.Error()), ""})
 			}
 			switch {
 			case f.signed:
