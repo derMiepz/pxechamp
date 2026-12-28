@@ -32,8 +32,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
   Then open `http://homeassistant.local`. It needs UEFI with Secure Boot off.
 - **Ctrl+S** saves a script while you edit it.
 - **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
-  see what happened. The settings say how long logs are kept,
-  and show the log of the server.
+- **Settings in order:** all about logs is under **Logs**, the version and new ones under **About**.
 - **Did your scripts run?** After Quick install the page of the machine says
   which post-install scripts failed, and shows their output.
 - **Quick install** has its own name in the web UI now, with a lightning bolt. The page was called Install before.

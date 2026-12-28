@@ -33,13 +33,14 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -d '{"next":"systemrescue"}' http:
 
 - **Menu timeout**: how long the boot menu waits before the machine starts from its disk. With 0 it waits forever.
 - **Splash pictures**: the background of the boot menu. PNG, 1024 x 768. Turn on several to get a random one at each boot.
-- **Keep logs for**: how long the log of each start is there.
-- **Server log**: what PXEChamp did since it was started. **Errors only** shows what went wrong.
+- **Logs**: how long the log of each start is there. **Server log** is what PXEChamp did since it was started,
+  **Errors only** shows what went wrong.
+- **About**: the version and where the data is.
 
 A dot on the gear means that a new version of PXEChamp is out. The settings show what to do: click **Upgrade**, or copy
 the command. The upgrade restarts PXEChamp. Machines that are loading or installing break off.
 
-PXEChamp looks once a day. To turn that off: **Look for new versions of PXEChamp**. **Look now** looks at once.
+PXEChamp looks once a day. To turn that off: **About**, **Look for new versions of PXEChamp**. **Look now** looks at once.
 
 Monitoring? `/healthz` answers `ok` without a login.
 
