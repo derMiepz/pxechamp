@@ -38,6 +38,8 @@ func TestQuickWindows(t *testing.T) {
 	if ini, _ := io.ReadAll(must(windowsFS{app: ts.app, id: share2025}.Open("quick.ini"))); !strings.Contains(string(ini), "pxechamp-screen.exe, setup \\\\") {
 		t.Errorf("Quick install: %s", ini)
 	}
+	ts.want(t, c, "GET", "/files/"+server2025+"/quick.ini", "", 200, "pxechamp-screen.exe, setup")
+	ts.want(t, c, "GET", "/files/"+server2025+"/quick.cmd", "", 200, "pxechamp-screen.exe ask")
 	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"variants":[{"id":"`+quick+`","label":"Windows Server 2025","arch":["bios","efi"]}]`)
 	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"quick-install/linux"}`, 400, "not downloaded")
 	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+quick+`"}`, 204, "")
