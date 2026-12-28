@@ -5,6 +5,7 @@
 	import FirewallIcon from '@lucide/svelte/icons/brick-wall-fire';
 	import StartIcon from '@lucide/svelte/icons/circle-play';
 	import ChartPieIcon from '@lucide/svelte/icons/chart-pie';
+	import ListIcon from '@lucide/svelte/icons/clipboard-list';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import CpuIcon from '@lucide/svelte/icons/cpu';
 	import EraserIcon from '@lucide/svelte/icons/eraser';
@@ -55,6 +56,7 @@
 		gparted: ChartPieIcon,
 		grml: TerminalIcon,
 		home: HouseIcon, // Home Assistant OS
+		hwinfo: ListIcon,
 		hwtest: CpuIcon,
 		local: HardDriveIcon,
 		memtest: MemoryIcon,

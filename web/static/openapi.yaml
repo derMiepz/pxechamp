@@ -342,7 +342,7 @@ components:
           items: {$ref: "#/components/schemas/HardwareTest"}
         hardware:
           type: [object, "null"]
-          description: As the hardware test or Quick install read it
+          description: As the image hwinfo, the hardware test or Quick install read it
           properties:
             at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
             rows:

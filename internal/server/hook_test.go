@@ -180,6 +180,22 @@ func TestResolveEntries(t *testing.T) {
 	}
 }
 
+// Without a system there are only the kernel and its drivers, for entries/hwinfo.
+func TestResolveQuickInstallNoSystem(t *testing.T) {
+	withTransport(t, upstream{})
+	entries, _ := loadEntries("")
+	sel, _ := selectEntries(entries, []string{"quick-install"})
+	e := *sel[0]
+	e.Options = e.picked("")
+	r, err := resolve(context.Background(), &e, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(r.Version, "7.3.8-") || slices.ContainsFunc(r.Files, func(f File) bool { return strings.HasSuffix(f.Name, ".qcow2") }) {
+		t.Errorf("%s %+v", r.Version, r.Files)
+	}
+}
+
 // Quick install takes the newest kernel that has all its drivers in the list, and none without them.
 func TestResolveQuickInstallKernel(t *testing.T) {
 	entries, _ := loadEntries("")

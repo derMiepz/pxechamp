@@ -11,6 +11,7 @@ export const images = {
 	alpine: { size: 224e6, days: 40, version: '3.25.0' },
 	'ubuntu-server-26.04': { size: 2.9e9, days: 12 },
 	systemrescue: { size: 1.2e9, days: 5 },
+	hwinfo: { size: 60e6, days: 2 },
 	hwtest: { size: 1.2e9, days: 5 },
 	clonezilla: { size: 480e6, days: 21, set: { status: 'failed', error: 'download: the connection was closed after 212 MiB of 480 MiB' } },
 	memtest: { size: 1.1e6, days: 60 },

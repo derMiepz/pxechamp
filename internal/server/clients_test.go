@@ -512,7 +512,8 @@ CREATE TABLE entries (id TEXT PRIMARY KEY, enabled INT NOT NULL, version TEXT, s
 INSERT INTO entries (id, enabled, args) VALUES ('quick-install', 1, 'install.keymap=de'), ('grml', 1, 'quiet');
 INSERT INTO runs VALUES (1, 'tool', 1, 2, 'installed', 'installed 1.0');
 INSERT INTO clients VALUES ('` + mac1 + `', 'NAS', 'nas', '10.0.0.7', 'efi', 1, 2, 'local', 3, 'Tool 1.0', 4, 'loaded'),
-	('` + mac2 + `', '', '', '', 'efi', 1, 2, 'quick-install/debian-13', 3, '', 0, '');`)
+	('` + mac2 + `', '', '', '', 'efi', 1, 2, 'quick-install/debian-13', 3, '', 0, ''),
+	('52:54:00:99:00:77', '', '', '', 'efi', 1, 2, 'hwtest/info-only', 3, '', 0, '');`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -533,6 +534,9 @@ INSERT INTO clients VALUES ('` + mac1 + `', 'NAS', 'nas', '10.0.0.7', 'efi', 1, 
 		}
 		if c := cs.byMAC[mac2]; c == nil || c.Next != "quick-install" {
 			t.Errorf("the next boot to a system of Quick install: %+v", c)
+		}
+		if c := cs.byMAC["52:54:00:99:00:77"]; c == nil || c.Next != "hwinfo" {
+			t.Errorf("the next boot to Info only: %+v", c)
 		}
 		if err := cs.flush(); err != nil {
 			t.Error(err)
