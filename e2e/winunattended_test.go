@@ -49,7 +49,7 @@ func TestWindowsUnattended(t *testing.T) {
 			})
 			offer := n.installState(t, vm, mac, "waiting", 6*time.Minute)
 			t.Log(n.screendump(t, vm, vm+"-asks"))
-			image := regexp.MustCompile(`"id":"(` + c.image + `[^"]*)"`).FindStringSubmatch(offer)
+			image := regexp.MustCompile(`"id":"(` + c.image + `)"`).FindStringSubmatch(offer)
 			run := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)
 			password := regexp.MustCompile(randomPassword).FindString(offer)
 			if image == nil || run == nil || password == "" {
@@ -187,7 +187,8 @@ for at, _, files in os.walk(root):
             if k >= 0: print('FOUND', i, p[len(root):], hex(k))
 for f in ('unattend.xml', 'unattend-original.xml'):
     if os.path.exists(root + '/Windows/Panther/' + f): print('LEFT', f)
-print(n, 'files looked at')
+hive = os.path.join(root, 'Windows/System32/config/SYSTEM') # it has the name of the machine, so the search works
+print(n, 'files looked at' if os.path.exists(hive) and 'winbox'.encode('utf-16-le') in open(hive, 'rb').read() else 'files, but no registry')
 END
 rm -rf $o $o.log
 `
