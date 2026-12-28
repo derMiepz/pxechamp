@@ -20,7 +20,7 @@
 	import { isPrivate, noKeyText, privateText, readKey, splitKey } from '#lib/sshkey.js';
 	import { data } from '#lib/store.svelte.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import { keymapItems } from '#lib/keymaps.js';
+	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
 
 	// step: where it is, for the card around it (MachineCard.svelte)
 	// name: what the tab says
@@ -95,7 +95,7 @@
 			gateway: o.gateway,
 			dns: o.dns || o.gateway,
 			timezone: browserZone(o.zones),
-			keymap: o.defaults.keymap || (o.keymaps.find((k) => k === navigator.language.slice(0, 2)) ?? 'us'),
+			keymap: o.defaults.keymap || guessKeymap(o.keymaps),
 			...form // started again, or other disks: what was typed stays
 		};
 		// the random password is a new one after each start of the installer

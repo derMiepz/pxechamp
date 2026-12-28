@@ -226,6 +226,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("POST /api/install/scripts", a.protect(app.handleSaveScript))
 	api.HandleFunc("PUT /api/install/scripts/{id}", a.protect(app.handleSaveScript))
 	api.HandleFunc("DELETE /api/install/scripts/{id}", a.protect(app.handleDeleteScript))
+	api.HandleFunc("PUT /api/install/windows-defaults", a.protect(app.handleSaveWindowsDefaults))
 	api.HandleFunc("POST /api/install/answer-files", a.protect(app.handleAddAnswerFile))
 	api.HandleFunc("DELETE /api/install/answer-files/{id}", a.protect(app.handleDeleteAnswerFile))
 	api.HandleFunc("PUT /api/settings", a.protect(app.handleSettings))

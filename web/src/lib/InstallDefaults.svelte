@@ -1,5 +1,5 @@
 <script>
-	// The answers for every Quick install and Windows Unattended, saved once. The password never comes back from the server.
+	// The answers for every Quick install, saved once. The password never comes back from the server.
 	import { api } from '#lib/api.js';
 	import { focusError, plain, submit } from '#lib/form.js';
 	import { keymapItems } from '#lib/keymaps.js';
@@ -43,7 +43,7 @@
 <Card.Root>
 	<Card.Header>
 		<Card.Title>Defaults</Card.Title>
-		<Card.Description>Filled in for every installation. Windows Unattended takes the user and the keyboard, too.</Card.Description>
+		<Card.Description>Filled in for every installation.</Card.Description>
 	</Card.Header>
 	<Card.Content>
 		<form novalidate onsubmit={save} bind:this={element}>
