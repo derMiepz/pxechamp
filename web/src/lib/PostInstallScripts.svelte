@@ -27,14 +27,36 @@
 	const firstLines = {
 		script: `#!/bin/sh
 # Runs once as root, at the first start of the new system.
-# $DISTRO: debian, ubuntu, almalinux or rocky
-# $DISTRO_VERSION: 13, 26.04, 10 ...
-# $PKG_MANAGER: apt or dnf
-# $INSTALL_USER, $INSTALL_HOSTNAME, $PXECHAMP_URL
+#
+# Variables:
+#   $DISTRO            debian, ubuntu, almalinux or rocky
+#   $DISTRO_VERSION    13, 26.04, 10 ...
+#   $PKG_MANAGER       apt or dnf
+#   $INSTALL_USER      the user you chose
+#   $INSTALL_HOSTNAME  the name of the machine
+#   $PXECHAMP_URL      the address of PXEChamp
+#
+# Example, remove the # in front to use it:
+# if [ "$PKG_MANAGER" = apt ]; then
+#   apt-get update
+#   apt-get install -y git
+# else
+#   dnf install -y git
+# fi
 
 `,
-		'cloud-init': '#cloud-config\n'
+		'cloud-init': `#cloud-config
+# Runs once as root, at the first start of the new system.
+#
+# Example, remove the # in front to use it:
+# packages: [git]
+# runcmd:
+#   - systemctl enable --now fstrim.timer
+
+`
 	};
+	// a phone is too narrow for two columns
+	if (globalThis.matchMedia?.('(width < 40rem)').matches) firstLines.script = firstLines.script.replace(/^#   (\$\w+) +/gm, '#   $1\n#     ');
 	const placeholders = {
 		script: '#!/bin/sh\napt-get update\napt-get install -y htop',
 		'cloud-init': '#cloud-config\npackages: [htop]'

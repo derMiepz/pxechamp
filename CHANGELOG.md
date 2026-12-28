@@ -26,6 +26,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them.
 - New image: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
 - The browser extension Dark Reader leaves the web UI alone, which has a dark mode of its own.
+- Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them, with an example to uncomment.
+- Quick install: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.
