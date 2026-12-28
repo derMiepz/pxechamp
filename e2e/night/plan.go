@@ -74,7 +74,7 @@ var memory = map[string]int{"ubuntu-desktop": 8192, "ubuntu-desktop-26.04": 8192
 	"debian-trixie": 1024, "debian-bookworm": 1024, "debian-forky": 1024, "debian-sid": 1024, "freebsd": 3072, "opnsense": 3072, "memtest": 3072, "netbootxyz": 3072}
 
 // installs are the images that TestNight has answers for (answersFor).
-var installs = regexp.MustCompile(`^(fedora|almalinux|rockylinux|debian|ubuntu|opensuse|archlinux)`)
+var installs = regexp.MustCompile(`^(fedora|almalinux|rockylinux|debian|kali|ubuntu|opensuse|archlinux)`)
 
 // limits are seconds, the others 900.
 var limits = map[string]int{"proxmox": 1800, "proxmox-datacenter-manager": 1800, "proxmox-mail-gateway": 1800, "proxmox-backup-server": 1800, "truenas": 1800, "ubuntu-desktop": 1500, "ubuntu-desktop-26.04": 1500, "mint": 1500, "parrot": 1500, "opensuse-tumbleweed": 1800}

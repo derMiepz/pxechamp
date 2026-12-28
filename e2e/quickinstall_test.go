@@ -148,6 +148,9 @@ func TestQuickInstallAll(t *testing.T) {
 		if id == "ubuntu-server-26-04-lts" || id == "rocky-linux-10" || named(id+"-uefi") { // the others only by name
 			t.Run(id+"-uefi", func(t *testing.T) { install(t, id, "uefi") })
 		}
+		if named(id + "-secure") {
+			t.Run(id+"-secure", func(t *testing.T) { install(t, id, "secure") })
+		}
 	}
 }
 
