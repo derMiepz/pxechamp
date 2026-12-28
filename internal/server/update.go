@@ -475,6 +475,11 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 	if err != nil {
 		return err
 	}
+	if h != nil {
+		s := newSideHash(h)
+		defer s.close()
+		h = s
+	}
 	var sig []byte // of the file itself
 	if f.SigURL != "" && f.SumsURL == "" {
 		if sig, err = (hostAPI{ctx: asking, keys: f.keys}).signature(f.SigURL); err != nil {
@@ -523,6 +528,52 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 		}
 	}
 }
+
+// sideHash computes a hash on another core: Write only copies. A Raspberry Pi 4 needs a whole core for the encryption alone.
+type sideHash struct {
+	hash.Hash
+	free, todo chan []byte
+}
+
+func newSideHash(h hash.Hash) *sideHash {
+	const n = 64
+	s := &sideHash{h, make(chan []byte, n), make(chan []byte, n)}
+	for range n {
+		s.free <- make([]byte, 32<<10) // what io.Copy writes at once
+	}
+	go func() {
+		for b := range s.todo {
+			s.Hash.Write(b)
+			s.free <- b[:cap(b)]
+		}
+	}()
+	return s
+}
+
+func (s *sideHash) Write(p []byte) (int, error) {
+	for rest := p; len(rest) > 0; {
+		b := <-s.free
+		n := copy(b, rest)
+		s.todo <- b[:n]
+		rest = rest[n:]
+	}
+	return len(p), nil
+}
+
+// wait returns when all that was written is in the hash: then all buffers are free.
+func (s *sideHash) wait() {
+	var all [][]byte
+	for range cap(s.free) {
+		all = append(all, <-s.free)
+	}
+	for _, b := range all {
+		s.free <- b
+	}
+}
+
+func (s *sideHash) Sum(b []byte) []byte { s.wait(); return s.Hash.Sum(b) }
+func (s *sideHash) Reset()              { s.wait(); s.Hash.Reset() }
+func (s *sideHash) close()              { close(s.todo) }
 
 // A download that breaks off goes on after resumePause, then after twice that and so on. It ends
 // after resumeTries in a row that brought nothing new.
