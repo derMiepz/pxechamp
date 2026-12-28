@@ -112,6 +112,10 @@ func (n *night) plan() []kase {
 			all = append(all, kase{ID: e.ID, Image: e.ID, Arch: "uefi", Mem: 4096, Limit: 1500, Run: "^TestQuickInstallWhole$"})
 			continue
 		}
+		if e.ID == "hwinfo" { // on the kernel of Quick install
+			all = append(all, kase{ID: e.ID, Image: e.Uses, Option: "linux", Arch: "uefi", Mem: 1024, Limit: 900, Run: "^TestHardwareInfo$"})
+			continue
+		}
 		add := func(option, arch string) {
 			c := kase{ID: e.ID + "-" + arch, Image: e.ID, Option: option, Arch: arch, Mem: memory[e.ID], Limit: limits[e.ID]}
 			if option != "" {

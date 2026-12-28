@@ -72,6 +72,7 @@ func openDB(path string) (*sql.DB, error) {
 	db.Exec(`ALTER TABLE clients ADD COLUMN pass TEXT NOT NULL DEFAULT ''`)
 	db.Exec(`ALTER TABLE clients ADD COLUMN hwtest TEXT NOT NULL DEFAULT ''`)
 	db.Exec(`UPDATE clients SET next = 'quick-install' WHERE next LIKE 'quick-install/%'`) // it had its systems in the menu
+	db.Exec(`UPDATE clients SET next = 'hwinfo' WHERE next = 'hwtest/info-only'`)          // as in handleClient
 	db.Exec(`UPDATE entries SET args = NULL WHERE id = 'quick-install'`)                   // it has no field for them any more
 	db.Exec(`ALTER TABLE clients DROP COLUMN watch`)                                       // the screen of Linux was a wish for one start, too; fails when it is gone
 	db.Exec(`DROP TABLE runs`)                                                             // databases with an update log; fails when it is gone

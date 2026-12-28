@@ -127,7 +127,7 @@ class Server {
 		const e = users()[0];
 		if (!e) return;
 		const size = files === 'quick-install' ? main.systems.filter((s) => s.picked).reduce((n, s) => n + s.size, 60e6) : (parts[0]?.size ?? e.size);
-		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size });
+		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size }, u.id === 'hwinfo' && { size: images.hwinfo.size });
 		this.settle();
 		this.send('run', { id: files, name: main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
 	}
@@ -442,6 +442,11 @@ const routes = {
 		s.send('images', null);
 	},
 	'GET /api/uefi-shell': (s) => s.shellFiles,
+	'DELETE /api/uefi-shell': (s) => {
+		s.state.free += s.shellFiles.reduce((n, f) => n + f.size, 0);
+		s.shellFiles = [];
+		s.send('images', null);
+	},
 	'POST /api/uefi-shell/{file}': (s, { file }, { size }) => {
 		if (s.shellFiles.some((f) => f.name.toLowerCase() === file.toLowerCase())) throw new Problem(409, `${file} is there already: delete it first`);
 		s.shellFiles = [...s.shellFiles, { name: file, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -472,7 +477,7 @@ const routes = {
 		s.send('images', null);
 	},
 	'GET /api/uefi-shell/{file}/unpack': (s, { file }) => {
-		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.zip$/i, '.CAP');
+		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.(zip|tar|tar\.gz|tgz)$/i, '.CAP');
 		if (s.shellFiles.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
 		return { files: [{ name, from: name, size }], left: [] };
 	},

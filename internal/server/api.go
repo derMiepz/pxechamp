@@ -71,7 +71,7 @@ type webApp struct {
 	sshFails fails
 
 	splashMu sync.Mutex // one change of the splash pictures at a time
-	shellMu  sync.Mutex // one ZIP for the UEFI Shell gets unpacked at a time
+	shellMu  sync.Mutex // one archive for the UEFI Shell gets unpacked at a time
 
 	upgradeMu sync.Mutex
 	newer     *newRelease // nil = none is known (upgrade.go)
@@ -318,6 +318,13 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 				st.Size, st.InstalledAt = f.Size(), f.ModTime().Unix()
 			} else {
 				st.Version, st.Size, st.InstalledAt = "", 0, 0
+			}
+		}
+		if u := app.upd.entry(e.Uses); u != nil && e.system == nil { // the systems of Quick install are not its files
+			for _, o := range u.Options {
+				if f, err := os.Stat(filepath.Join(app.about.Data, "entries", u.ID, "current", o.File)); o.File != "" && err == nil {
+					st.Size = max(st.Size-f.Size(), 0)
+				}
 			}
 		}
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args

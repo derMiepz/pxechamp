@@ -35,6 +35,7 @@ var notPublic = map[string]string{
 	"PUT /api/isos/{file}":                   "adds and deletes images",
 	"DELETE /api/isos/{file}":                "adds and deletes images",
 	"GET /api/uefi-shell":                    "files that machines run",
+	"DELETE /api/uefi-shell":                 "files that machines run",
 	"POST /api/uefi-shell/{file}":            "files that machines run",
 	"DELETE /api/uefi-shell/{file}":          "files that machines run",
 	"GET /api/drivers":                       "files that machines run",

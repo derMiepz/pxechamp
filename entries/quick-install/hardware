@@ -1,4 +1,4 @@
-# What is in a machine, for the hardware test (bash) and Quick install (busybox sh), which read this file.
+# What is in a machine, for the hardware test (bash), Quick install and entries/hwinfo (busybox sh), which read this file.
 # sys is /sys, the Go tests have another one.
 
 # all_disks prints the names of the disks, without a card reader that has no card.

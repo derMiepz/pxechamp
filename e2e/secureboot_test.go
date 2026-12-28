@@ -285,14 +285,14 @@ var secureFiles = map[string]string{
 }
 
 // TestShims starts every image that has a shim, with Secure Boot on, one at a time. Quick install, which
-// needs a system first, is in TestQuickInstall/secure.
+// needs a system first, is in TestQuickInstall/secure, hwinfo in TestHardwareInfo/secure.
 // One alone: -run TestShims/grml. The names are short: the path of a socket has at most 107 characters.
 func TestShims(t *testing.T) {
 	bin := build(t, t.TempDir())
 	yamls, _ := filepath.Glob("../entries/*/entry.yaml")
 	for i, file := range yamls {
 		id := filepath.Base(filepath.Dir(file))
-		if b, _ := os.ReadFile(file); id == "quick-install" || !strings.Contains(string(b), "\nshim: ") {
+		if b, _ := os.ReadFile(file); id == "quick-install" || strings.Contains(string(b), "\nuses: ") || !strings.Contains(string(b), "\nshim: ") {
 			continue
 		}
 		t.Run(id, func(t *testing.T) {

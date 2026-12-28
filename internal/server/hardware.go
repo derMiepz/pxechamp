@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// hardware is what is in a machine, as entries/quick-install/hardware read it, in the hardware test or Quick install.
+// hardware is what is in a machine, as entries/quick-install/hardware read it, in the hardware test, Quick install or entries/hwinfo.
 type hardware struct {
 	At   int64
 	Rows []hardwareRow
