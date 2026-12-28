@@ -818,6 +818,20 @@ func (r *night) internet() {
 		}
 		q.RequestURI = ""
 		a, err := transport.RoundTrip(q)
+		// a mirror that wants HTTPS: the installer has no proxy for that, so it gets the answer from there
+		for range 5 {
+			if err != nil || q.Method != "GET" && q.Method != "HEAD" || a.StatusCode/100 != 3 || !strings.HasPrefix(a.Header.Get("Location"), "https://") {
+				break
+			}
+			a.Body.Close()
+			next, bad := http.NewRequestWithContext(q.Context(), q.Method, a.Header.Get("Location"), nil)
+			if bad != nil {
+				err = bad
+				break
+			}
+			next.Header = q.Header
+			a, err = transport.RoundTrip(next)
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
