@@ -65,7 +65,7 @@ func TestPlugin(t *testing.T) {
 				t.Parallel()
 				items := menuItems(menu, map[string]string{"bios": "pcbios", "uefi": "efi"}[arch])
 				vm, mac := "TestPlugin-"+arch, fmt.Sprintf("52:54:00:99:40:%02x", i+1)
-				n.vm(t, vm, mac, arch == "uefi", 2048, "virtio-net-pci")
+				n.vm(t, vm, mac, arch == "uefi", 2048, "virtio-net-pci", "-cpu", "host") // Talos wants x86-64-v2, the default of QEMU is v1
 				ip := n.waitLease(t, mac, 60*time.Second)
 				logs.wait(t, "splash", 120*time.Second, fetched(ip, "/splash.png", "200"))
 				time.Sleep(time.Second)
