@@ -70,7 +70,7 @@ func TestWindowsUnattended(t *testing.T) {
 			t.Logf("files copied after %s", time.Since(start).Round(time.Second))
 			n.installState(t, vm, mac, "done", 25*time.Minute)
 			t.Logf("installed after %s", time.Since(start).Round(time.Second))
-			time.Sleep(time.Minute)
+			time.Sleep(3 * time.Minute) // the first sign-in goes on
 			t.Log(n.screendump(t, vm, vm+"-desktop"))
 			again := menus() + 1 // the automatic sign-in was for once
 			n.monitor(t, vm, "system_reset")
