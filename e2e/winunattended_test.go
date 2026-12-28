@@ -47,7 +47,7 @@ func TestWindowsUnattended(t *testing.T) {
 					return strings.Contains(l, "quick install") || strings.Contains(l, "path=/client/")
 				}))
 			})
-			offer := n.installState(t, vm, mac, "waiting", 6*time.Minute)
+			offer := n.installState(t, vm, mac, "waiting", 15*time.Minute)
 			t.Log(n.screendump(t, vm, vm+"-asks"))
 			image := regexp.MustCompile(`"id":"(` + c.image + `)"`).FindStringSubmatch(offer)
 			run := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)

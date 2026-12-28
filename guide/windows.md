@@ -27,7 +27,7 @@ In the boot menu each of these Windows has two choices, also as [next boot](clie
 
 1. Pick **Unattended**.
 2. Open the page of the machine, pick the edition and the disk, and click **Install**. The disk is erased.
-3. Wait for the desktop, about 40 minutes. Nobody has to touch the machine.
+3. Wait for the desktop, 20 to 45 minutes. Nobody has to touch the machine.
 
 The password goes to the machine unencrypted. The user of Windows Server is always `Administrator`.
 
