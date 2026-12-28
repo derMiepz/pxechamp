@@ -10,6 +10,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   on. The monitor says what it is doing.
 - New image: Kali Linux, its graphical and its text installer.
 - New image: FreeDOS, for flash tools that need DOS. Only with BIOS.
+- Your own ISO can be a FreeBSD or an OPNsense, too.
 - Images, Windows drivers: a page for your own drivers. Drop a .cab, a .zip or a folder. It shows what each driver is for, and why
   Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and

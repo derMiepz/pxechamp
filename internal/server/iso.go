@@ -194,11 +194,12 @@ type isoInfo struct {
 	Hidden   bool     `json:"hidden"`
 	Windows  *winInfo `json:"windows"` // see winiso.go
 	Server   bool     `json:"server"`
+	FreeBSD  bool     `json:"freebsd"`
 	known    bool     // what is in it is known, so also that it does not start like a CD
 }
 
 func (info *isoInfo) starts() bool {
-	return info.Boot != nil || info.CD != nil || info.ESXi || info.Windows != nil
+	return info.Boot != nil || info.CD != nil || info.ESXi || info.Windows != nil || info.FreeBSD && info.Problem == ""
 }
 
 const (
@@ -266,8 +267,8 @@ func (info *isoInfo) inspect(img fs.FS, file string, size int64) {
 		info.inspectWindows(img, file)
 	case exists(img, "x64/sources/boot.wim"):
 		info.Problem, info.known = "Can't start this Windows: the ISO holds two, for 32 and 64 bits. Take one for 64 bits only.", true
-	case exists(img, "boot/isoboot"): // FreeBSD: its loader starts, but the kernel does not find the CD (freebsd.go)
-		info.Problem, info.known = noNetwork+"this system needs a disk or a USB stick.", true
+	case exists(img, "boot/isoboot"): // FreeBSD and what is made of it; isos.look makes the file for it
+		info.FreeBSD, info.known, info.Rule, info.Arch = true, true, "freebsd", []string{"bios", "efi"}
 	case len(entries) == 0:
 		info.Problem = noLinux
 	default:
