@@ -228,7 +228,7 @@ func (u *updater) enqueueEnabled(missing bool) {
 	var ids []string
 	entries := u.list()
 	for _, e := range entries {
-		lacks := states[e.ID].Version == "" || e.Windows && len(missingDrivers(u.data)) > 0 || len(e.Extract) == 0 && !e.whole(u.data)
+		lacks := e.missing(u.data) || e.Windows && len(missingDrivers(u.data)) > 0 || len(e.Extract) == 0 && !e.whole(u.data)
 		if userOf(entries, states, e.ID) != nil && (!missing || lacks) {
 			ids = append(ids, e.ID)
 		}
@@ -253,6 +253,18 @@ func (u *updater) isoDrivers(missing bool) {
 func (u *updater) setEnabled(id string, on bool) error {
 	if err := setEnabled(u.db, id, on); err != nil {
 		return err
+	}
+	if e := u.entry(id); e != nil && e.system != nil {
+		if !on {
+			u.left(e)
+		}
+		return u.pick(u.entry(e.Uses), func(picked []string) []string {
+			picked = slices.DeleteFunc(picked, func(s string) bool { return s == e.system.id() })
+			if on {
+				picked = append(picked, e.system.id())
+			}
+			return picked
+		})
 	}
 	if on {
 		u.enqueue(id)

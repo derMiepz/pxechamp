@@ -649,7 +649,7 @@ func TestQuickInstallWhole(t *testing.T) {
 	if err := os.Symlink(image, n.path("data/entries/quick-install/current/homeassistant.img.xz")); err != nil {
 		t.Fatal(err)
 	}
-	api(t, "PUT", "/entries/quick-install", `{"picked":["home-assistant-os"]}`)
+	api(t, "PUT", "/entries/home-assistant", `{"enabled":true}`)
 	for _, arch := range []string{"bios", "secure", "uefi"} {
 		t.Run(arch, func(t *testing.T) {
 			disk := n.path(arch + ".disk")
@@ -664,7 +664,7 @@ func TestQuickInstallWhole(t *testing.T) {
 			vm, ip := n.clientHW(t, arch != "bios", 4096, "e1000e", hw...)
 			mac, menu := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load()), fetched(ip, "/client/next", "200")
 			logs.wait(t, "menu", 180*time.Second, menu)
-			api(t, "PUT", "/v1/machines/"+mac, `{"next":"quick-install"}`)
+			api(t, "PUT", "/v1/machines/"+mac, `{"next":"home-assistant"}`)
 			n.monitor(t, vm, "system_reset")
 			n.installState(t, vm, mac, "waiting", 180*time.Second)
 			time.Sleep(6 * time.Second) // the driver of the disk may come later

@@ -28,7 +28,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#not-a-linux).
 - One script for all systems: [post-install scripts](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts)
   get variables such as `$DISTRO` and `$PKG_MANAGER`.
-- **Home Assistant OS on a mini PC:** add it under **Quick install**, start Quick install on the machine and pick the disk.
+- **Home Assistant OS on a mini PC:** add it under **Images**, start it on the machine and pick the disk.
   Then open `http://homeassistant.local`. It needs UEFI with Secure Boot off.
 - **Ctrl+S** saves a script while you edit it.
 - **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.

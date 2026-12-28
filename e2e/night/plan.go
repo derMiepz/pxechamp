@@ -97,12 +97,19 @@ func (n *night) plan() []kase {
 		}
 		if e.ID == "quick-install" { // each of its systems has a version of its own
 			for _, o := range e.Options {
+				if strings.HasSuffix(o.File, ".img.xz") { // an image of its own
+					continue
+				}
 				for _, arch := range []string{"bios", "uefi"} {
 					c := kase{ID: "quick-" + optionID(o.Name) + "-" + arch, Image: e.ID, Option: o.File, Arch: arch, Mem: 2048, Limit: 1500,
 						Run: "^TestQuickInstallAll$/^" + optionID(o.Name) + map[string]string{"uefi": "-uefi"}[arch] + "$"}
 					all = append(all, c)
 				}
 			}
+			continue
+		}
+		if e.ID == "home-assistant" {
+			all = append(all, kase{ID: e.ID, Image: e.ID, Arch: "uefi", Mem: 4096, Limit: 1500, Run: "^TestQuickInstallWhole$"})
 			continue
 		}
 		add := func(option, arch string) {

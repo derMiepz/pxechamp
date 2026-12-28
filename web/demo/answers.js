@@ -110,7 +110,9 @@ class Server {
 		const old = users()[0]?.version ?? '', next = this.versions[files];
 		news({ phase: 'resolving', done: 0, total: 0 });
 		await wait(1100);
+		const home = files === 'quick-install' && users().find((e) => e.id === 'home-assistant'); // the system that is an image of its own
 		const missing = files === 'quick-install' ? main.systems.filter((s) => s.picked && !s.installed_at) : [];
+		if (home && !home.installed_at) missing.push({ file: 'homeassistant.img.xz', size: home.download_size, picked: true });
 		const parts = missing.length ? missing.map((s) => ({ file: s.file, size: s.size, system: s })) : old === next ? [] : [{ size: main.download_size || main.size || images[files]?.size || sizes[files] || 6e8 + ((files.length * 7919) % 23) * 1e8 }];
 		for (const p of parts) {
 			const steps = Math.round((10 + Math.random() * 8) * 5);
@@ -125,7 +127,7 @@ class Server {
 		const e = users()[0];
 		if (!e) return;
 		const size = files === 'quick-install' ? main.systems.filter((s) => s.picked).reduce((n, s) => n + s.size, 60e6) : (parts[0]?.size ?? e.size);
-		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() });
+		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size });
 		this.settle();
 		this.send('run', { id: files, name: main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
 	}
@@ -188,6 +190,7 @@ class Server {
 		if (on) {
 			const same = this.users(e.files)[0];
 			Object.assign(e, { enabled: true, status: 'ok', error: '' }, same && { version: same.version, size: same.size, installed_at: same.installed_at, checked_at: same.checked_at });
+			if (e.id === 'home-assistant') Object.assign(e, { version: '', size: 0, installed_at: null }); // the file of its own
 			if (e.downloads && !e.version) this.update([e.files]);
 		} else Object.assign(e, { enabled: false, status: 'off', version: '', size: 0, installed_at: null, checked_at: null, progress: null, error: '' });
 	}

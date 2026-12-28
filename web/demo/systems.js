@@ -286,7 +286,7 @@ export function startSystem(m, entry, variant, changed, test) {
 		s.start?.(...args);
 		return s;
 	};
-	if (entry.id === 'quick-install') return make(Quick);
+	if (entry.files === 'quick-install') return make(Quick);
 	if (entry.id === 'hwtest') return make(Hardware, { '1-min': 1, '5-min': 5, '1-h': 60, '8-h': 480, 'info-only': 0 }[variant] ?? 20, test);
 	if (entry.id === 'mint') return make(Mint, ...(test ? [] : ['casper', 'systemd']));
 	if (/^debian-/.test(entry.id)) return make(Debian);

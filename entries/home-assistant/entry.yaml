@@ -1,0 +1,16 @@
+name: Home Assistant OS
+category: install
+tags: [linux, server]
+arch: [bios, efi]
+size: 600000000
+# Quick install with this system alone (entry: there): its small Linux writes the disk image, as Home Assistant
+# has no installer that starts over the network. It needs UEFI without Secure Boot, install.sh says so.
+uses: quick-install
+shim: shimx64.efi
+screen: yes
+boot:
+  kernel: linux
+  initrd:
+    - initrd.img
+    - modules.cpio
+  cmdline: ip=dhcp BOOTIF=01-${netX/mac:hexhyp} install.url={{.URL}} install.image=homeassistant
