@@ -16,6 +16,7 @@ What your machine needs for each image:
 | openSUSE Tumbleweed | 2 GB | internet |
 | Arch Linux | 3 GB | internet, Secure Boot off, install with `archinstall` |
 | Alpine Linux | 1 GB | internet, Secure Boot off, log in as `root`, install with `setup-alpine` |
+| Home Assistant OS | 2 GB | only the disk is asked for, then open `http://homeassistant.local`. Only UEFI, Secure Boot off |
 | NixOS | 2 GB | internet, Secure Boot off, install with `nixos-install` |
 | Slackware | 2 GB | internet, Secure Boot off, log in as `root`, make partitions with `cgdisk`, install with `setup` from an FTP/HTTP server like `mirrors.slackware.com` |
 | Void Linux | 6 GB | Secure Boot off, install with `sudo void-installer` |

@@ -875,7 +875,11 @@ func (app *webApp) addSystems(o *installOffer) error {
 	states, err := loadStates(app.db)
 	o.Systems = []installSystem{}
 	if e := app.upd.entry("quick-install"); e != nil {
-		for _, s := range e.ready(app.about.Data, states[e.ID].Picked) {
+		alone := slices.ContainsFunc(e.Options, func(s Option) bool { return s.Entry != "" && s.Args == "install.image="+o.Image })
+		for _, s := range e.picked(states[e.ID].Picked) {
+			if s.File == "" || !e.has(app.about.Data, s.File) || (s.Entry != "") != alone || alone && s.Args != "install.image="+o.Image {
+				continue
+			}
 			o.Systems = append(o.Systems, installSystem{strings.TrimPrefix(s.Args, "install.image="), s.Name, s.whole(), s.Page})
 		}
 	}

@@ -24,7 +24,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them.
-- Quick install: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
+- New image: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
 - The browser extension Dark Reader leaves the web UI alone, which has a dark mode of its own.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.

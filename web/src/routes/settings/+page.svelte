@@ -8,7 +8,6 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { setMode, setTheme, theme, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';

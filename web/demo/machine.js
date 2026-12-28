@@ -143,9 +143,10 @@ export class Machine {
 				return;
 			}
 			this.last.result = 'loading';
-			if (entry.id === 'quick-install') this.install = { state: 'starting', percent: 0, began: Date.now() };
+			const quick = entry.files === 'quick-install'; // or Home Assistant OS
+			if (quick) this.install = { state: 'starting', percent: 0, began: Date.now() };
 			if (entry.screen !== 'no') this.awaits = { since: now(), seen: false, here: false };
-			const files = /^debian-/.test(entry.id) ? [['linux', 11.6], ['initrd.gz', 39.8]] : entry.id === 'quick-install' ? [['linux', 11.8], ['initrd.img', 21.4], ['kernel-image.udeb', 2.1], ['ext4-modules.udeb', 0.4], ['nic-modules.udeb', 3.3], ['scsi-modules.udeb', 1.2]] : [['vmlinuz', 15.5], ['initrd.img', 78]];
+			const files = /^debian-/.test(entry.id) ? [['linux', 11.6], ['initrd.gz', 39.8]] : quick ? [['linux', 11.8], ['initrd.img', 21.4], ['kernel-image.udeb', 2.1], ['ext4-modules.udeb', 0.4], ['nic-modules.udeb', 3.3], ['scsi-modules.udeb', 1.2]] : [['vmlinuz', 15.5], ['initrd.img', 78]];
 			const view = new Loading(this);
 			this.see(view);
 			await sleep(700);
@@ -195,7 +196,8 @@ export class Machine {
 	// --- Quick install ---
 	offerInstall() {
 		const q = this.server.entry('quick-install'), d = this.server.defaults;
-		const systems = q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
+		const home = this.last.label === 'Home Assistant OS' && { id: 'homeassistant', label: 'Home Assistant OS', whole: true };
+		const systems = home ? [home] : q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
 		const image = systems[0]?.id ?? '';
 		Object.assign((this.install ??= { began: Date.now() }), { id: password(), state: 'waiting', percent: 0, proposed: `${image.split('-')[0]}-${Math.random().toString(16).slice(2, 6)}` });
 		this.install.offer = { machine: this.model, mac: this.mac, image, address: this.ip + '/24', gateway: '192.0.2.1', dns: '192.0.2.1', systems, disks: this.drives ?? [{ name: 'sda', size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }],
