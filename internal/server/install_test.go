@@ -182,7 +182,7 @@ func TestInstallWhole(t *testing.T) {
 	}
 	ts.app.installs.runs = map[string]*installRun{}
 	const path = "/api/install/" + installer1
-	if got := ts.newInstaller(t, testToken, "homeassistant"); !strings.Contains(got, "system=homeassistant|Home Assistant OS\nwhole=homeassistant\n") || strings.Contains(got, "debian-13") {
+	if got := ts.newInstaller(t, testToken, "homeassistant"); !strings.Contains(got, "system=homeassistant|Home Assistant OS\nwhole=homeassistant\npage=http://homeassistant.local\n") || strings.Contains(got, "debian-13") || strings.Contains(got, "█") {
 		t.Error(got)
 	}
 	ts.want(t, c, "GET", path+"?offer=1", "", 200, `{"id":"homeassistant","label":"Home Assistant OS","whole":true}`)

@@ -654,8 +654,9 @@ func TestQuickInstallWeb(t *testing.T) {
 	}
 }
 
-// TestQuickInstallWhole writes Home Assistant OS to a disk, which asks only for that one: not with BIOS or
-// Secure Boot, and with UEFI to its page in the browser, also after the next start through the menu.
+// TestQuickInstallWhole writes Home Assistant OS to a disk, which asks only for that one, at its screen: not with
+// BIOS or Secure Boot, and with UEFI by the keys of the web UI, one of two disks, to its page in the browser, also
+// after the next start through the menu.
 func TestQuickInstallWhole(t *testing.T) {
 	image := filepath.Join(cacheDir, "disk/homeassistant.img.xz")
 	if _, err := os.Stat(image); err != nil {
@@ -678,6 +679,14 @@ func TestQuickInstallWhole(t *testing.T) {
 			if arch != "bios" {
 				hw = append(hw, n.secureVM(t, "whole-"+arch, arch == "secure")...)
 			}
+			if arch == "uefi" {
+				os.WriteFile(disk, []byte("not empty"), 0o644)
+				os.Truncate(disk, 32<<30)
+				other := n.path("other.disk")
+				os.WriteFile(other, nil, 0o644)
+				os.Truncate(other, 4<<30)
+				hw = append(hw, "-device", "nvme,drive=o,serial=other", "-drive", "file="+other+",format=raw,if=none,id=o")
+			}
 			vm, ip := n.clientHW(t, arch != "bios", 4096, "e1000e", hw...)
 			mac, menu := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load()), fetched(ip, "/client/next", "200")
 			logs.wait(t, "menu", 180*time.Second, menu)
@@ -687,8 +696,8 @@ func TestQuickInstallWhole(t *testing.T) {
 			time.Sleep(6 * time.Second) // the driver of the disk may come later
 			n.screendump(t, vm, vm+"-overview")
 			start, menus := time.Now(), logs.count(menu)
-			n.sendkeys(t, vm, "ret")
 			if arch != "uefi" {
+				n.sendkeys(t, vm, "ret")
 				got := n.installState(t, vm, mac, "failed", 30*time.Second)
 				if want := map[string]string{"bios": "needs UEFI", "secure": "Secure Boot"}[arch]; !strings.Contains(got, want) {
 					t.Errorf("not %s: %s", want, got)
@@ -696,9 +705,34 @@ func TestQuickInstallWhole(t *testing.T) {
 				n.screendump(t, vm, vm+"-refused")
 				return
 			}
+			w := &watchVM{t: t, n: n, vm: vm, mac: mac, api: api}
+			if w.shows("Pick one of 2", 30*time.Second); regexp.MustCompile("Quick install|web UI|█").MatchString(w.screen().String()) {
+				t.Error(w.screen())
+			}
+			w.press("\r")
+			if !w.shows("Where to install Home Assistant OS", 20*time.Second) {
+				t.Fatal(w.screen())
+			}
+			list := w.screen().String() // Back, then the disks: the one of 34 GB
+			w.press("\x1b[B")
+			if strings.Index(list, "34 GB") > strings.Index(list, "4 GB  QEMU") && strings.Contains(list[:strings.Index(list, "34 GB")], " 4 GB") {
+				w.press("\x1b[B")
+			}
+			w.press("\r")
+			if !w.shows("Data that Linux does not know", 20*time.Second) || !w.shows("(34 GB)", time.Second) {
+				t.Fatal(w.screen())
+			}
+			n.screendump(t, vm, vm+"-question")
+			w.press("\x1b[B")
+			w.press("\r")
+			start = time.Now()
 			n.installState(t, vm, mac, "writing", 120*time.Second)
 			n.screendump(t, vm, vm+"-writing")
 			n.installState(t, vm, mac, "done", 400*time.Second)
+			if !w.shows("open http://homeassistant.local", 8*time.Second) {
+				t.Error(w.screen())
+			}
+			n.screendump(t, vm, vm+"-done")
 			t.Logf("installed after %s", time.Since(start).Round(time.Second))
 			page := func() {
 				t.Helper()

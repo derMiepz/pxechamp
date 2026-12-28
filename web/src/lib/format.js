@@ -82,6 +82,12 @@ export function onDisk(system, own = '') {
 // ms until the page of a machine no longer waits for it: the slowest start in the tests took 3 minutes until its screen was there
 export const LATE = 5 * 60_000;
 
+// Home Assistant OS starts the small Linux of Quick install, but is an image of its own: its disk is picked at its
+// screen, and nothing calls it Quick install
+const home = 'Home Assistant OS';
+export const atScreen = (c) => [c.last?.label, c.install?.system].includes(home); // also after its restart
+export const installName = (c) => (atScreen(c) ? home : 'Quick install');
+
 // Quick install is through, and the firmware starts the disk first
 export const NETWORK_FIRST = 'Next boot from here works only when the network comes first in the boot order of its firmware.';
 export const networkLate = (c) => c.last?.result === 'installed' && c.last.reason === 'network';
