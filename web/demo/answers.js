@@ -442,6 +442,11 @@ const routes = {
 		s.send('images', null);
 	},
 	'GET /api/uefi-shell': (s) => s.shellFiles,
+	'DELETE /api/uefi-shell': (s) => {
+		s.state.free += s.shellFiles.reduce((n, f) => n + f.size, 0);
+		s.shellFiles = [];
+		s.send('images', null);
+	},
 	'POST /api/uefi-shell/{file}': (s, { file }, { size }) => {
 		if (s.shellFiles.some((f) => f.name.toLowerCase() === file.toLowerCase())) throw new Problem(409, `${file} is there already: delete it first`);
 		s.shellFiles = [...s.shellFiles, { name: file, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -472,7 +477,7 @@ const routes = {
 		s.send('images', null);
 	},
 	'GET /api/uefi-shell/{file}/unpack': (s, { file }) => {
-		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.zip$/i, '.CAP');
+		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.(zip|tar|tar\.gz|tgz)$/i, '.CAP');
 		if (s.shellFiles.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
 		return { files: [{ name, from: name, size }], left: [] };
 	},
