@@ -6,6 +6,8 @@ rename: {FD*LIVE.iso: freedos.iso} # the name has the version in it
 extract: [freedos.iso]
 # 0xe0, behind the disks of the machine: as 0x80 DOS would see neither them nor USB sticks. Its CD driver does
 # not find the CD there, so only the live system starts, which is in RAM then.
+# /client/freedos starts it with the files of its page, if there are any.
 script: |
   console ||
+  chain --autofree --timeout 10000 ${server}/client/freedos ||
   sanboot --drive 0xe0 {{.URL}}/freedos.iso || goto failed

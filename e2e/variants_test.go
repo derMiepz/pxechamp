@@ -129,7 +129,7 @@ const makePool = "zpool create -m none tank /dev/vda; zfs create -o mountpoint=/
 func typed(s string) []string {
 	var keys []string
 	for _, r := range s {
-		k, ok := map[rune]string{' ': "spc", '-': "minus", '/': "slash", '=': "equal", ';': "semicolon", '.': "dot"}[r]
+		k, ok := map[rune]string{' ': "spc", '-': "minus", '/': "slash", '=': "equal", ';': "semicolon", '.': "dot", ':': "shift-semicolon", '\\': "backslash", '>': "shift-dot", '*': "shift-8"}[r]
 		if !ok {
 			k = string(r)
 		}

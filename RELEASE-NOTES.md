@@ -9,7 +9,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
   there. On a desktop, pick the keyboard layout that is set there.
 - **Start a broken system** now shows its menu on PCs without HTTP boot in the firmware, too.
 - **Kali Linux** is a new image: pick the graphical or the text installer.
-- **FreeDOS** is a new image for machines with BIOS: start a flash tool for DOS from a USB stick.
+- **FreeDOS** is a new image for machines with BIOS: drop a flash tool for DOS on its page and run it, no USB stick needed.
 - **Firmware updates:** drop the `.zip` or `.tar.gz` of the maker on the page of the **UEFI Shell** and click **Unpack**.
 - **Your own Windows drivers:** open **Images**, **Windows drivers** and drop
   the `.cab` of the network card that Windows does not know.

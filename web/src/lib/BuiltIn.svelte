@@ -2,7 +2,7 @@
 	// What is always in the boot menu, the last part of the page Images: only what has a page.
 	import { data } from '#lib/store.svelte.js';
 	import { drivers, loadDrivers } from '#lib/drivers.svelte.js';
-	import { loadShell, shell } from '#lib/shellfiles.svelte.js';
+	import { shell } from '#lib/toolfiles.svelte.js';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -10,7 +10,7 @@
 	const pages = { 'quick-install': '/install', 'uefi-shell': '/images/uefi-shell' };
 	$effect(() => {
 		if (!data.entries) return;
-		loadShell().catch(() => {});
+		shell.load().catch(() => {});
 		loadDrivers().catch(() => {});
 	});
 	const count = (n, what) => (n ? `${n} ${n === 1 ? what : what + 's'}` : '');

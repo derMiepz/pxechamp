@@ -1,7 +1,7 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, shellFiles, sizes } from './made-up.js';
+import { driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const now = () => new Date().toISOString();
@@ -49,7 +49,7 @@ class Server {
 			if (on) Object.assign(e, { enabled: true, status: 'ok' }, e.downloads && { version: on.version ?? versions[e.files], size: on.size, installed_at: ago(on.days * 1440), checked_at: ago(130) }, on.set);
 		}
 		for (const s of this.entry('quick-install').systems) if (['debian-13', 'almalinux-10', 'ubuntu-server-26-04-lts'].includes(s.id)) Object.assign(s, { picked: true, installed_at: ago(2 * 1440) });
-		this.shellFiles = structuredClone(shellFiles);
+		this.toolFiles = { 'uefi-shell': structuredClone(shellFiles), freedos: structuredClone(dosFiles) };
 		this.driverPacks = structuredClone(driverPacks);
 		state.isos = [];
 		for (const iso of isos) this.addISO(...iso);
@@ -263,8 +263,54 @@ function checkAnswers(a, o) {
 	});
 }
 
+// the files for the UEFI Shell and for FreeDOS
+const toolAnswers = (id) => ({
+	list: (s) => s.toolFiles[id],
+	clear: (s) => {
+		s.state.free += s.toolFiles[id].reduce((n, f) => n + f.size, 0);
+		s.toolFiles[id] = [];
+		s.send('images', null);
+	},
+	add: (s, { file }, { size }) => {
+		if (s.toolFiles[id].some((f) => f.name.toLowerCase() === file.toLowerCase())) throw new Problem(409, `${file} is there already: delete it first`);
+		s.toolFiles[id] = [...s.toolFiles[id], { name: file, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
+		s.state.free -= size;
+		s.send('images', null);
+	},
+	remove: (s, { file }) => {
+		s.state.free += s.toolFiles[id].find((f) => f.name === file)?.size ?? 0;
+		s.toolFiles[id] = s.toolFiles[id].filter((f) => f.name !== file);
+		s.send('images', null);
+	},
+	look: (s, { file }) => {
+		const { size } = s.toolFiles[id].find((f) => f.name === file), name = file.replace(/\.(zip|tar|tar\.gz|tgz)$/i, '.CAP');
+		if (s.toolFiles[id].some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
+		return { files: [{ name, from: name, size }], left: [] };
+	},
+	unpack: (s, { file }) => {
+		const { name, size } = toolAnswers(id).look(s, { file }).files[0];
+		s.toolFiles[id] = [...s.toolFiles[id], { name, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
+		s.state.free -= size;
+		s.send('images', null);
+	}
+});
+
+const shell = toolAnswers('uefi-shell'), dos = toolAnswers('freedos');
+
 // Every route of the server, which TestDemoRoutes compares. s: the server, p: the parts in {}, body: the JSON of the request
 const routes = {
+	'GET /api/uefi-shell': shell.list,
+	'DELETE /api/uefi-shell': shell.clear,
+	'POST /api/uefi-shell/{file}': shell.add,
+	'DELETE /api/uefi-shell/{file}': shell.remove,
+	'GET /api/uefi-shell/{file}/unpack': shell.look,
+	'POST /api/uefi-shell/{file}/unpack': shell.unpack,
+	'GET /api/freedos': dos.list,
+	'DELETE /api/freedos': dos.clear,
+	'POST /api/freedos/{file}': dos.add,
+	'DELETE /api/freedos/{file}': dos.remove,
+	'GET /api/freedos/{file}/unpack': dos.look,
+	'POST /api/freedos/{file}/unpack': dos.unpack,
 	'GET /api/auth': (s) => ({ setup: false, authenticated: s.loggedIn }),
 	'POST /api/setup': (s) => void (s.loggedIn = true),
 	'POST /api/login': (s) => void (s.loggedIn = true),
@@ -446,23 +492,6 @@ const routes = {
 		if (i.state !== 'loading') s.state.free += i.size;
 		s.send('images', null);
 	},
-	'GET /api/uefi-shell': (s) => s.shellFiles,
-	'DELETE /api/uefi-shell': (s) => {
-		s.state.free += s.shellFiles.reduce((n, f) => n + f.size, 0);
-		s.shellFiles = [];
-		s.send('images', null);
-	},
-	'POST /api/uefi-shell/{file}': (s, { file }, { size }) => {
-		if (s.shellFiles.some((f) => f.name.toLowerCase() === file.toLowerCase())) throw new Problem(409, `${file} is there already: delete it first`);
-		s.shellFiles = [...s.shellFiles, { name: file, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
-		s.state.free -= size;
-		s.send('images', null);
-	},
-	'DELETE /api/uefi-shell/{file}': (s, { file }) => {
-		s.state.free += s.shellFiles.find((f) => f.name === file)?.size ?? 0;
-		s.shellFiles = s.shellFiles.filter((f) => f.name !== file);
-		s.send('images', null);
-	},
 	'GET /api/drivers': (s) => s.driverPacks,
 	// nothing looks into the file here
 	'POST /api/drivers/{name}': (s, { name }, body) => {
@@ -479,17 +508,6 @@ const routes = {
 	'DELETE /api/drivers/{name}': (s, { name }) => {
 		s.state.free += s.driverPacks.find((p) => p.name === name)?.size ?? 0;
 		s.driverPacks = s.driverPacks.filter((p) => p.name !== name);
-		s.send('images', null);
-	},
-	'GET /api/uefi-shell/{file}/unpack': (s, { file }) => {
-		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.(zip|tar|tar\.gz|tgz)$/i, '.CAP');
-		if (s.shellFiles.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
-		return { files: [{ name, from: name, size }], left: [] };
-	},
-	'POST /api/uefi-shell/{file}/unpack': (s, { file }) => {
-		const { name, size } = routes['GET /api/uefi-shell/{file}/unpack'](s, { file }).files[0];
-		s.shellFiles = [...s.shellFiles, { name, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
-		s.state.free -= size;
 		s.send('images', null);
 	},
 	'GET /api/splash/{name}': (s, { name }, body, query) => s.picture(name, query.keys().next().value),

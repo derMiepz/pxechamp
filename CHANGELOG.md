@@ -9,7 +9,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Start a broken system: the menu comes also when the firmware has no HTTP boot, with Secure Boot from the second try
   on. The monitor says what it is doing.
 - New image: Kali Linux, its graphical and its text installer.
-- New image: FreeDOS, for flash tools that need DOS. Only with BIOS.
+- New image: FreeDOS, for flash tools that need DOS. Only with BIOS. Drop your files on its page, and they are there in DOS, no USB
+  stick needed.
 - Your own ISO can be a FreeBSD or an OPNsense, too.
 - Images, Windows drivers: a page for your own drivers. Drop a .cab, a .zip or a folder. It shows what each driver is for, and why
   Windows cannot use it.

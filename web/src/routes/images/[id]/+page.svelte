@@ -11,6 +11,8 @@
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import OwnBadge from '#lib/OwnBadge.svelte';
+	import ToolFiles from '#lib/ToolFiles.svelte';
+	import { dos } from '#lib/toolfiles.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
@@ -151,6 +153,13 @@
 			</dl>
 		</Card.Content>
 	</Card.Root>
+
+	{#if id === 'freedos'}
+		<ToolFiles tool={dos} empty="Drop files here, like a BIOS update and its flash tool for DOS.">
+			{#snippet title()}Your files{/snippet}
+			Start FreeDOS, and you are in the drive with your files. A restart deletes what you write there.
+		</ToolFiles>
+	{/if}
 
 	{#if iso}
 		<Card.Root>
