@@ -45,9 +45,31 @@ var httpClient = &http.Client{
 		if len(via) >= 10 {
 			return errors.New("stopped after 10 redirects")
 		}
+		// Go keeps the login of the address only for a relative redirect. Never for another host
+		if last := via[len(via)-1].URL; r.URL.User == nil && r.URL.Scheme == last.Scheme && r.URL.Host == last.Host {
+			r.URL.User = last.User
+		}
 		return nil
 	},
 }
+
+// urlLogin is the login in an address: a resolve.js can have one, and no log and no error shows it.
+var urlLogin = regexp.MustCompile(`(\w://)[^/?#\s"]+@`)
+
+func hideLogin(s string) string { return urlLogin.ReplaceAllString(s, "$1***@") }
+
+// withoutLogin is err with the logins hidden, err itself when it shows none.
+func withoutLogin(err error) error {
+	if err == nil || !urlLogin.MatchString(err.Error()) {
+		return err
+	}
+	return hidden{err}
+}
+
+type hidden struct{ error }
+
+func (h hidden) Error() string { return hideLogin(h.error.Error()) }
+func (h hidden) Unwrap() error { return h.error }
 
 // updateService is the host of Microsoft that windows-11-pro asks. Its certificate comes from a
 // root of Microsoft that Linux does not know: trusted for this host only, and no other for it.
@@ -98,7 +120,8 @@ type File struct {
 var versionRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+~-]*$`)
 
 // resolve runs resolve.js of e in a sandbox that has only the host API.
-func resolve(ctx context.Context, e *Entry, logf func(string)) (*Resolved, error) {
+func resolve(ctx context.Context, e *Entry, logf func(string)) (_ *Resolved, err error) {
+	defer func() { err = withoutLogin(err) }()
 	ctx, cancel := context.WithTimeout(ctx, hookTimeout)
 	defer cancel()
 	vm := goja.New()
@@ -117,7 +140,7 @@ func resolve(ctx context.Context, e *Entry, logf func(string)) (*Resolved, error
 		for _, a := range c.Arguments {
 			s = append(s, a.String())
 		}
-		logf(strings.Join(s, " "))
+		logf(hideLogin(strings.Join(s, " ")))
 		return goja.Undefined()
 	})
 	if _, err := vm.RunScript(e.ID+"/resolve.js", e.Resolve); err != nil {
@@ -246,7 +269,7 @@ type hostAPI struct {
 
 // objects are what resolve.js can call, next to log(). skill/SKILL.md describes them.
 func (h hostAPI) objects() map[string]map[string]any {
-	return map[string]map[string]any{
+	return map[string]map[string]any{ // signify is for plugins of 0.1.0-beta.1, signed does that now
 		"http":   {"get": h.get, "json": h.json, "location": h.location, "signed": h.signed, "signify": h.signify},
 		"nix":    {"narinfo": h.narinfo},
 		"cab":    {"first": h.firstOfCab},

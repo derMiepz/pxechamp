@@ -15,8 +15,6 @@ import (
 	"time"
 )
 
-// The example that a new folder for plugins starts with.
-//
 // plugins keeps the images of the user, DATA/custom/image-plugins/ID/, in step with the folders there. They
 // are entries like the built-in ones.
 type plugins struct {
@@ -36,13 +34,38 @@ func pluginDir(data string) string { return filepath.Join(data, "custom", "image
 
 func newPlugins(data string, upd *updater, builtIn []*Entry) *plugins {
 	p := &plugins{dir: pluginDir(data), upd: upd, builtIn: builtIn, known: map[string]pluginState{}}
-	if _, err := os.Stat(p.dir); errors.Is(err, fs.ErrNotExist) { // only then: who deletes the example wants none
-		if err := os.CopyFS(p.dir, mustSub(embeddedFiles, "plugins")); err != nil {
-			slog.Error("plugin", "err", err)
-		}
+	if err := p.addExamples(); err != nil {
+		slog.Error("plugin", "err", err)
 	}
 	p.scan()
 	return p
+}
+
+// addExamples puts the examples there that this data folder never had. Who has deleted all it had wants no others.
+func (p *plugins) addExamples() error {
+	there := func(id string) bool { _, err := os.Lstat(filepath.Join(p.dir, id)); return err == nil }
+	had := strings.Fields(settingOr(p.upd.db, "examples", "tinycore")) // that of 0.1.0-beta.1, which kept no list
+	if !there("") {
+		had = nil
+	} else if !slices.ContainsFunc(had, there) {
+		return nil
+	}
+	examples := mustSub(embeddedFiles, "plugins")
+	list, err := fs.ReadDir(examples, ".")
+	if err != nil {
+		return err
+	}
+	for _, d := range list {
+		if id := d.Name(); !slices.Contains(had, id) {
+			if !there(id) {
+				if err := os.CopyFS(filepath.Join(p.dir, id), mustSub(examples, id)); err != nil {
+					return err
+				}
+			}
+			had = append(had, id)
+		}
+	}
+	return setSetting(p.upd.db, "examples", strings.Join(had, " "))
 }
 
 // run looks at the folder every second, like the ISOs do.

@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -590,6 +591,85 @@ func TestDownloadRedirect(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(dst); string(b) != "referer:" {
 		t.Errorf("got %q, want no referer", b)
+	}
+}
+
+// A server with a login: http.get and the downloads take that of the address, also after a redirect on the same
+// server. Another one does not get it, and no log and no error shows it.
+func TestLoginInURL(t *testing.T) {
+	const login = "me:s3cret%2F@"
+	var others []string // what another server got
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		others = append(others, r.Header.Get("Authorization")+r.Referer())
+		w.Write([]byte("kernel"))
+	}))
+	defer other.Close()
+	var s *httptest.Server
+	s = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if user, pass, _ := r.BasicAuth(); user != "me" || pass != "s3cret/" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/version":
+			w.Write([]byte("1.0"))
+		case "/relative":
+			http.Redirect(w, r, "/initrd", http.StatusFound)
+		case "/absolute":
+			http.Redirect(w, r, s.URL+"/initrd", http.StatusFound)
+		case "/other":
+			http.Redirect(w, r, other.URL+"/kernel", http.StatusFound)
+		case "/initrd":
+			w.Write([]byte("initrd"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer s.Close()
+	base := strings.Replace(s.URL, "://", "://"+login, 1)
+	var logged bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(old)
+	run := func(js string) (Result, string, error) {
+		dir, data := testEntryDir(t, s.URL, "name: Tool\nboot: {kernel: other, initrd: [relative, absolute]}\n"), t.TempDir()
+		os.WriteFile(filepath.Join(dir, "tool", "resolve.js"), []byte("const base = \""+base+"\";\nfunction resolve() {"+js+"}"), 0o644)
+		entries, err := loadEntries(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := updateEntry(context.Background(), data, entries[0], func(string, int64, int64) {})
+		return res, filepath.Join(data, "entries/tool/current"), err
+	}
+	res, dir, err := run(`log("from", base); return {version: http.get(base + "/version"), files: [{url: base + "/other"}, {url: base + "/relative"}, {url: base + "/absolute"}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"other": "kernel", "relative": "initrd", "absolute": "initrd"} {
+		if b, _ := os.ReadFile(filepath.Join(dir, name)); string(b) != want {
+			t.Errorf("%s: %q", name, b)
+		}
+	}
+	if len(others) == 0 || strings.Join(others, "") != "" {
+		t.Errorf("the other server got %q", others)
+	}
+	if got := strings.Join(res.Log, "\n"); !strings.Contains(got, "://***@") || strings.Contains(got, "s3cret") {
+		t.Errorf("log() shows %q", got)
+	}
+	for _, js := range []string{
+		`http.get(base + "/none")`, `http.json(base + "/version")`, `http.json(base + "/none")`, `http.location(base + "/none")`, `page.match(base + "/version", "x")`,
+		`http.get(base + "/version", "00")`, `http.get(base.replace(/:\d+$/, ":1"))`, `throw new Error("no " + base)`, `return {version: "1", url: base}`, `return {version: "", url: base}`,
+		`return {version: 1, url: base + "/none"}`, `return {version: "1", url: base + "/none"}`, `return {version: "1", url: base + "/initrd", sumsUrl: base + "/version"}`,
+		`return {version: "1", url: base + "/initrd", sumsUrl: base + "/none"}`, `return {version: "1", url: base.replace("http", "ftp")}`,
+	} {
+		if _, _, err := run(js); err == nil || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("%s: %v", js, err)
+		} else {
+			t.Log(err)
+		}
+	}
+	if strings.Contains(logged.String(), "s3cret") {
+		t.Errorf("in the log: %s", &logged)
 	}
 }
 

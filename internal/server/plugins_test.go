@@ -1,8 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -40,7 +44,7 @@ func TestPlugins(t *testing.T) {
 	_, body := ts.call(t, c, "GET", "/api/v1/images", "")
 	json.Unmarshal([]byte(body), &list)
 	for _, e := range list.Images {
-		if own := e.ID == "mine" || e.ID == "tinycore"; own != (e.Own == "plugin") {
+		if own := slices.Contains([]string{"mine", "tinycore", "talos", "winpe"}, e.ID); own != (e.Own == "plugin") {
 			t.Errorf("%s: own %q", e.ID, e.Own)
 		}
 	}
@@ -54,6 +58,12 @@ func TestPlugins(t *testing.T) {
 			t.Errorf("%s: %d, want %d", path, status, want)
 		}
 	}
+	// a script of the user puts a new kernel there: taken at once
+	next := filepath.Join(p.dir, "mine", ".next")
+	if err := errors.Join(os.WriteFile(next, []byte("newer"), 0o644), os.Rename(next, filepath.Join(p.dir, "mine", "vmlinuz"))); err != nil {
+		t.Fatal(err)
+	}
+	ts.want(t, http.DefaultClient, "GET", "/files/mine/vmlinuz", "", 200, "newer")
 	if to, ok := ts.app.target("mine", "efi"); !ok || to.problem != "" {
 		t.Errorf("as the next boot: %+v", to)
 	}
@@ -169,22 +179,94 @@ func TestMenuLabels(t *testing.T) {
 	}
 }
 
-// The example is there at first, works, and does not come back.
-func TestExamplePlugin(t *testing.T) {
+// The examples are there at first, work, and do not come back. One that is new comes to who has another one still.
+func TestExamplePlugins(t *testing.T) {
 	ts := newTestApp(t)
-	data, e := ts.app.about.Data, ts.app.upd.entry("tinycore")
-	if e == nil || ts.row(t, "tinycore") != "off" {
-		t.Fatal("no example, or it is on")
-	}
+	data := ts.app.about.Data
 	withTransport(t, upstream{})
-	r, err := resolve(context.Background(), e, func(string) {})
-	if err != nil || r.Version != "17.1" || len(r.Files) != 2 || r.Files[1].Name != e.Boot.Initrd[0].File || r.Files[0].Name != e.Boot.Kernel {
-		t.Errorf("%+v %v", r, err)
+	for id, version := range map[string]string{"tinycore": "17.1", "talos": "1.15.0"} {
+		e := ts.app.upd.entry(id)
+		if e == nil || ts.row(t, id) != "off" {
+			t.Fatalf("no %s, or it is on", id)
+		}
+		r, err := resolve(context.Background(), e, func(string) {})
+		if err != nil || r.Version != version || len(r.Files) != 2 || r.Files[1].Name != e.Boot.Initrd[0].File || r.Files[0].Name != e.Boot.Kernel {
+			t.Errorf("%+v %v", r, err)
+		}
 	}
-	os.RemoveAll(filepath.Join(pluginDir(data), "tinycore"))
-	if p := newPlugins(data, ts.app.upd, nil); len(p.known) != 0 {
-		t.Error("the example is back")
+	remove := func(id string) { os.RemoveAll(filepath.Join(pluginDir(data), id)) }
+	known := func(what string, want ...string) {
+		t.Helper()
+		if p := newPlugins(data, ts.app.upd, nil); !slices.Equal(slices.Sorted(maps.Keys(p.known)), want) {
+			t.Errorf("%s: %v, want %v", what, p.known, want)
+		}
 	}
+	remove("talos")
+	known("deleted", "tinycore", "winpe")
+	forget := func() { ts.app.db.Exec("DELETE FROM settings WHERE key = 'examples'") }
+	forget()
+	known("from 0.1.0-beta.1", "talos", "tinycore", "winpe")
+	remove("talos")
+	remove("winpe")
+	remove("tinycore")
+	known("all deleted")
+	forget()
+	known("from 0.1.0-beta.1, deleted there")
+	writePlugin(t, data, "talos", map[string]string{"entry.yaml": ownYAML, "vmlinuz": "", "sub/initrd": ""})
+	os.CopyFS(filepath.Join(pluginDir(data), "tinycore"), os.DirFS("plugins/tinycore"))
+	known("one of their own with that name", "talos", "tinycore", "winpe")
+	if b, _ := os.ReadFile(filepath.Join(pluginDir(data), "talos/entry.yaml")); string(b) != ownYAML {
+		t.Error("the folder of the user is another one now")
+	}
+}
+
+// The Windows PE that is built anew again and again: the resolve.js of the guide beside the entry.yaml of the example.
+// A machine that is loading the old boot.wim gets all of it.
+func TestOwnWinPE(t *testing.T) {
+	ts := newTestApp(t)
+	c, data, up := ts.loggedIn(t), ts.app.about.Data, newTestUpstream(t)
+	page, _ := os.ReadFile("guide/custom.md")
+	_, js, ok := strings.Cut(string(page), "```js\n")
+	js, _, ok2 := strings.Cut(js, "```")
+	if !ok || !ok2 || !strings.Contains(js, "https://files.example.org/winpe/") {
+		t.Fatal("no resolve.js in the guide")
+	}
+	writePlugin(t, data, "winpe", map[string]string{"resolve.js": strings.Replace(js, "https://files.example.org/winpe/", up.URL+"/", 1)})
+	ts.app.plugins.scan()
+	e := ts.app.upd.entry("winpe")
+	release := func(version, text string) {
+		t.Helper()
+		wim := bytes.Repeat([]byte(text), 4<<20) // more than the sockets hold
+		up.files = map[string][]byte{"/version.txt": []byte(version + "\r\n"), "/boot.wim": wim, "/sha256sum.txt": []byte(sum256(wim) + "  boot.wim\n")}
+		if _, err := updateEntry(context.Background(), data, e, func(string, int64, int64) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load := func() io.ReadCloser {
+		t.Helper()
+		r, err := http.Get(ts.URL + "/files/winpe/boot.wim")
+		if err != nil || r.StatusCode != 200 {
+			t.Fatal(r, err)
+		}
+		return r.Body
+	}
+	all := func(r io.ReadCloser, text string) {
+		t.Helper()
+		defer r.Close()
+		if b, err := io.ReadAll(r); err != nil || !bytes.Equal(b, bytes.Repeat([]byte(text), 4<<20)) {
+			t.Errorf("%d bytes, %v, want only %q", len(b), err, text)
+		}
+	}
+	release("2026.1", "old.")
+	setEnabled(ts.app.db, "winpe", true)
+	if m := ts.menu(t); !strings.Contains(m, "item winpe My WinPE 2026.1\n") || !strings.Contains(m, "/files/winpe/boot.wim boot.wim") {
+		t.Errorf("menu:\n%s", m)
+	}
+	loading := load()
+	release("2026.2", "new.")
+	all(loading, "old.")
+	all(load(), "new.")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"plugins":[]`)
 }
 
 // check and update know the plugins. update turns one on that has nothing to download, and extracts again
@@ -250,6 +332,7 @@ func TestSkill(t *testing.T) {
 			}
 		}
 		slices.Sort(got)
+		got = slices.Compact(got) // http.signed has two rows
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
 			t.Errorf("%s:\nskill %v\ncode  %v", what, got, want)
@@ -269,7 +352,9 @@ func TestSkill(t *testing.T) {
 	functions := []string{"log"}
 	for o, fns := range (hostAPI{}).objects() {
 		for f := range fns {
-			functions = append(functions, o+"."+f)
+			if f != "signify" { // old, still there for plugins that have it
+				functions = append(functions, o+"."+f)
+			}
 		}
 	}
 	same("functions", section("\n| function |", "\nAn error"), `[a-z.A-Z]+`, functions)

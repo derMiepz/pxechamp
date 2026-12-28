@@ -30,8 +30,15 @@ var (
 )
 
 // signed returns the text at u when one of the keys has signed it. The signature is at sig, or around the
-// text itself when sig is u or empty: what is outside of it is left out then.
-func (h hostAPI) signed(u, sig string) (text string, err error) {
+// text itself when sig is u or empty: what is outside of it is left out then. With keys it has to be one of signify or
+// minisign by them, else one of OpenPGP by those of the entry: never whatever happens to be there.
+func (h hostAPI) signed(u, sig string, keys []string) (text string, err error) {
+	if sig == u {
+		sig = ""
+	}
+	if keys != nil {
+		return h.signify(u, sig, keys)
+	}
 	defer func() {
 		if err == nil && h.trusted != nil {
 			h.trusted.WriteString(text)
@@ -41,7 +48,7 @@ func (h hostAPI) signed(u, sig string) (text string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if sig != "" && sig != u {
+	if sig != "" {
 		s, err := h.signature(sig)
 		if err != nil {
 			return "", err
