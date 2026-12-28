@@ -121,7 +121,7 @@
 				<EntryIcon {e} class="text-muted-foreground size-6 shrink-0" /> <span class="min-w-0 break-words">{e.name} <OwnBadge {e} /></span>
 			</Card.Title>
 			<Card.Description>
-				{#if e.category}<span class="capitalize">{e.category}</span> · {/if}{(e.tags ?? []).join(' · ')}
+				{#if e.category}<span class="capitalize">{e.category}</span>{/if}{e.category && e.tags?.length ? ' · ' : ''}{(e.tags ?? []).join(' · ')}
 			</Card.Description>
 			{#if e.downloads}
 				<Card.Action><Button loading={isBusy(e)} onclick={() => updateNow(e)}><RefreshIcon /> Update now</Button></Card.Action>

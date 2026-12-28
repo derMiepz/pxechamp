@@ -46,7 +46,7 @@ export const kit = {
 			const { images } = JSON.parse(fs.readFileSync(process.env.DEMO_STATE, 'utf8'));
 			const guide = fs.readdirSync(path.join(dir, '../../guide')).filter((f) => f.endsWith('.md') && f !== 'README.md').map((f) => 'docs/' + f.slice(0, -3));
 			const machines = ['10', '11', '12', '13', '14', '15', '16'].map((n) => `clients/00:00:5e:00:53:${n}`);
-			for (const name of ['404', 'index', 'images', 'install', 'settings', 'docs', ...images.map((e) => 'images/' + e.id), ...guide, ...machines]) {
+			for (const name of ['404', 'index', 'images', 'install', 'settings', 'docs', 'images/drivers', ...images.map((e) => 'images/' + e.id), ...guide, ...machines]) {
 				const file = path.join(out, name + '.html');
 				fs.mkdirSync(path.dirname(file), { recursive: true });
 				fs.writeFileSync(file, page);

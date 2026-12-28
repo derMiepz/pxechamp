@@ -13,7 +13,7 @@
 	import { data, run, needsLogin, needsSetup } from '#lib/store.svelte.js';
 	import BookTextIcon from '@lucide/svelte/icons/book-text';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
-		import MonitorIcon from '@lucide/svelte/icons/monitor';
+	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import ZapIcon from '@lucide/svelte/icons/zap';
 
