@@ -37,7 +37,7 @@
 
 	// every client event reloads the clients: c is a new object then, and the log comes along
 	let log = $state([]);
-	let details = $state({ boots: [], installed: null, hardware: null, hwtests: [] });
+	let details = $state({ boots: [], installed: null, hwtests: [] });
 	$effect(() => {
 		if (!c) return;
 		let old = false;
@@ -216,7 +216,7 @@
 
 	{@render lastBoot()}
 
-	{#if details.hardware}<Hardware hardware={details.hardware} {name} />{/if}
+	{#if details.hardware !== undefined}<Hardware hardware={details.hardware} {name} />{/if}
 	{#if c.hwtest}<HardwareTests tests={[c.hwtest, ...details.hwtests]} />{/if}
 
 	{#if details.boots.length || details.installed}

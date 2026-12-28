@@ -51,14 +51,14 @@ docker run --rm -i -v "$out/debian:/debian" -v "$tmp/licences:/licences" -e "OWN
 cat /var/lib/dpkg/info/*.list | sort -u | while read -r f; do [ ! -f "$f" ] || [ -L "$f" ] || echo "$f"; done | tr '\n' '\0' | xargs -0 sha256sum | sort >/tmp/have
 for l in /var/lib/dpkg/info/*.list; do p=$(basename "$l" .list); sed "s|^|$p |" "$l"; done >/tmp/owner
 cd /root-fs
-find . -type f ! -path './keymaps/*' ! -path ./layouts ! -path ./zones ! -path ./etc/passwd ! -path ./init ! -path ./bin/gum | sort | while read -r f; do
+find . -type f ! -path './keymaps/*' ! -path ./layouts ! -path ./zones ! -path ./etc/passwd ! -path ./init ! -path ./bin/lspci ! -path ./share/misc/pci.ids ! -path ./bin/gum | sort | while read -r f; do
 	from=$(grep "^$(sha256sum <"$f" | cut -d' ' -f1)" /tmp/have | head -n 1 | cut -c 67-)
 	[ -n "$from" ] || { echo "$f is from no package" >&2; exit 1; }
 	p=$(awk -v f="$from" '{ n = $1; sub(/^[^ ]* /, "") } $0 == f { print n; exit }' /tmp/owner)
 	echo "$f $p $(dpkg-query -W -f '${Version} ${source:Package} ${source:Version}' "$p")"
 done >/debian/FILES
-# the keymaps come from xkb-data, the names of the time zones from tzdata
-packages="$(cut -d' ' -f2 /debian/FILES | sort -u) xkb-data tzdata"
+# the keymaps come from xkb-data, the names of the time zones from tzdata, those for lspci from pci.ids
+packages="$(cut -d' ' -f2 /debian/FILES | sort -u) xkb-data tzdata pci.ids"
 for p in $packages; do
 	cp -L "/usr/share/doc/$(basename "$p" :amd64)/copyright" "/licences/$(dpkg-query -W -f '${source:Package}' "$p").txt"
 done

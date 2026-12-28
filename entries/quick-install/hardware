@@ -1,0 +1,57 @@
+# What is in a machine, for the hardware test (bash) and Quick install (busybox sh), which read this file.
+# sys is /sys, the Go tests have another one.
+
+# all_disks prints the names of the disks, without a card reader that has no card.
+all_disks() {
+	for path in "$sys"/class/block/*; do
+		echo "${path##*/}" | grep -qxE 'sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+' && [ "$(cat "$path/size")" != 0 ] && echo "${path##*/}"
+	done
+}
+
+# hardware prints lines of a name that PXEChamp knows (hardware.go) and a value. No value: there is none.
+# No line at all: it cannot tell, PXEChamp keeps what it knows.
+hardware() {
+	# without what makers leave in a field that they do not fill
+	read_hardware | sed -E 's/\b(To be filled by O\.E\.M\.|Default string|Not Specified|Unknown|None provided)//gI; s/\s+/ /g; s/ ,/,/g; s/,+/,/g; s/[ ,:]+$//'
+}
+read_hardware() {
+	LC_ALL=C lscpu | awk -F': +' '/^ *Model name/ {name = $2} /^ *Core\(s\) per/ {cores = $2} /^ *Socket\(s\)/ {sockets = $2} /^CPU\(s\)/ {threads = $2}
+		END {if (name) printf "cpu %s, %d cores, %d threads\n", name, cores * (sockets ? sockets : 1), threads}'
+	LC_ALL=C dmidecode -t 17 | awk -F': ' '
+		function add() {
+			if (!slot) return
+			all++
+			if (size !~ /^[0-9]/) { list = list "slot " slot ": empty\n"; return }
+			sub(/iB$/, "B", size) # newer ones write GiB
+			split(size, s, " "); used++; sum += s[2] == "MB" ? s[1] / 1024 : s[2] == "TB" ? s[1] * 1024 : s[1]
+			list = list "slot " slot ": " size " " type (speed ~ /^[0-9]/ ? " " speed : "") ", " maker " " part "\n"
+		}
+		/^Memory Device/ {add(); slot = "?"; size = type = speed = maker = part = ""}
+		$1 == "\tLocator" {slot = $2} $1 == "\tSize" {size = $2} $1 == "\tType" {type = $2} $1 == "\tSpeed" {speed = $2}
+		$1 == "\tManufacturer" {maker = $2} $1 == "\tPart Number" {part = $2}
+		END {add(); if (used) printf "ram %g GB, %d of %d slots used\n%s", sum, used, all, list}'
+	for disk in $(all_disks); do
+		path=$sys/class/block/$disk
+		echo "disk $disk: $(awk '{b = $1 * 512 / 1e9; if (b >= 1000) printf "%.1f TB", b / 1000; else if (b >= 1) printf "%.0f GB", b; else printf "%.0f MB", b * 1000}' "$path/size")" \
+			"$(cat "$path/device/model")$([ "$(cat "$path/queue/rotational")" != 1 ] || echo ", hard disk")"
+	done
+	pci=$(lspci | sed -E 's/ \(rev [0-9a-f]+\)$//; s/^0000://')
+	[ -z "$pci" ] || echo "$pci" | grep -E '^[^ ]+ (VGA compatible|3D|Display) controller: ' | sed 's/^[^ ]* [^:]*: /graphics /' | grep . || echo graphics
+	for path in "$sys"/class/net/*; do
+		[ -e "$path/device" ] || continue
+		slot=$(basename "$(readlink -f "$path/device")")
+		echo "network ${path##*/}: $(cat "$path/address") $(echo "$pci" | sed -n "s/^${slot#0000:} [^:]*: //p")"
+	done
+	echo "$pci" | grep -E '^[^ ]+ (Ethernet|Network) controller: ' | while read -r slot name; do # those without a driver
+		case $slot in *:*:*) ;; *) slot=0000:$slot ;; esac
+		[ -e "$sys/bus/pci/devices/$slot/driver" ] || echo "network ${name#*: }"
+	done
+	dmi=$sys/class/dmi/id
+	[ ! -d "$dmi" ] || {
+		echo "board $(cat "$dmi/board_vendor") $(cat "$dmi/board_name")"
+		echo "bios $(cat "$dmi/bios_version"), $(sed -E 's|(..)/(..)/(....)|\3-\1-\2|' "$dmi/bios_date")"
+	}
+	secure=$(cat "$sys"/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | od -An -tu1 | awk '{print $5}') # behind 4 bytes of attributes
+	case $secure in 1) echo "secureboot on" ;; 0) echo "secureboot off" ;; *) [ -d "$sys/firmware/efi" ] || echo secureboot ;; esac
+	case $(cat "$sys/class/tpm/tpm0/tpm_version_major") in 2) echo "tpm 2.0" ;; 1) echo "tpm 1.2" ;; *) echo "tpm none" ;; esac
+} 2>/dev/null

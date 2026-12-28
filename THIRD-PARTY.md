@@ -57,8 +57,10 @@ container of the build, `ldd` shows the libraries, `dpkg -S FILE` the package an
 |---|---|---|
 | busybox | busybox | GPL-2.0-only |
 | qemu-img | qemu | GPL-2.0-only (parts under compatible licences) |
-| lsblk, blkid, wipefs | util-linux | GPL-2.0-or-later (parts LGPL, BSD) |
+| lsblk, lscpu, blkid, wipefs | util-linux | GPL-2.0-or-later (parts LGPL, BSD) |
 | setfattr | attr | GPL-2.0-or-later |
+| dmidecode | dmidecode | GPL-2.0-or-later |
+| the names of the PCI devices (`pci.ids`, without the subsystems) | pci.ids | GPL-2.0-or-later or BSD-3-Clause |
 | ipconfig, with klibc | klibc | GPL-2.0 and BSD |
 | gum v2.0.2, not from Debian: the [release](https://github.com/charmbracelet/gum/releases/tag/v2.0.2) of its project, checksum in `installer/Dockerfile` | none | MIT; the Go modules in it (`go version -m gum`) MIT, seven BSD-3-Clause |
 

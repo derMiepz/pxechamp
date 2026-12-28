@@ -183,7 +183,9 @@ class Quick extends Linux {
 	at = 0;
 	async start() {
 		await wait(1200);
-		if (!this.over) this.m.offerInstall();
+		if (this.over) return;
+		this.m.readHardware();
+		this.m.offerInstall();
 	}
 	box(...lines) {
 		const wide = 74, line = (s) => paint(GOLD, '│') + s + ' '.repeat(Math.max(0, wide - s.replace(/\x1b\[[\d;]*m/g, '').length)) + paint(GOLD, '│');

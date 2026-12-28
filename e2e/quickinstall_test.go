@@ -212,6 +212,23 @@ func (n *testnet) quickInstallOne(t *testing.T, logs *logLines, api func(t *test
 	n.installState(t, vm, mac, "waiting", 180*time.Second)
 	time.Sleep(6 * time.Second) // the driver of the disk may come later
 	n.screendump(t, vm, vm+"-overview")
+	hardware, rows := []string{`"CPU"`, `"RAM","value":"2 GB, 1 of 1 slots used"`, "QEMU", mac, `"BIOS"`}, "" // before any answer
+	if arch != "bios" {
+		hardware = append(hardware, `"Secure Boot","value":"`+map[string]string{"uefi": "off", "secure": "on"}[arch]+`"`, `"TPM","value":"2.0"`)
+	}
+	for range 15 {
+		if rows = api(t, "GET", "/v1/machines/"+mac, ""); strings.Contains(rows, `"CPU"`) {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	_, rows, _ = strings.Cut(rows, `"hardware":`)
+	t.Logf("hardware: %s", rows)
+	for _, want := range hardware {
+		if !strings.Contains(rows, want) {
+			t.Errorf("no %s in the hardware", want)
+		}
+	}
 	answer := func(keys ...string) {
 		n.sendkeys(t, vm, keys...)
 		time.Sleep(2 * time.Second)
