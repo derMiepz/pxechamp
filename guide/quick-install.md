@@ -62,6 +62,8 @@ $PKG_MANAGER install -y git
 
 In a cloud-config they work in `runcmd` and `bootcmd`.
 
+A new script starts with an example. Select its lines and press Ctrl+/ to use it.
+
 Turn on **Always on** to run a script every time. The others you tick on the page of the machine.
 
 Put no passwords into scripts. Anybody in your network can read them.
