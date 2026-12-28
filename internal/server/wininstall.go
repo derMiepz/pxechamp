@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
@@ -152,7 +153,15 @@ func complexPassword(p string) bool {
 	return len(p) >= 6 && len(kinds) >= 3
 }
 
-// answerFile makes the answer file. token: the new Windows says with it that it is there.
+// firstLogon runs once, at the automatic sign-in: Windows keeps the password of the answer file in its files, also after it
+// has deleted it. So that is a random one, and the real one comes here. Without PXEChamp the user types one.
+const firstLogon = `$b=@{token='{{.Token}}';state='password'}; $u='{{.URL}}/client/install'; ` +
+	`for($i=0;$i -lt 60 -and !$p;$i++){try{$p=irm $u -Method Post -Body $b}catch{sleep 5}}; ` +
+	`if($p){Set-LocalUser '{{.User}}' -Password (ConvertTo-SecureString ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))) -AsPlainText -Force)}` +
+	`else{echo 'PXEChamp does not answer. Type a new password for {{.User}}:'; net user '{{.User}}' *}; ` +
+	`del $env:windir\Panther\unattend*.xml; $b.state='done'; irm $u -Method Post -Body $b`
+
+// answerFile makes the answer file. token: with it the new Windows asks for its password, and says that it is there.
 func (a *installAnswers) answerFile(w *winInstall, token string) (string, error) {
 	t := template.New("unattend.xml").Funcs(template.FuncMap{
 		"x": func(s string) string {
@@ -168,11 +177,12 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 			return base64.StdEncoding.EncodeToString(b)
 		},
 	})
-	var b strings.Builder
+	var b, first strings.Builder
+	template.Must(template.New("").Parse(firstLogon)).Execute(&first, map[string]string{"Token": token, "URL": w.url, "User": a.User})
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
 		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
 		"UEFI": w.uefi, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
-		"User": a.User, "Password": a.Password, "Token": token, "URL": w.url,
+		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first.String(),
 	})
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err
 }

@@ -35,19 +35,23 @@ func TestWindowsQuick(t *testing.T) {
 			if c.version == win11 {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
-			vm, ip := n.windowsSetup(t, logs, c.version, c.uefi, hardware(t)...)
+			id, _, _ := strings.Cut(c.version, "/")
+			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, hardware(t)...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
+			logs.wait(t, "splash", 180*time.Second, fetched(ip, "/splash.png", "200"))
+			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"quick-install/`+id+`"}`)
+			n.monitor(t, vm, "system_reset")
 			t.Cleanup(func() { t.Log(logs.tail(20, func(l string) bool { return strings.Contains(l, "quick install") })) })
-			offer := n.installState(t, vm, mac, "waiting", 2*time.Minute)
-			t.Log(offer)
+			offer := n.installState(t, vm, mac, "waiting", 6*time.Minute)
+			t.Log(n.screendump(t, vm, vm+"-asks"))
 			image := regexp.MustCompile(`"id":"(` + c.image + `[^"]*)"`).FindStringSubmatch(offer)
-			id := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)
+			run := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)
 			password := regexp.MustCompile(randomPassword).FindString(offer)
-			if image == nil || id == nil || password == "" {
+			if image == nil || run == nil || password == "" {
 				t.Fatal("the offer lacks something")
 			}
 			start := time.Now()
-			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, id[1], image[1], c.user, password))
+			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, run[1], image[1], c.user, password))
 			menus := func() int { return logs.count(fetched(ip, "/client/next", "200")) }
 			before := menus()
 			for shots := 1; menus() == before; shots++ {
@@ -68,7 +72,7 @@ func TestWindowsQuick(t *testing.T) {
 			t.Log(n.screendumpSoft(vm))
 			out, err := exec.Command("sudo", "sh", "-c", winSecrets, "sh", n.path(disk), password).CombinedOutput()
 			t.Logf("%v\n%s", err, out)
-			if strings.Contains(string(out), "FOUND") {
+			if s := string(out); strings.Contains(s, "FOUND") || strings.Contains(s, "LEFT") || !strings.Contains(s, "files looked at") {
 				t.Error("the password is still on the disk")
 			}
 		})
@@ -83,26 +87,45 @@ func (n *testnet) screendumpSoft(vm string) string {
 	return "monitor still there"
 }
 
-// winSecrets looks into the largest partition of the disk $1 for the password $2.
+// winSecrets looks into the largest partition of the disk $1 for the password $2. 7z reads NTFS by itself: the driver of the
+// kernel hangs on some files of Windows.
 const winSecrets = `
-d=$(losetup -rPf --show "$1"); m=$(mktemp -d)
-p=$(lsblk -bnro NAME,SIZE "$d" | sed 1d | sort -k2n | tail -1 | cut -d' ' -f1)
-mount -t ntfs3 -o ro,force "/dev/$p" "$m" || mount -o ro "/dev/$p" "$m" || echo "no mount"
-python3 -I - "$m" "$2" <<'END'
+o=$(mktemp -d /var/tmp/qwsecXXXX); chmod 755 $o
+set -- "$1" "$2" $(python3 -I - "$1" <<'END'
+import struct, sys
+f = open(sys.argv[1], 'rb'); b = f.read(1 << 20); best = (0, 0)
+if b[512:520] == b'EFI PART':
+    for n in range(128):
+        e = b[1024 + n * 128:][:128]; a, z = struct.unpack('<QQ', e[32:48])
+        if any(e[:16]): best = max(best, (z - a + 1, a))
+else:
+    for n in range(4):
+        e = b[446 + n * 16:][:16]; best = max(best, struct.unpack('<I', e[12:]) + struct.unpack('<I', e[8:12]))
+print(best[1] * 512, best[0] * 512)
+END
+)
+d=$(losetup -r --show -f -o $3 --sizelimit $4 "$1")
+timeout 600 7z x -y -o$o $d Windows/Panther Windows/System32/config Windows/System32/Sysprep Windows/Setup '$WINDOWS.~BT' '$Windows.~BT' >$o.log 2>&1; tail -4 $o.log
+losetup -d $d
+python3 -I - $o "$2" <<'END'
 import base64, os, sys
 root, pw = sys.argv[1:]
 wide = pw.encode('utf-16-le')
 hidden = [base64.b64encode((pw + s).encode('utf-16-le'))[:24] for s in ('Password', 'AdministratorPassword')]
 needles = [pw.encode(), wide] + hidden + [h.decode().encode('utf-16-le') for h in hidden]
-for top in ('Windows/Panther', 'Windows/System32/config', 'Windows/System32/Sysprep', 'Windows/Setup', '$WINDOWS.~BT'):
-    for at, _, files in os.walk(os.path.join(root, top)):
-        for f in files:
-            p = os.path.join(at, f)
-            if 'nattend' in f: print(p, os.path.getsize(p))
-            try: b = open(p, 'rb').read()
-            except OSError as e: print(p, e); continue
-            for i, x in enumerate(needles):
-                if x in b: print('FOUND', i, p)
+n = 0
+for at, _, files in os.walk(root):
+    for f in files:
+        p = os.path.join(at, f); n += 1
+        if 'nattend' in f: print(p[len(root):], os.path.getsize(p))
+        if not os.path.isfile(p): continue
+        b = open(p, 'rb').read()
+        for i, x in enumerate(needles):
+            k = b.find(x)
+            if k >= 0: print('FOUND', i, p[len(root):], hex(k))
+for f in ('unattend.xml', 'unattend-original.xml'):
+    if os.path.exists(root + '/Windows/Panther/' + f): print('LEFT', f)
+print(n, 'files looked at')
 END
-umount "$m"; losetup -d "$d"; rmdir "$m"
+rm -rf $o $o.log
 `

@@ -85,11 +85,7 @@
 			<FirstLogonCommands>
 				<SynchronousCommand wcm:action="add">
 					<Order>1</Order>
-					<CommandLine>cmd /c del /q %WINDIR%\Panther\unattend*.xml</CommandLine>
-				</SynchronousCommand>
-				<SynchronousCommand wcm:action="add">
-					<Order>2</Order>
-					<CommandLine>curl.exe -s --retry 5 --retry-connrefused -d token={{.Token}} -d state=done {{x .URL}}/client/install</CommandLine>
+					<CommandLine>powershell.exe -NoProfile -Command "{{x .FirstLogon}}"</CommandLine>
 				</SynchronousCommand>
 			</FirstLogonCommands>
 		</component>

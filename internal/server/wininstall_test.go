@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/xml"
 	"io"
@@ -89,7 +90,16 @@ func TestQuickWindows(t *testing.T) {
 	}
 	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
 	ts.want(t, c, "GET", path, "", 200, `"state":"finishing"`)
+	if strings.Contains(file, "YQAgADwAYgA+") { // "a <b>" as in the answer file
+		t.Error("the answer file has the password")
+	}
+	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); got != base64.StdEncoding.EncodeToString([]byte("a <b> & 1")) {
+		t.Errorf("the password: %q", got)
+	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}})
+	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); got != "state=gone\n" {
+		t.Errorf("the password again: %q", got)
+	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
 }

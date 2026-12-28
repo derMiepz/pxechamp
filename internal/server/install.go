@@ -55,6 +55,7 @@ type installRun struct {
 	answers string // lines of name=value for install.sh, "" = none, or it has them
 	status  installStatus
 	token   string
+	secret  string // the password for a new Windows, until it says that it has it
 
 	image    string // what is being installed
 	hash     string // of the saved password, for the machine itself: only at the start of the installation, once
@@ -772,10 +773,14 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			state = "open"
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
+	case state == "password" && i.secret != "":
+		io.WriteString(w, base64.StdEncoding.EncodeToString([]byte(i.secret)))
+		return
 	case slices.Contains([]string{"started", "loading", "writing", "finishing"}, s.State) && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {
+			i.secret = ""
 			done, system, hostname = i.offer.MAC, plainText(i.offer.system(i.image).Label, 64), plainText(s.Hostname, 64)
 		}
 		if state == "done" && i.offer.Windows == nil && i.offer.system(i.image).ID != "" {
@@ -977,11 +982,14 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 		if win := i.offer.Windows; win != nil {
 			var err error
 			if own := i.offer.Defaults.answerFile(a.Image); own != nil {
-				i.answers, a.Hostname, a.User = own.Text, own.Name, ""
+				i.answers, a.Hostname, a.User, a.Password = own.Text, own.Name, "", ""
 			} else if i.answers, err = a.answerFile(win, i.token); err != nil {
 				internal(w, err)
 				return
 			}
+		}
+		if i.offer.Windows != nil {
+			i.secret = a.Password
 		}
 		i.image = a.Image
 		i.status = installStatus{ID: a.ID, State: "answered", Hostname: a.Hostname, Address: a.Address, User: a.User}
