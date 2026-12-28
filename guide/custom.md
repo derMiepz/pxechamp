@@ -93,7 +93,7 @@ notepad C:\WinPE\mount\Windows\System32\startnet.cmd
 Dism /Unmount-Image /MountDir:"C:\WinPE\mount" /commit
 ```
 
-The page **Windows drivers** is only for Windows Setup. A driver for your Windows PE goes in there, too:
+The drivers on the page **Windows** are only for Windows Setup. A driver for your Windows PE goes in there, too:
 `Dism /Add-Driver /Image:"C:\WinPE\mount" /Driver:"C:\driver\driver.inf"`
 
 It starts with BIOS and UEFI, and Secure Boot can stay on. 4 GB of RAM are enough.

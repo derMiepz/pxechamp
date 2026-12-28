@@ -46,6 +46,5 @@
 <Item.Group class="-mx-2 w-auto gap-0">
 	{#each data.entries.filter((e) => pages[e.id]) as e (e.id)}{@render row(pages[e.id], e, fact(e))}{/each}
 	{#if freedos}{@render row('/images/freedos-files', freedos, fact(freedos))}{/if}
-	{@render row('/images/drivers', { id: 'windows-drivers', name: 'Windows drivers' }, count(drivers.packs?.filter((p) => !p.own).length, 'folder'))}
-	{@render row('/images/unattended', { id: 'windows-unattended', name: 'Windows Unattended' }, '')}
+	{@render row('/images/windows', { id: 'windows', name: 'Windows' }, count(drivers.packs?.filter((p) => !p.own).length, 'folder'))}
 </Item.Group>
