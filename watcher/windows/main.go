@@ -3,7 +3,7 @@
 // The screen of Windows Setup in the web UI: pxechamp.cmd starts this program in WinPE. It connects to PXEChamp as
 // watcher.c does for a Linux and is the SSH server on that connection, for PXEChamp alone. All it can do is send
 // the picture of the desktop and take mouse and keys: no shell, no files. It ends with WinPE. As
-// "pxechamp-screen.exe ask" and "pxechamp-screen.exe setup PROGRAM" it is Quick install (install.go).
+// "pxechamp-screen.exe ask" and "pxechamp-screen.exe setup PROGRAM" it is Windows Unattended (install.go).
 package main
 
 import (

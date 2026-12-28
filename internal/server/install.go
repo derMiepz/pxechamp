@@ -617,6 +617,8 @@ type installNow struct {
 	Percent int    `json:"percent"`
 	Seconds int    `json:"seconds,omitempty"` // since it began to start
 
+	Unattended bool `json:"unattended,omitempty"` // it is a Windows
+
 	// for the message on every page when it is through
 	Hostname string `json:"hostname,omitempty"`
 	System   string `json:"system,omitempty"`
@@ -633,7 +635,7 @@ func (l *installs) now(mac string) *installNow {
 		return &installNow{State: "conflict"}
 	case run != nil:
 		s := run.status
-		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label}
+		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil}
 	}
 	return nil
 }
@@ -941,10 +943,10 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 		problem(w, http.StatusConflict, "two installers say that they are this machine, so neither gets answers")
 		return
 	case i == nil:
-		problem(w, http.StatusNotFound, "Quick install does not wait on this machine any more")
+		problem(w, http.StatusNotFound, "the installer does not wait on this machine any more")
 		return
 	case i.status.ID != a.ID:
-		problem(w, http.StatusConflict, "Quick install was started again, or the machine has other disks now: check the answers once more")
+		problem(w, http.StatusConflict, "the installer was started again, or the machine has other disks now: check the answers once more")
 		return
 	case i.status.State == "keyboard":
 		problem(w, http.StatusConflict, "somebody goes on at the machine itself")

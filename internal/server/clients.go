@@ -311,7 +311,7 @@ func (cs *clients) starts(c *client, t target) {
 		c.alone, c.mute = c.mute, true
 		cs.finds(c, &found{State: "starting"}, 20*time.Second)
 	}
-	if c.quickInstall() && len(t.files) > 0 {
+	if c.quickInstall() {
 		c.installer = time.Now()
 	}
 	if len(t.files) > 0 {
@@ -336,7 +336,14 @@ func (cs *clients) loaded(mac string) bool {
 	return c != nil && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
 }
 
-func (c *client) quickInstall() bool { return strings.HasPrefix(c.LastEntry, "Quick install") }
+// quickInstall: it booted Quick install, or Windows Unattended.
+func (c *client) quickInstall() bool {
+	return strings.HasPrefix(c.LastEntry, "Quick install") || c.unattended()
+}
+
+func (c *client) unattended() bool {
+	return strings.HasPrefix(c.LastEntry, "Windows ") && strings.HasSuffix(c.LastEntry, " · Unattended")
+}
 
 // installerCame notes that Quick install has come up on a machine.
 func (cs *clients) installerCame(mac string) {
@@ -395,15 +402,20 @@ func (t target) image() string {
 	return t.name + " · " + t.variant
 }
 
+// startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
+func (app *webApp) startID(id string) string {
+	if e := app.upd.entry(id); e != nil && e.ours() {
+		return id + "/setup"
+	}
+	return id
+}
+
 // target looks up an id of the menu for a machine of arch ("" = unknown).
 func (app *webApp) target(id, arch string) (target, bool) {
-	if strings.HasPrefix(id, quickInstall+"/") {
-		return app.quickTarget(id, arch)
-	}
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
-		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0) {
+		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.ours()) {
 			e, id, variant = b, base, v
 		}
 	}
@@ -449,7 +461,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 		}
 		t.problem = "asks which one to start (" + strings.Join(ids, ", ") + ")"
 	}
-	asks := e.Variants != "" || id == quickInstall && len(app.quickWindows()) > 0 || len(choices) > 0 && def >= 0
+	asks := e.Variants != "" || len(choices) > 0 && def >= 0
 	if e.Boot != nil && (variant != "" || !asks) { // else the submenu comes first
 		t.files = []string{dir + "/" + e.Boot.Kernel}
 		for _, i := range e.Boot.Initrd {
@@ -683,11 +695,12 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, c.restart, p.Soon}
 		}
 		if c.Next != "" {
-			t, _ := app.target(c.Next, c.Arch)
-			j.Next = &nextJSON{c.Next, t.name, t.variant, t.problem}
+			id := app.startID(c.Next)
+			t, _ := app.target(id, c.Arch)
+			j.Next = &nextJSON{id, t.name, t.variant, t.problem}
 		}
 		if ago := time.Since(c.installer); ago < time.Hour && !c.failed {
-			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds())}
+			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds()), Unattended: c.unattended()}
 		}
 		j.Off = c.off(app.consoles.get(c.MAC), j.Install)
 		if time.Since(c.woken) < wakeCounts {
@@ -791,12 +804,9 @@ func (cs *clients) takeBackIf(why func(id string) string) {
 	defer cs.mu.Unlock()
 	var macs []string
 	for _, c := range cs.byMAC {
-		id, below, _ := strings.Cut(c.Next, "/")
+		id, _, _ := strings.Cut(c.Next, "/")
 		if id == "" {
 			continue
-		}
-		if id == quickInstall && below != "" && c.Next != quickLinux {
-			id = below // its Windows
 		}
 		if text := why(id); text != "" {
 			c.Next = ""

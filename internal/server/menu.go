@@ -150,14 +150,10 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		if opt.States != nil && (!ok || !st.Enabled) {
 			continue
 		}
-		var wins []*Entry
-		if e.ID == quickInstall {
-			wins = quickWindows(entries, opt.States, data)
-		}
 		label := e.Name
 		if e.downloads() {
 			v := installed(data, e.files())
-			if v == "" && len(wins) == 0 {
+			if v == "" {
 				continue
 			}
 			if e.Uses == "" && !e.systems() { // else it is the version of another image, or of several systems
@@ -168,13 +164,11 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		if b, err := os.ReadFile(filepath.Join(data, "entries", e.files(), "current", cmdlineFile)); err == nil {
 			st.Args = strings.TrimSpace(string(b) + " " + st.Args)
 		}
-		linux := true
 		if e.systems() {
 			ready := e.ready(data, st.Picked)
-			if len(ready) == 0 && len(wins) == 0 {
+			if len(ready) == 0 {
 				continue
 			}
-			linux = len(ready) > 0
 			if len(ready) == 1 {
 				st.Args = strings.TrimSpace(ready[0].Args + " " + st.Args)
 			}
@@ -193,28 +187,19 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 			items = append(items, "item --gap", "item --gap "+strings.ToUpper(group[:1])+group[1:])
 		}
 		unsigned := opt.SecureBoot && !e.signed(data)
+		platform := "${platform}"
 		if unsigned {
+			platform = "${mode}"
 			lines = notSigned + lines
 		}
-		item := func(what string) string { return itemLine(e, unsigned, what) }
-		if len(wins) > 0 {
-			if !linux {
-				lines = ""
+		item := func(what string) string {
+			if len(e.Arch) == 1 {
+				return "iseq " + platform + " " + map[string]string{"bios": "pcbios", "efi": "efi"}[e.Arch[0]] + " && item " + what + " ||"
 			}
-			picks, boots := quickSections(lines, wins, base, func(w *Entry, what string) string { return itemLine(w, opt.SecureBoot && !w.signed(data), what) })
-			if !linux && len(wins) == 1 {
-				items = append(items, itemLine(wins[0], false, e.ID+" "+label))
-				sections = append(sections, ":"+e.ID+"\nset target "+e.ID+"/"+wins[0].ID+"\n"+startPicked)
-			} else {
-				items = append(items, "item "+e.ID+" "+label+" ${} >")
-				def := quickInstall + "/" + wins[0].ID
-				if linux {
-					def = quickLinux
-				}
-				sections = append(sections, submenu(e.ID, e.ID, label, def, picks))
+			if unsigned {
+				return "iseq ${mode} signed || item " + what
 			}
-			sections = append(sections, boots...)
-			continue
+			return "item " + what
 		}
 		// ${} is an empty word: iPXE joins the words with one space each
 		sign := ""
@@ -259,21 +244,6 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 	}
 	return menuTemplate.Execute(w, map[string]any{"IP": ip, "Base": base, "Version": ipxeVersionHex, "Items": items, "Sections": sections,
 		"TextColours": textColours, "GraphicsColours": graphicsColours, "Timeout": opt.Timeout, "SecureBoot": opt.SecureBoot, "Own": opt.Own, "Key": opt.Key})
-}
-
-// itemLine is the line of e in the menu, on the machines that can start it.
-func itemLine(e *Entry, unsigned bool, what string) string {
-	platform := "${platform}"
-	if unsigned {
-		platform = "${mode}"
-	}
-	if len(e.Arch) == 1 {
-		return "iseq " + platform + " " + map[string]string{"bios": "pcbios", "efi": "efi"}[e.Arch[0]] + " && item " + what + " ||"
-	}
-	if unsigned {
-		return "iseq ${mode} signed || item " + what
-	}
-	return "item " + what
 }
 
 // The colours of the marked line (pair 2). Graphics: the gold of the theme Champ with dark text; 3 and 5

@@ -361,7 +361,7 @@ const routes = {
 	},
 	'PUT /api/install/{mac}': (s, { mac }, { id, confirm, ...answers }) => {
 		const m = s.machine(mac), i = m.install;
-		if (!i) throw new Problem(404, 'Quick install does not wait on this machine any more');
+		if (!i) throw new Problem(404, 'the installer does not wait on this machine any more');
 		if (i.state !== 'waiting') throw new Problem(409, 'this installation has started already');
 		checkAnswers(answers, i.offer);
 		if (confirm) m.doInstall(answers);

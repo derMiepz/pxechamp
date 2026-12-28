@@ -352,15 +352,15 @@ type windowsFS struct {
 
 func (w windowsFS) Open(name string) (fs.File, error) {
 	var b strings.Builder
+	name, alone := strings.CutPrefix(name, unattended+"/")
 	switch name {
 	case "wimboot":
 		b.Write(embedded("windows/wimboot"))
 	case driversCab:
 		b.Write(packDrivers(w.app.about.Data))
-	case "winpeshl.ini", "pxechamp.cmd", "quick/winpeshl.ini", "quick/pxechamp.cmd": // the last two for Quick install
-		name, quick := strings.CutPrefix(name, "quick/")
+	case "winpeshl.ini", "pxechamp.cmd":
 		var text strings.Builder
-		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Quick": quick, "Page": w.app.webURL() + "/install", "Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
+		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "Page": w.app.webURL(), "Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
 			"Port": settingOr(w.app.db, "windows_port", "445"), "Password": w.app.share.password}); err != nil {
 			return nil, err
 		}

@@ -5,7 +5,6 @@
 	import { data, reloadClients, run, updateNow } from '#lib/store.svelte.js';
 	import { ago, bytes, clientName, dateTime, installStates } from '#lib/format.js';
 	import { isBusy, percent, progressText } from '#lib/image.js';
-	import AnswerFiles from '#lib/AnswerFiles.svelte';
 	import AddImage from '#lib/AddImage.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
@@ -26,7 +25,7 @@
 
 	const e = $derived(data.entries.find((x) => x.id === 'quick-install'));
 	const busy = $derived(e && isBusy(e));
-	const machines = $derived(data.clients.filter((c) => installStates[c.install?.state]));
+	const machines = $derived(data.clients.filter((c) => installStates[c.install?.state] && !c.install.unattended));
 
 	// "2 min ago" moves on, and a machine that was turned off sends no event
 	let now = $state(Date.now());
@@ -38,8 +37,6 @@
 		return () => clearInterval(tick);
 	});
 
-	// Quick install offers each Windows of ours that is on (quickmenu.go)
-	const windows = $derived(data.entries.filter((x) => e?.variants?.some((v) => v.id === `quick-install/${x.id}`)));
 	const added = $derived(e?.systems.filter((s) => s.picked) ?? []);
 	// for the dialog a system is like an image
 	const systems = $derived(e?.systems.map((s) => ({ ...s, category: 'install', enabled: s.picked, download_size: s.size })) ?? []);
@@ -57,7 +54,7 @@
 	function askRemove(s) {
 		removing = s;
 		question = `Quick install no longer offers it${loading(s) ? ', and its download stops' : ''}${s.installed_at ? `, and its file is deleted (${bytes(s.size)})` : ''}. You can add it again.`;
-		if (added.length === 1 && !windows.length) question += ' It is the last one: Quick install goes out of the boot menu.';
+		if (added.length === 1) question += ' It is the last one: Quick install goes out of the boot menu.';
 		asking = true;
 	}
 	const remove = () => run(() => api.put(`/entries/${e.id}`, { remove: removing.id }), `${removing.name} removed`);
@@ -115,7 +112,7 @@
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Linux</Card.Title>
+			<Card.Title>Systems</Card.Title>
 			<Card.Description>What Quick install offers.</Card.Description>
 			{#if added.length}
 				<Card.Action class="flex gap-2">
@@ -181,28 +178,12 @@
 					<Empty.Header>
 						<Empty.Media variant="icon"><ZapIcon /></Empty.Media>
 						<Empty.Title>No systems yet</Empty.Title>
-						{#if !windows.length}<Empty.Description>Without a system, Quick install is not in the boot menu.</Empty.Description>{/if}
+						<Empty.Description>Without one, Quick install is not in the boot menu.</Empty.Description>
 					</Empty.Header>
 					<Empty.Content><Button onclick={() => (adding = true)}><PlusIcon /> Add system</Button></Empty.Content>
 				</Empty.Root>
 			{/if}
 		</Card.Content>
-	</Card.Root>
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>Windows</Card.Title>
-			<Card.Description>Quick install offers each Windows that is on the page <a class="underline" href="/images">Images</a>.</Card.Description>
-		</Card.Header>
-		{#if windows.length}
-			<Card.Content>
-				<ul>
-					{#each windows as w (w.id)}
-						<li class="flex min-h-11 items-center gap-2.5 not-last:border-b"><EntryIcon e={w} class="text-muted-foreground size-5 shrink-0" /><span class="font-medium">{w.name}</span></li>
-					{/each}
-				</ul>
-			</Card.Content>
-		{/if}
 	</Card.Root>
 
 	<AddImage
@@ -219,6 +200,5 @@
 		<InstallDefaults saved={defaults} {reload} />
 		<SSHKeys keys={defaults.key_list} {reload} />
 		<PostInstallScripts scripts={defaults.scripts} {reload} />
-		<AnswerFiles files={defaults.answer_files} {reload} />
 	{/if}
 {/if}

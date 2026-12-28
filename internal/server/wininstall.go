@@ -17,9 +17,13 @@ import (
 	"unicode/utf16"
 )
 
-// Quick install for Windows: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
+// Windows Unattended: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
 // When somebody has answered in the web UI, it starts Windows Setup with an answer file. That one holds the password: it
 // goes to the machine once, never to the share.
+
+// unattended is that choice of a Windows, and the folder of its files: they have the same names, because with UEFI wimboot
+// takes the name of a file from its URL.
+const unattended = "unattended"
 
 const (
 	winKept   = time.Hour        // after the last word of Setup, which says how far it is every 3 seconds
@@ -34,7 +38,7 @@ type winInstall struct {
 	url      string // of PXEChamp, as the machine reaches it
 }
 
-// winKeyboards are the layouts of Quick install in Windows: the language, and the layout.
+// winKeyboards are the layouts of the small Linux of Quick install in Windows: the language, and the layout.
 var winKeyboards = map[string][2]string{
 	"us": {"en-US", "0409:00000409"}, "gb": {"en-GB", "0809:00000809"}, "de": {"de-DE", "0407:00000407"}, "ch": {"de-CH", "0807:00000807"},
 	"fr": {"fr-FR", "040c:0000040c"}, "be": {"fr-BE", "080c:0000080c"}, "es": {"es-ES", "0c0a:0000040a"}, "latam": {"es-MX", "080a:0000080a"},
@@ -65,7 +69,7 @@ var (
 // winOffer completes the offer of a machine that says it is in Windows Setup. e: what it shall install.
 func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOffer) error {
 	if e == nil {
-		return errors.New("this machine has not started Quick install for Windows")
+		return errors.New("this machine has not started Windows Unattended")
 	}
 	m, err := app.share.medium(e.shareName(app.about.Data))
 	if err != nil {
@@ -187,14 +191,14 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err
 }
 
-// windowsBoot returns the machine that has started Quick install for a Windows with this token, and the Windows.
+// windowsBoot returns the machine that has started Windows Unattended with this token, and the Windows.
 func (app *webApp) windowsBoot(token, ip string) (mac string, e *Entry) {
 	cs := app.clients
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	for _, c := range cs.byMAC {
-		if c.pass != nil && c.pass.Quick != "" && c.pass.Sent && c.pass.Token == token && c.IP == ip {
-			return c.MAC, app.upd.entry(c.pass.Quick)
+		if c.pass != nil && c.pass.Unattended != "" && c.pass.Sent && c.pass.Token == token && c.IP == ip {
+			return c.MAC, app.upd.entry(c.pass.Unattended)
 		}
 	}
 	return "", nil

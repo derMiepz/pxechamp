@@ -272,14 +272,15 @@ components:
         needs_key: {type: boolean, description: Its screen needs the key of PXEChamp, example: false}
         install:
           type: object
-          description: Quick install, only while it is on this machine
+          description: Quick install or Windows Unattended, only while it is on this machine
           properties:
-            state: {type: string, description: "starting, conflict, waiting, keyboard, answered, started, loading, writing, done or failed", example: writing}
+            state: {type: string, description: "starting, conflict, waiting, keyboard, answered, started, loading, writing, finishing, done or failed", example: writing}
             percent: {type: integer, example: 40}
             seconds: {type: integer, description: Since it began to start, example: 30}
             hostname: {type: string, example: nas}
             system: {type: string, example: Debian 13}
             text: {type: string, description: Why it failed, example: ""}
+            unattended: {type: boolean, description: It is Windows Unattended, example: false}
         hwtest: {$ref: "#/components/schemas/HardwareTest", description: The last hardware test}
         awaits:
           type: object
@@ -385,7 +386,6 @@ components:
       properties:
         id: {type: string, example: hwtest/20-min}
         label: {type: string, example: 20 minutes}
-        arch: {type: array, items: {type: string}, description: "The firmware it starts on, when that is not as for the image", example: [efi]}
     Image:
       type: object
       properties:

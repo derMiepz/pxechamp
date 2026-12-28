@@ -1,5 +1,5 @@
 <script>
-	// Quick install on the page of its machine, all at one spot: it starts, its overview with a question
+	// Quick install and Windows Unattended on the page of their machine, all at one spot: it starts, its overview with a question
 	// behind each line (as at the machine, install.sh), the last question, how it goes, and the end.
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -23,7 +23,8 @@
 	import { keymapItems } from '#lib/keymaps.js';
 
 	// step: where it is, for the card around it (MachineCard.svelte)
-	let { c, step = $bindable('') } = $props();
+	// name: what the tab says
+	let { c, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
 
 	// browsers may know a zone by its old name (Asia/Calcutta), the list has the new one
@@ -62,6 +63,11 @@
 
 	const suffix = Math.random().toString(16).slice(2, 6).padEnd(4, '0');
 	const windows = $derived(offer?.windows);
+	let unattended = $state(false); // stays when it is off the machine
+	$effect(() => {
+		if (c.install) unattended = !!c.install.unattended;
+		name = unattended ? 'Unattended' : 'Quick install';
+	});
 	const suggested = (image) => `${windows ? 'win' : image.split('-')[0] || 'server'}-${suffix}`;
 	const suggestedUser = (image) => (windows ? (windows.server ? 'Administrator' : offer.defaults.user || 'user') : offer?.defaults.user || image.split('-')[0]);
 	// the name and the user follow the system until somebody types others
@@ -359,10 +365,10 @@
 
 	const messages = $derived({
 		none: status
-			? ['No word from Quick install any more', 'The machine was restarted, turned off or lost its network. Start Quick install there again.']
+			? [`No word from ${name} any more`, `The machine was restarted, turned off or lost its network. Start ${name} there again.`]
 			: ['Quick install is not running', 'Start it from the boot menu or as the next boot.'],
 		conflict: ['Two installers say that they are this machine', 'Go on at the machine, with its keyboard.'],
-		keyboard: ['Somebody goes on at the machine', 'To go on here, start Quick install again.']
+		keyboard: ['Somebody goes on at the machine', `To go on here, start ${name} again.`]
 	});
 </script>
 
@@ -399,14 +405,14 @@
 	<!-- before that its tab can not be picked (MachineCard.svelte) -->
 	{#if late}
 		<Card.Header>
-			<Card.Title class="text-xl">No word from Quick install yet</Card.Title>
+			<Card.Title class="text-xl">No word from {name} yet</Card.Title>
 			<Card.Description>Look at the screen of the machine:</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<ul class="list-disc space-y-1.5 pl-5 text-sm">
 				<li>It says what it waits for: check the network cable and DHCP.</li>
-				<li>It is dark, stands still or shows an error: restart the machine, it needs 2 GB of RAM.</li>
-				<li>It shows the overview of Quick install: go on there, with the keyboard.</li>
+				<li>It is dark, stands still or shows an error: restart the machine, it needs {unattended ? 4 : 2} GB of RAM.</li>
+				{#if !unattended}<li>It shows the overview of Quick install: go on there, with the keyboard.</li>{/if}
 			</ul>
 		</Card.Content>
 	{/if}
@@ -443,7 +449,7 @@
 		<dl class="divide-y">
 			{#if secret}{@render login()}{/if}
 			{@render row('Name', status.hostname)}
-			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : 'From DHCP, the login screen shows it'))}
+			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : windows ? 'From DHCP' : 'From DHCP, the login screen shows it'))}
 			{#if networkLate(c)}
 				{@render row('Boot order', NETWORK_FIRST)}
 			{/if}
@@ -452,7 +458,7 @@
 {:else if status.state === 'failed'}
 	<Card.Header>
 		<Card.Title class="text-destructive text-xl">Installation failed</Card.Title>
-		<Card.Description>{windows ? 'Start Quick install again.' : 'Press Enter at the machine to start again.'}</Card.Description>
+		<Card.Description>{windows ? 'Start Unattended again.' : 'Press Enter at the machine to start again.'}</Card.Description>
 	</Card.Header>
 	<Card.Content class="break-words whitespace-pre-line">{status.text}</Card.Content>
 {:else if form}

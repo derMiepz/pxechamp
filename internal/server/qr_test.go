@@ -147,7 +147,7 @@ func TestLoading(t *testing.T) {
 	ts := withTool(t)
 	install(t, ts.app.about.Data, "systemrescue", "13.04")
 	ts.next(t, mac1, "efi")
-	for id, want := range map[string]bool{"tool": true, "hwtest/20-min": true, server2025: true, "hwtest": false, "netinfo": false, "local": false, "none": false} {
+	for id, want := range map[string]bool{"tool": true, "hwtest/20-min": true, server2025 + "/setup": true, server2025: false, "hwtest": false, "netinfo": false, "local": false, "none": false} {
 		if got := strings.Contains(ts.get(t, "/client/picked?mac="+mac1+"&entry="+id), loading); got != want {
 			t.Errorf("%s: Pixie %v, want %v", id, got, want)
 		}

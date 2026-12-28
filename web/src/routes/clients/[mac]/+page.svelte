@@ -226,7 +226,7 @@
 				<div class="divide-y text-sm">
 					{#if details.installed}
 						{@const i = details.installed}
-						<dl>{@render row('Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
+						<dl>{@render row(i.system.startsWith('Windows') ? 'Unattended' : 'Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
 							{#if i.scripts}{@render row('Post-install scripts', scriptsState, '', i.scripts.state === 'failed' ? 'text-destructive' : '')}{/if}</dl>
 					{/if}
 					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}

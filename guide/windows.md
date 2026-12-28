@@ -1,7 +1,7 @@
 # Windows
 
 Install **Windows 11 Pro**, **Windows 10 Pro** or **Windows Server 2025** without a USB stick. You click through the setup as
-always, at the machine or in the [web UI](clients.md#screen). All are in English, and you need your own licence.
+always, at the machine or in the [web UI](clients.md#screen), or let it run [unattended](#windows-unattended). All are in English, and you need your own licence.
 
 Another language, edition or Windows? Drop its [ISO](custom.md#your-own-iso) on the page **Images**: Windows 10, 11 or Server 2016
 and newer, for 64 bits. The setup asks for the edition.
@@ -21,12 +21,17 @@ and newer, for 64 bits. The setup asks for the edition.
   DISM /online /Set-Edition:ServerStandard /ProductKey:XXXXX-XXXXX-XXXXX-XXXXX-XXXXX /AcceptEula
   ```
 
-## Without a click
+## Windows Unattended
 
-Pick **Quick install**, then the Windows, in the boot menu or as next boot. Open the page of the machine, pick the edition and the disk
-and click **Install**. The disk is erased. At the end you see the desktop. The password is sent unencrypted.
+In the boot menu each of these Windows has two choices, also as [next boot](clients.md#next-boot): **Setup**, to click through, and **Unattended**.
 
-Your own `autounattend.xml`: add it on the page **Quick install**, then pick it as **System**.
+1. Pick **Unattended**.
+2. Open the page of the machine, pick the edition and the disk, and click **Install**. The disk is erased.
+3. Wait for the desktop, about 40 minutes. Nobody has to touch the machine.
+
+The password goes to the machine unencrypted. The user of Windows Server is always `Administrator`.
+
+Your own `autounattend.xml`: add it on the page **Images**, **Windows Unattended**, then pick it as **System** on the page of the machine.
 
 ## Drivers
 

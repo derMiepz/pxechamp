@@ -246,9 +246,8 @@ func (app *webApp) register(mux *http.ServeMux) {
 
 // menuItem is a choice of the boot menu.
 type menuItem struct {
-	ID    string   `json:"id"`
-	Label string   `json:"label"`
-	Arch  []string `json:"arch,omitempty"` // when it is not that of the image
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 // entryJSON is an entry as the web UI sees it.
@@ -345,20 +344,11 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		}
 		choices, def := e.choices(app.about.Data)
 		for _, c := range choices {
-			if i := (menuItem{ID: e.ID + "/" + c.id, Label: c.name}); def < 0 {
+			if i := (menuItem{e.ID + "/" + c.id, c.name}); def < 0 {
 				j.Advanced = append(j.Advanced, i)
 			} else if len(choices) > 1 {
 				j.Variants = append(j.Variants, i)
 			}
-		}
-		wins := quickWindows(app.upd.list(), states, app.about.Data)
-		if e.ID != quickInstall {
-			wins = nil
-		} else if len(wins) > 0 && len(e.ready(app.about.Data, states[e.ID].Picked)) > 0 {
-			j.Variants = append(j.Variants, menuItem{ID: quickLinux, Label: "Linux"})
-		}
-		for _, w := range wins {
-			j.Variants = append(j.Variants, menuItem{quickInstall + "/" + w.ID, w.Name, w.Arch})
 		}
 		run, prog := app.upd.status(e.files())
 		switch {
@@ -366,10 +356,8 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 			j.Status = "off"
 		case run != "":
 			j.Status, j.Progress = run, prog
-		case !e.wanted(states[e.ID]) && len(wins) == 0:
-			j.Status = "pick"
 		case !e.wanted(states[e.ID]):
-			j.Status = "ok"
+			j.Status = "pick"
 		case st.Error != "":
 			j.Status = "failed"
 		case st.Version == "" && j.Downloads:

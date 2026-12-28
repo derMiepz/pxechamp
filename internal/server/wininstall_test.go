@@ -14,8 +14,8 @@ import (
 	"testing"
 )
 
-// TestQuickWindows: Windows Setup of a machine offers its disks, gets the answer file once, and the new Windows reports.
-func TestQuickWindows(t *testing.T) {
+// TestUnattended: Windows Setup of a machine offers its disks, gets the answer file once, and the new Windows reports.
+func TestUnattended(t *testing.T) {
 	ts, _ := withWindows(t, true)
 	sources := filepath.Join(ts.app.about.Data, "entries", server2025, "26100.1/sources")
 	os.Remove(filepath.Join(sources, "install.esd"))
@@ -25,9 +25,9 @@ func TestQuickWindows(t *testing.T) {
 	ts.app.syncShare()
 	c := ts.loggedIn(t)
 	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
-	const quick = "quick-install/" + server2025
+	const alone = server2025 + "/unattended"
 	menu := ts.menu(t)
-	for _, want := range []string{"item quick-install Quick install", "\n:quick-install\nset target " + quick + "\n", "\n:" + quick + "\n", "/quick/winpeshl.ini winpeshl.ini", "/quick/pxechamp.cmd pxechamp.cmd", "/"+server2025+"/winpeshl.ini winpeshl.ini", "\n:" + server2025 + "\n"} {
+	for _, want := range []string{"item " + server2025 + " Windows Server 2025 26100.1 ${} >\n", "item " + server2025 + "/setup Setup\nitem " + alone + " Unattended\n", "choose --default " + server2025 + "/setup ", "\n:" + alone + "\n", "/" + alone + "/winpeshl.ini winpeshl.ini", "/" + server2025 + "/winpeshl.ini winpeshl.ini"} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("the menu lacks %q:\n%s", want, menu)
 		}
@@ -35,25 +35,31 @@ func TestQuickWindows(t *testing.T) {
 	if ini, _ := io.ReadAll(must(windowsFS{app: ts.app, id: share2025}.Open("winpeshl.ini"))); strings.Contains(string(ini), "pxechamp-screen") {
 		t.Errorf("the normal entry: %s", ini)
 	}
-	if ini, _ := io.ReadAll(must(windowsFS{app: ts.app, id: share2025}.Open("quick/winpeshl.ini"))); !strings.Contains(string(ini), "pxechamp-screen.exe, setup \\\\") {
-		t.Errorf("Quick install: %s", ini)
+	if ini, _ := io.ReadAll(must(windowsFS{app: ts.app, id: share2025}.Open(unattended + "/winpeshl.ini"))); !strings.Contains(string(ini), "pxechamp-screen.exe, setup \\\\") {
+		t.Errorf("Unattended: %s", ini)
 	}
-	ts.want(t, c, "GET", "/files/"+server2025+"/quick/winpeshl.ini", "", 200, "pxechamp-screen.exe, setup")
-	ts.want(t, c, "GET", "/files/"+server2025+"/quick/pxechamp.cmd", "", 200, "pxechamp-screen.exe ask")
-	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"variants":[{"id":"`+quick+`","label":"Windows Server 2025","arch":["bios","efi"]}]`)
-	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"quick-install/linux"}`, 400, "not downloaded")
-	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+quick+`"}`, 204, "")
-	if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+quick+"\n") || !strings.Contains(got, "set watch 1\n") {
+	ts.want(t, c, "GET", "/files/"+server2025+"/unattended/winpeshl.ini", "", 200, "pxechamp-screen.exe, setup")
+	ts.want(t, c, "GET", "/files/"+server2025+"/unattended/pxechamp.cmd", "", 200, "pxechamp-screen.exe ask")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"variants":[{"id":"`+server2025+`/setup","label":"Setup"},{"id":"`+alone+`","label":"Unattended"}]`)
+	// the plain id is the setup, also as a next boot that an older version has saved
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+server2025+`"}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"next":{"id":"`+server2025+`/setup","label":"Windows Server 2025","variant":"Setup","problem":""}`)
+	if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+server2025+"/setup\n") {
+		t.Errorf("next boot of the plain id: %s", got)
+	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"label":"Windows Server 2025 26100.1 · Setup"`)
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+alone+`"}`, 204, "")
+	if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+alone+"\n") || !strings.Contains(got, "set watch 1\n") {
 		t.Errorf("next boot: %s", got)
 	}
-	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"label":"Quick install · Windows Server 2025"`)
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"label":"Windows Server 2025 26100.1 · Unattended"`)
 	program := ts.get(t, "/client/watcher?windows&mac="+mac1)
 	_, config, _ := strings.Cut(program[len(program)-watcherConfig:], " ")
 	boot, _, _ := strings.Cut(config, " ")
 	hello := func(boot string) string {
 		return ts.machine(t, testToken, url.Values{"new": {"1"}, "boot": {boot}, "firmware": {"uefi"}, "disks": {hex.EncodeToString([]byte("Disk 0|64000000000|QEMU|1\n"))}})
 	}
-	if got := hello("abc"); !strings.Contains(got, "has not started Quick install") {
+	if got := hello("abc"); !strings.Contains(got, "has not started Windows Unattended") {
 		t.Errorf("a wrong token: %q", got)
 	}
 	hello(boot)

@@ -38,13 +38,13 @@ let shown = 0; // the one that is shown: an answer that comes after a newer one 
 // the MACs of the machines that were seen here while Quick install ran: only their end is news
 const installing = new Set();
 function tellInstalled({ mac, name, install }) {
-	if (['keyboard', 'answered', 'started', 'loading', 'writing'].includes(install?.state)) return installing.add(mac);
+	if (['keyboard', 'answered', 'started', 'loading', 'writing', 'finishing'].includes(install?.state)) return installing.add(mac);
 	const path = `/clients/${mac}`;
 	if (!installing.delete(mac) || page.url.pathname === path) return; // its own page shows the end
 	const action = { label: 'Open', onClick: () => goto(path) };
 	if (install?.state === 'done') toast.success(`${name || install.hostname} is installed`, { description: install.system, action });
 	else if (install?.state === 'failed')
-		toast.error(`${name || install.hostname}: Quick install failed`, { description: install.text?.split('\n')[0], action, duration: Infinity, closeButton: true });
+		toast.error(`${name || install.hostname}: ${install.unattended ? 'Unattended' : 'Quick install'} failed`, { description: install.text?.split('\n')[0], action, duration: Infinity, closeButton: true });
 }
 
 async function loadClients() {

@@ -60,7 +60,7 @@
 
 <ConfirmDialog bind:open={asking} title="Reboot {name}?" confirm="Reboot" keep="Cancel" Icon={RotateIcon} onconfirm={reboot} onCloseAutoFocus={(ev) => back() && ev.preventDefault()}>
 	{#if writes}
-		<strong class="text-destructive block pb-2">Quick install is writing to its disk right now. Nothing on that disk will start after this.</strong>
+		<strong class="text-destructive block pb-2">{c.install?.unattended ? 'Windows Setup' : 'Quick install'} is writing to its disk right now. Nothing on that disk will start after this.</strong>
 	{/if}
 	{c.last?.label ?? 'A Linux'} runs there. What is not saved is lost, and an installation breaks off.
 	After that {c.next ? `${c.next.label} starts` : 'the boot menu waits for you'}{c.arch === 'bios' ? ', unless the machine starts from its disk first' : ''}.

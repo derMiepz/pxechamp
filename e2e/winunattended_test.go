@@ -7,14 +7,15 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-// TestWindowsQuick installs Windows 11 Pro and Windows Server 2025 from the web UI, without a key at the machine, until
+// TestWindowsUnattended installs Windows 11 Pro and Windows Server 2025 from the web UI, without a key at the machine, until
 // the new Windows says that it is there. Then it looks for the password on the disk.
-func TestWindowsQuick(t *testing.T) {
+func TestWindowsUnattended(t *testing.T) {
 	for _, c := range []struct {
 		name, version, image, user string
 		uefi, drivers              bool
@@ -39,7 +40,7 @@ func TestWindowsQuick(t *testing.T) {
 			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, hardware(t)...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
-			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"quick-install/`+id+`"}`)
+			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`/unattended"}`)
 			n.monitor(t, vm, "system_reset")
 			t.Cleanup(func() {
 				t.Log(logs.tail(40, func(l string) bool {
@@ -78,6 +79,63 @@ func TestWindowsQuick(t *testing.T) {
 			t.Logf("%v\n%s", err, out)
 			if s := string(out); strings.Contains(s, "FOUND") || strings.Contains(s, "LEFT") || !strings.Contains(s, "files looked at") {
 				t.Error("the password is still on the disk")
+			}
+		})
+	}
+}
+
+// TestWindowsChoices starts Setup and Unattended in the submenu of a Windows and as the next boot. The plain id is Setup.
+func TestWindowsChoices(t *testing.T) {
+	n, logs := newWindows(t, server2025)
+	id, _, _ := strings.Cut(server2025, "/")
+	for _, arch := range []string{"uefi", "bios"} {
+		t.Run(arch, func(t *testing.T) {
+			vm, ip := n.clientHW(t, arch == "uefi", 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, n.sataDisk(t)...)...)
+			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
+			menu, share := fetched(ip, "/client/next", "200"), func(l string) bool {
+				return strings.Contains(l, `msg="windows share"`) && field(l, "client") == ip
+			}
+			run := regexp.MustCompile(`"id":"\w+"`)
+			last := ""
+			for i, c := range []struct{ next, keys, label string }{
+				{"", "ret", "Setup"}, {"", "down ret", "Unattended"}, {id, "", "Setup"}, {id + "/setup", "", "Setup"}, {id + "/unattended", "", "Unattended"},
+			} {
+				if i > 0 {
+					n.monitor(t, vm, "system_reset")
+				}
+				logs.waitN(t, "menu", logs.count(menu)+1, 180*time.Second, menu)
+				if c.next != "" {
+					n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+c.next+`"}`)
+					before := logs.count(menu)
+					n.monitor(t, vm, "system_reset")
+					logs.waitN(t, "menu again", before+1, 180*time.Second, menu)
+				} else {
+					time.Sleep(2 * time.Second)
+					items := menuItems(get(t, "/boot.ipxe"), map[string]string{"uefi": "efi", "bios": "pcbios"}[arch])
+					n.sendkeys(t, vm, append(slices.Repeat([]string{"down"}, slices.Index(items, id)-slices.Index(items, "local")), "ret")...)
+					time.Sleep(2 * time.Second)
+					t.Log(n.screendump(t, vm, vm+"-submenu"))
+					n.sendkeys(t, vm, strings.Fields(c.keys)...)
+				}
+				shares := logs.count(share)
+				if c.label == "Setup" {
+					logs.waitN(t, "connection to the share", shares+1, 6*time.Minute, share)
+					n.waitScreen(t, vm, 180*time.Second, setupShown)
+				} else {
+					for start := time.Now(); ; time.Sleep(2 * time.Second) {
+						if s := n.api(t, "GET", "/install/"+mac, ""); strings.Contains(s, `"state":"waiting"`) && run.FindString(s) != last {
+							last = run.FindString(s)
+							break
+						}
+						if time.Since(start) > 6*time.Minute {
+							t.Fatalf("not waiting: %s", n.screendump(t, vm, vm+"-failed"))
+						}
+					}
+				}
+				if s := n.api(t, "GET", "/v1/machines", ""); !strings.Contains(s, " · "+c.label+`","at"`) {
+					t.Errorf("%q %s: %s", c.next, c.label, s)
+				}
+				t.Logf("%q %s: %s", c.next, c.label, n.screendump(t, vm, fmt.Sprintf("%s-%d", vm, i)))
 			}
 		})
 	}

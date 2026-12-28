@@ -5,7 +5,7 @@
   Licence: GPL version 2 or later (`wimboot.LICENSE.txt`). Its source is the tag
   [v2.9.0](https://github.com/ipxe/wimboot/tree/v2.9.0) of that repository.
 - `winpeshl.ini` and `pxechamp.cmd` are ours: they start setup from the share.
-- `unattend.xml` is ours, too: the answer file of Quick install. `zones` has the time zones of Windows by their usual names,
+- `unattend.xml` is ours, too: the answer file of Windows Unattended. `zones` has the time zones of Windows by their usual names,
   made from [windowsZones.xml](https://github.com/unicode-org/cldr/blob/release-48/common/supplemental/windowsZones.xml) of the Unicode CLDR.
 - `microsoft-root-2011.pem` is the "Microsoft Root Certificate Authority 2011" from
   [Microsoft](https://www.microsoft.com/pki/certs/), SHA-256 fingerprint
