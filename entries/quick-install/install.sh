@@ -636,10 +636,11 @@ set_order() {
 }
 
 # finish: the new system is on the disk
+ran= # the names of the post-install scripts whose report will come
 finish() {
 	set_order # when that fails, the system starts all the same
 	sync
-	server "state=done&percent=100${hint:+&network=late}" >/dev/null
+	server "state=done&percent=100${hint:+&network=late}${ran:+&scripts=$ran}" >/dev/null
 	took=$(($(cut -d. -f1 /proc/uptime) - started))
 	clear
 	if [ -z "$wait" ]; then
@@ -814,18 +815,38 @@ mkdir -p /mnt/etc/issue.d
 printf 'IP: \\4\n\n' >/mnt/etc/issue.d/pxechamp.issue
 [ -z "$label" ] || setfattr -n security.selinux -v system_u:object_r:etc_t:s0 /mnt/etc/issue.d /mnt/etc/issue.d/pxechamp.issue
 # variables for the post-install scripts: cloud-init-main.service runs them, in older versions
-# cloud-final.service, which removes the file, so nothing of it stays
+# cloud-final.service. That one removes the folder, so nothing of it stays, and starts the report from /run:
+# it waits for the end of cloud-init and tells PXEChamp once, with the output only when something failed
 if [ "$scripts" ]; then
 	env=/mnt/etc/systemd/system/cloud-.service.d
 	[ -e /mnt/usr/bin/apt ] && manager=apt || manager=dnf
 	mkdir -p $env
+	{
+		echo "url=${url%/files/*}/client/report token=$token"
+		cat <<'END'
+umask 077
+mkdir -p /run/pxechamp && cd /run/pxechamp || exit
+send() { # SECONDS
+	cat /run/cloud-init/result.json >result 2>/dev/null && state=done || state=restarted
+	grep -qF '"errors": []' result && : >output || tail -c 32768 /var/log/cloud-init-output.log >output
+	curl -sf -m "$1" -o /dev/null -d "token=$token&state=$state" --data-urlencode result@result --data-urlencode output@output "$url"
+	case $? in 0 | 22) ;; *) return 1 ;; esac # 22: it wants no report
+}
+pause() { sleep "$1" & wait $!; }  # so that the trap does not wait
+trap 'send 5; exit' TERM # a script restarts the machine
+until [ -e /run/cloud-init/result.json ]; do pause 2; done
+for _ in $(seq 60); do ! send 20 || break; pause 60; done
+cd / && rm -r /run/pxechamp /run/pxechamp-report
+END
+	} >$env/report
+	ran=$(echo "$scripts" | cut -d ' ' -f 2- | hex)
 	cat >$env/pxechamp.conf <<END
 [Service]
 Environment=DISTRO=${image%%-*} DISTRO_VERSION=${image#*-} PKG_MANAGER=$manager
 Environment=INSTALL_USER=$user INSTALL_HOSTNAME=$hostname PXECHAMP_URL=${url%/files/*}
-ExecStartPre=-/bin/sh -c '[ %n != cloud-final.service ] || rm -r ${env#/mnt}'
+ExecStartPre=-/bin/sh -c '[ %n != cloud-final.service ] || { cp ${env#/mnt}/report /run/pxechamp-report; rm -r ${env#/mnt}; systemd-run --no-block --collect --unit=pxechamp-report -p After=network-online.target /bin/sh /run/pxechamp-report; }'
 END
-	[ -z "$label" ] || setfattr -n security.selinux -v system_u:object_r:systemd_unit_file_t:s0 $env $env/pxechamp.conf
+	[ -z "$label" ] || setfattr -n security.selinux -v system_u:object_r:systemd_unit_file_t:s0 $env $env/*
 fi
 umount /mnt || fail "Unmounting $root failed."
 finish

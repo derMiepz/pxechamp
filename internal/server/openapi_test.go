@@ -91,6 +91,7 @@ var notPublic = map[string]string{
 	"GET /client/linux":                      "for machines that boot, without a login",
 	"GET /client/timezone":                   "for machines that boot, without a login",
 	"POST /client/install":                   "for machines that boot, without a login",
+	"POST /client/report":                    "for machines that boot, without a login",
 	"POST /client/hwtest":                    "for machines that boot, without a login",
 	"POST /client/hardware":                  "for machines that boot, without a login",
 	"POST /client/key":                       "for machines that boot, without a login",

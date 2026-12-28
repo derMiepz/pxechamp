@@ -31,6 +31,10 @@ type bootedImage struct {
 type installedOS struct {
 	System, Hostname string
 	At               int64
+
+	Scripts []string      `json:",omitempty"` // the names of the post-install scripts
+	Token   string        `json:",omitempty"` // the hash of that for their report, "" = it has come
+	Report  *scriptReport `json:",omitempty"`
 }
 
 const (
@@ -59,6 +63,8 @@ type installedJSON struct {
 	System   string     `json:"system"`
 	Hostname string     `json:"hostname"`
 	At       *time.Time `json:"at"`
+
+	Scripts *scriptsJSON `json:"scripts"` // null = it has none
 }
 
 type hardwareJSON struct {
@@ -83,7 +89,7 @@ func (app *webApp) handleClientDetails(w http.ResponseWriter, r *http.Request) {
 	}
 	d := detailsJSON{Boots: boots, HWTests: []*hwTest{}}
 	if i := c.Installed; i != nil {
-		d.Installed = &installedJSON{i.System, i.Hostname, unixTime(i.At)}
+		d.Installed = &installedJSON{i.System, i.Hostname, unixTime(i.At), i.scripts()}
 	}
 	if h := c.Hardware; h != nil {
 		d.Hardware = &hardwareJSON{unixTime(h.At), h.Rows}

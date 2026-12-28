@@ -87,7 +87,7 @@ func fakeProfile(now time.Time) profile {
 	ago := func(days int) int64 { return now.AddDate(0, 0, -days).Unix() }
 	return profile{
 		Boots:     []bootedImage{{"Quick install", "installed", ago(3)}, {"Debian Trixie 13.8 · Rescue mode", "loaded", ago(9)}, {clonezilla, "broken", ago(30)}},
-		Installed: &installedOS{"Debian 13", "nas", ago(3)},
+		Installed: &installedOS{System: "Debian 13", Hostname: "nas", At: ago(3)},
 		Hardware: &hardware{ago(1), []hardwareRow{{"CPU", "Intel(R) Xeon(R) E-2224 CPU @ 3.40GHz, 4 cores, 4 threads"}, {"RAM", "32 GB, 2 of 4 slots used"},
 			{"RAM slots", "PROC 1 DIMM 1: 16 GB DDR4 2666 MT/s, HPE 879507-B21"}, {"RAM slots", "PROC 1 DIMM 2: empty"}, {"RAM slots", "PROC 1 DIMM 3: 16 GB DDR4 2666 MT/s, HPE 879507-B21"}, {"RAM slots", "PROC 1 DIMM 4: empty"},
 			{"Disks", "nvme0n1: 1.0 TB Samsung SSD 980 1TB"}, {"Disks", "sda: 4.0 TB WDC WD40EFRX-68N32N0, hard disk"}, {"Graphics", "Matrox Electronics Systems Ltd. MGA G200eH3"},

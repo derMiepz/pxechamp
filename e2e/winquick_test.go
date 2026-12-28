@@ -38,10 +38,14 @@ func TestWindowsQuick(t *testing.T) {
 			id, _, _ := strings.Cut(c.version, "/")
 			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, hardware(t)...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
-			logs.wait(t, "splash", 180*time.Second, fetched(ip, "/splash.png", "200"))
+			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
 			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"quick-install/`+id+`"}`)
 			n.monitor(t, vm, "system_reset")
-			t.Cleanup(func() { t.Log(logs.tail(20, func(l string) bool { return strings.Contains(l, "quick install") })) })
+			t.Cleanup(func() {
+				t.Log(logs.tail(40, func(l string) bool {
+					return strings.Contains(l, "quick install") || strings.Contains(l, "path=/client/")
+				}))
+			})
 			offer := n.installState(t, vm, mac, "waiting", 6*time.Minute)
 			t.Log(n.screendump(t, vm, vm+"-asks"))
 			image := regexp.MustCompile(`"id":"(` + c.image + `[^"]*)"`).FindStringSubmatch(offer)

@@ -679,10 +679,10 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("new") != "" {
 		app.clients.installerCame(mac)
 	}
-	done, system, hostname := "", "", "" // the MAC, at the end
+	done, system := "", installedOS{} // the MAC, at the end
 	defer func() {
 		if done != "" { // after the other lock
-			app.clients.installed(done, system, hostname, r.PostFormValue("network") == "late")
+			app.clients.installed(done, system, r.PostFormValue("network") == "late")
 		}
 	}()
 	l.mu.Lock()
@@ -781,7 +781,10 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {
 			i.secret = ""
-			done, system, hostname = i.offer.MAC, plainText(i.offer.system(i.image).Label, 64), plainText(s.Hostname, 64)
+			done, system = i.offer.MAC, installedOS{System: plainText(i.offer.system(i.image).Label, 64), Hostname: plainText(s.Hostname, 64)}
+			for name := range strings.Lines(fromHex(r, "scripts")) {
+				system.Scripts, system.Token = append(system.Scripts, plainText(name, 64)), sha(token)
+			}
 		}
 		if state == "done" && i.offer.Windows == nil && i.offer.system(i.image).ID != "" {
 			if err := setSetting(app.db, "installed_last", i.image); err != nil {
