@@ -180,6 +180,7 @@ func (s *isos) scan(look bool) {
 	}
 	s.mu.Unlock()
 	for _, f := range gone {
+		os.Remove(ramFile(filepath.Join(s.dir, f.Name)))
 		slog.Info("iso", "file", f.Name, "is", "gone")
 		s.upd.take(f.ID) // its row stays: the settings are back when the file is
 	}
@@ -205,6 +206,9 @@ func (s *isos) known(f *isoFile) *isoInfo {
 		json.Unmarshal([]byte(text), info) != nil {
 		return nil
 	}
+	if _, err := os.Stat(ramFile(filepath.Join(s.dir, f.Name))); info.FreeBSD && info.starts() && err != nil {
+		return nil // somebody has deleted it
+	}
 	return info
 }
 
@@ -220,6 +224,10 @@ func (s *isos) look(f *isoFile) *isoInfo {
 	defer r.Close()
 	start := time.Now()
 	info := inspectISO(r, f.Name)
+	os.Remove(ramFile(r.Name())) // of the ISO that had this name before
+	if info.FreeBSD {
+		info.toRAM(r.Name(), f.size)
+	}
 	slog.Info("iso", "file", f.Name, "name", info.Name, "rule", info.Rule, "says", info.verdict(), "took", time.Since(start).Round(time.Millisecond))
 	b, _ := json.Marshal(info)
 	if _, err := s.db.Exec(`INSERT OR REPLACE INTO isos (file, size, mtime, build, info) VALUES (?, ?, ?, ?, ?)`, f.Name, f.size, f.mtime, isoBuild(), string(b)); err != nil {
@@ -257,6 +265,9 @@ func (s *isos) entry(f *isoFile) *Entry {
 	}
 	if f.info.CD != nil {
 		e.Category, e.Tags, e.Screen, e.Script = "tools", nil, "no", f.info.CD.script()
+	}
+	if f.info.FreeBSD { // console: see entries/freebsd
+		e.Tags, e.Screen, e.Script = []string{"bsd"}, "no", "console ||\nsanboot {{.URL}}/"+isoImage+" || goto failed\n"
 	}
 	if f.info.ESXi {
 		e.Category, e.Tags, e.Screen, e.Script = "install", []string{"server"}, "no", esxiScript(f.info.CD)
@@ -304,6 +315,7 @@ func (s *isos) remove(f *isoFile) error {
 	if err := os.Remove(filepath.Join(s.dir, f.Name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	os.Remove(ramFile(filepath.Join(s.dir, f.Name)))
 	s.mu.Lock()
 	delete(s.files, f.Name)
 	s.mu.Unlock()
@@ -417,5 +429,10 @@ func (f *isoFile) medium(path string) (fs.FS, error) {
 		return nil, err
 	}
 	_, image, _ := readCD(file, f.size)
+	if ram, err := os.Open(ramFile(path)); err == nil {
+		if st, err := ram.Stat(); err == nil {
+			image = io.NewSectionReader(ram, 0, st.Size())
+		}
+	}
 	return mediumFS{img, file, image}, nil
 }
