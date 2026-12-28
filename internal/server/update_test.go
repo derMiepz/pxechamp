@@ -112,6 +112,7 @@ func newTestUpstream(t *testing.T) *testUpstream {
 			http.NotFound(w, r)
 			return
 		}
+		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.Write(b)
 	}))
 	t.Cleanup(u.Close)
@@ -528,6 +529,9 @@ func TestDownloadResume(t *testing.T) {
 				a := c.answers[min(len(ranges), len(c.answers)-1)]
 				from, _, _ := strings.Cut(strings.TrimPrefix(r.Header.Get("Range"), "bytes="), "-")
 				ranges = append(ranges, cmp.Or(from, "0"))
+				if enc := r.Header.Get("Accept-Encoding"); enc != "identity" { // packed, an answer has no size
+					t.Errorf("asked for %q", enc)
+				}
 				if a.status != 0 {
 					w.WriteHeader(a.status)
 					return

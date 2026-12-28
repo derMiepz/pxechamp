@@ -105,6 +105,13 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 				continue
 			}
 		}
+		to := out
+		if e.Variants != "" {
+			to = filepath.Join(out, f.Variant)
+		}
+		if splits(e, f) {
+			f.split = &isoSplit{dir: dst + ".files", to: func(name string) string { return extractTo(name, to, e.Extract, e.Rename) }}
+		}
 		if err := download(ctx, f, dst, need, func(phase string, done, size int64) {
 			got = before + done
 			if e.systems() {
@@ -152,11 +159,11 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 			}
 			continue
 		}
-		to := out
-		if e.Variants != "" {
-			to = filepath.Join(out, f.Variant)
-		}
-		if err := unpackAlone(ctx, prog, func() error {
+		if f.split != nil && f.split.on {
+			if err := f.split.place(); err != nil {
+				return res, fmt.Errorf("extract %s: %w", f.Name, err)
+			}
+		} else if err := unpackAlone(ctx, prog, func() error {
 			if i == len(r.Files)-1 { // before that the download goes on
 				prog("extracting", 0, 0)
 			}
@@ -202,6 +209,9 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 		if err := os.WriteFile(filepath.Join(out, cmdlineFile), []byte(r.Cmdline), 0o644); err != nil {
 			return res, err
 		}
+	}
+	if err := ctx.Err(); err != nil { // stopped after the last byte
+		return res, err
 	}
 	if err := syncTree(out); err != nil {
 		return res, err
@@ -491,6 +501,9 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 		return err
 	}
 	defer out.Close()
+	if f.split != nil {
+		defer f.split.close()
+	}
 	check := func() error {
 		if h != nil {
 			if got := hex.EncodeToString(h.Sum(nil)); got != want {
@@ -510,7 +523,7 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 		}
 		return nil
 	}
-	t := &transfer{url: f.URL, shown: hideLogin(f.URL), out: out, h: h, need: need, report: func(done, total int64) { prog("downloading", done, total) }}
+	t := &transfer{url: f.URL, shown: hideLogin(f.URL), out: out, split: f.split, h: h, need: need, report: func(done, total int64) { prog("downloading", done, total) }}
 	for again := false; ; again = true {
 		if err := t.run(ctx); err != nil {
 			return err
@@ -589,7 +602,8 @@ type transfer struct {
 	begin       func(*http.Response) error // looks at each answer that starts at 0, may be nil
 	look        func() error               // looks at the first lookSize bytes, may be nil
 	out         *os.File
-	h           hash.Hash // of what is in out, or nil
+	split       *isoSplit // takes over from out once it can, or nil
+	h           hash.Hash // of what has loaded, or nil
 	done, total int64     // total is -1 when unknown
 	same        string    // tells that the server still has the file out is from, see validator
 	resumed     bool      // out is from more than one answer
@@ -652,6 +666,7 @@ func (t *transfer) get(ctx context.Context) (again bool, err error) {
 		return false, err
 	}
 	req.Header.Set("User-Agent", "pxechamp")
+	req.Header.Set("Accept-Encoding", "identity") // AlmaLinux packs its ISOs else, and does not say their size then
 	if t.same != "" {
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", t.done))
 		req.Header.Set("If-Range", t.same)
@@ -720,6 +735,11 @@ func (t *transfer) restart() error {
 	if t.h != nil {
 		t.h.Reset()
 	}
+	if t.split != nil {
+		if err := t.split.reset(); err != nil {
+			return err
+		}
+	}
 	if _, err := t.out.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
@@ -727,7 +747,11 @@ func (t *transfer) restart() error {
 }
 
 func (t *transfer) Write(b []byte) (int, error) {
-	n, err := t.out.Write(b)
+	var out io.Writer = t.out
+	if t.split != nil && t.split.on {
+		out = t.split
+	}
+	n, err := out.Write(b)
 	if t.h != nil {
 		t.h.Write(b[:n])
 	}
@@ -738,6 +762,11 @@ func (t *transfer) Write(b []byte) (int, error) {
 		t.look = nil
 		if err := look(); err != nil {
 			return n, refused{err}
+		}
+	}
+	if t.split != nil && err == nil {
+		if err := t.split.look(t.out, t.done, t.total); err != nil {
+			return n, err
 		}
 	}
 	if time.Since(t.last) > reportEvery {

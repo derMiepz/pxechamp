@@ -184,7 +184,7 @@ func bothOrders(n uint32) []byte {
 	return binary.BigEndian.AppendUint32(binary.LittleEndian.AppendUint32(nil, n), n)
 }
 
-func readISOEntry(f *os.File, at int64) (isoEntry, error) {
+func readISOEntry(f io.ReaderAt, at int64) (isoEntry, error) {
 	b := make([]byte, 26)
 	_, err := f.ReadAt(b, at)
 	return isoEntry{at: at, sector: binary.LittleEndian.Uint32(b[2:]), bytes: binary.LittleEndian.Uint32(b[10:]), dir: b[25]&2 != 0}, err

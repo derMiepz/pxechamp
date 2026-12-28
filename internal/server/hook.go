@@ -144,7 +144,8 @@ type File struct {
 	Member    string `json:"member"`  // the file is a Debian package: only what this pattern finds in it is kept, as Name
 	Variant   string `json:"variant"` // the boot variant this is, for entries with variants
 	keys      openpgp.EntityList
-	signed    bool // by the maker: the file or its checksum
+	signed    bool      // by the maker: the file or its checksum
+	split     *isoSplit // writes the files of the ISO instead of the ISO, may be nil
 }
 
 var versionRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+~-]*$`)
