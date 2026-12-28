@@ -62,9 +62,10 @@ func (app *webApp) quickTarget(id, arch string) (t target, ok bool) {
 	return t, ok
 }
 
-// quickFile: Quick install starts a Windows with two other files of ours, see windowsFS.
+// quickFile: Quick install starts a Windows with two other files of ours, see windowsFS. They have the same names in a
+// folder: with UEFI wimboot takes the name of a file from its URL.
 func quickFile(s string) string {
-	return strings.NewReplacer("/winpeshl.ini", "/quick.ini", "/pxechamp.cmd", "/quick.cmd").Replace(s)
+	return strings.NewReplacer("/winpeshl.ini", "/quick/winpeshl.ini", "/pxechamp.cmd", "/quick/pxechamp.cmd").Replace(s)
 }
 
 // quickSections returns the lines of the submenu of Quick install, and the sections that they start. linux: the script of
