@@ -14,8 +14,8 @@ The machine needs 2 GB of RAM. AlmaLinux 10 and Rocky Linux 10 also need a CPU f
 
 ## Home Assistant OS
 
-An image of its own: add it under **Images** and pick **Home Assistant OS** in the boot menu. It only asks for the disk and
-takes about a minute. When the machine has restarted, open `http://homeassistant.local`.
+An image of its own: add it under **Images** and pick **Home Assistant OS** in the boot menu. It only asks for the disk, on
+the tab **Screen** or at the machine, and takes about a minute. When the machine has restarted, open `http://homeassistant.local`.
 
 It needs UEFI, and Secure Boot turned off.
 

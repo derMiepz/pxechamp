@@ -2,6 +2,8 @@
 import { GREY, WHITE, paint } from './shell.js';
 import { startSystem } from './systems.js';
 
+const home = (i) => i.offer.systems[0]?.whole; // Home Assistant OS
+
 const MENU = 84, LINES = 37, TEAL = '0;38;2;0;170;170', MARKED = '0;38;2;26;20;8;48;2;232;176;32';
 const now = () => new Date().toISOString();
 const words = 'apple bird boat bread bush cake chip cloud crab fern flag fog frog juice kiwi lake leaf moon pen plum rice rose ruby snow'.split(' ');
@@ -196,8 +198,8 @@ export class Machine {
 	// --- Quick install ---
 	offerInstall() {
 		const q = this.server.entry('quick-install'), d = this.server.defaults;
-		const home = this.last.label === 'Home Assistant OS' && { id: 'homeassistant', label: 'Home Assistant OS', whole: true };
-		const systems = home ? [home] : q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
+		const own = this.last.label === 'Home Assistant OS' && { id: 'homeassistant', label: 'Home Assistant OS', whole: true };
+		const systems = own ? [own] : q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
 		const image = systems[0]?.id ?? '';
 		Object.assign((this.install ??= { began: Date.now() }), { id: password(), state: 'waiting', percent: 0, proposed: `${image.split('-')[0]}-${Math.random().toString(16).slice(2, 6)}` });
 		this.install.offer = { machine: this.model, mac: this.mac, image, address: this.ip + '/24', gateway: '192.0.2.1', dns: '192.0.2.1', systems, disks: this.drives ?? [{ name: 'sda', size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }],
@@ -223,7 +225,7 @@ export class Machine {
 			i.took = Math.round((Date.now() - began) / 1000);
 			this.last.result = 'installed';
 			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now(), scripts: rest.scripts?.length ? { state: 'ok', failed: [] } : null };
-			for (i.left = 3; i.left; i.left--) {
+			for (i.left = home(i) ? 10 : 3; i.left; i.left--) {
 				to('done', 100);
 				await sleep(1000);
 			}

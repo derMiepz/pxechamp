@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, installStates, networkLate, scriptTypes } from '#lib/format.js';
+	import { NETWORK_FIRST, atScreen, installStates, networkLate, scriptTypes } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
@@ -104,7 +104,7 @@
 		seen = JSON.stringify(o.disks);
 	}
 
-	const phase = $derived(c.install ? (c.install.state === 'starting' ? 'starting' : 'there') : '');
+	const phase = $derived(c.install && !atScreen(c) ? (c.install.state === 'starting' ? 'starting' : 'there') : '');
 
 	// it is not on the machine any more: an end stays to be read, and what was typed stays in form
 	function lost() {

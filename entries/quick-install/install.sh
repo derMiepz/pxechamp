@@ -164,7 +164,7 @@ dmesg -n 1 # nothing of the kernel in the pages
 clear
 table=$(disks)
 until saved=$(server "new=1&mac=$mac&machine=$(machine)&image=$(arg install.image)&address=$now&gateway=$gateway&dns=$dns&keymaps=$(ls /keymaps)&zones=$(cat /zones)&disks=$(offer "$table")") && [ "$saved" ]; do
-	echo "Quick install: no answer from ${url%/files/*}, trying again"
+	echo "No answer from ${url%/files/*}, trying again"
 	sleep 3
 done
 systems=$(get "$saved" system) # lines ID|NAME, those that are picked in the web UI and downloaded
@@ -243,7 +243,7 @@ row() { # ID LABEL VALUE
 show_password() { case $secret in random) echo "$password" ;; saved) echo "saved in the web UI" ;; *) echo "as typed" ;; esac; }
 paint() {
 	n=5
-	row system System "$name"
+	[ "$whole" ] || row system System "$name" # it is an image of its own
 	if [ "$disk" ]; then row disk Disk "$(about "$line")"
 	elif [ "$table" ]; then row disk Disk "Pick one of $(echo "$table" | wc -l)"
 	else row disk Disk "None that Linux sees"; fi
@@ -293,7 +293,8 @@ side() {
 draw() {
 	clear
 	printf '\033[?25l'
-	box --width $((left - 1)) "$(bold "PXEChamp Quick install")" "$name, IP $IPV4ADDR"
+	if [ "$whole" ]; then box --width $((left - 1)) "$(bold "$name")" "IP $IPV4ADDR"
+	else box --width $((left - 1)) "$(bold "PXEChamp Quick install")" "$name, IP $IPV4ADDR"; fi
 	i=1
 	[ -z "$code" ] || echo "$code" | while read -r s; do
 		printf '\033[%d;%dH\033[97;40m%s\033[0m' $i $((left + 2)) "$s"
@@ -304,8 +305,7 @@ draw() {
 	fetched || fetch
 }
 order() {
-	echo "system disk"
-	[ "$whole" ] || echo "name user password keys network zone keyboard"
+	[ "$whole" ] && echo disk || echo "system disk name user password keys network zone keyboard"
 	[ "$held" ] && echo "stop install" || echo "install stop"
 }
 move() { # 1 or -1
@@ -656,9 +656,10 @@ finish() {
 	took=$(($(cut -d. -f1 /proc/uptime) - started))
 	clear
 	if [ -z "$wait" ]; then
-		box --width 76 "$name is on $disk, in $took seconds." "" "Let the machine boot from its disk." ${hint:+"$hint"}
-		for i in 3 2 1; do
-			printf '\r  It restarts in %s ' "$i"
+		page=$(get "$saved" page) # some time to read it
+		box --width 76 "$name is on $disk, in $took seconds." "" "Let the machine boot from its disk." ${page:+"Some minutes later, open $page"} ${hint:+"$hint"}
+		for i in ${page:+10 9 8 7 6 5 4} 3 2 1; do
+			printf '\r  It restarts in %2s ' "$i"
 			sleep 1
 		done
 		reboot -f

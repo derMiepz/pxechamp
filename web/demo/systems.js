@@ -198,14 +198,15 @@ class Quick extends Linux {
 		const system = o.systems.find((s) => s.id === (i.answers?.image ?? o.image))?.label ?? '';
 		if (i.state === 'waiting') {
 			const d = o.disks[0];
-			const facts = { System: system, Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}`, Name: i.proposed, User: o.image.split('-')[0], Password: o.password || 'saved in the web UI', 'SSH keys': o.defaults.key_list?.length || 'none', Network: 'DHCP', 'Time zone': 'Europe/Berlin', Keyboard: 'English (US)' };
-			const rows = [...this.box(paint(WHITE, 'PXEChamp Quick install'), `${system}, IP ${this.m.ip}`), ''];
+			const home = o.systems[0].whole;
+			const facts = home ? { Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}` } : { System: system, Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}`, Name: i.proposed, User: o.image.split('-')[0], Password: o.password || 'saved in the web UI', 'SSH keys': o.defaults.key_list?.length || 'none', Network: 'DHCP', 'Time zone': 'Europe/Berlin', Keyboard: 'English (US)' };
+			const rows = [...this.box(paint(WHITE, home ? system : 'PXEChamp Quick install'), `${home ? '' : `${system}, `}IP ${this.m.ip}`), ''];
 			for (const [k, v] of Object.entries(facts)) rows.push(`  ${k.padEnd(10)} ${paint(WHITE, v)}`);
-			rows.push('', ...['Install', 'Stop'].map((l, n) => (n === this.at ? paint(GOLD, '> ' + l) : '  ' + l)), '', '  Up and Down, Enter. Or answer in the web UI.');
+			rows.push('', ...['Install', 'Stop'].map((l, n) => (n === this.at ? paint(GOLD, '> ' + l) : '  ' + l)), '', home ? '  Up and Down, Enter' : '  Up and Down, Enter. Or answer in the web UI.');
 			return text(rows, 0, rows.length - 4 + this.at);
 		}
 		if (i.state === 'done')
-			return text([...this.box(`${system} is on ${i.answers.disk}, in ${i.took} seconds.`, '', 'Let the machine boot from its disk.'), `  It restarts in ${i.left}`], 18, 5);
+			return text([...this.box(`${system} is on ${i.answers.disk}, in ${i.took} seconds.`, '', 'Let the machine boot from its disk.', ...(o.systems[0].whole ? ['Some minutes later, open http://homeassistant.local'] : [])), `  It restarts in ${i.left}`], 18, o.systems[0].whole ? 6 : 5);
 		const rows = [...this.box(paint(WHITE, `Installing ${system}`), `${i.answers.hostname}, on ${i.answers.disk}`), ''];
 		if (i.state === 'loading' || i.state === 'writing') rows.push(bar('Loading', i.state === 'writing' ? 100 : i.percent));
 		if (i.state === 'writing') rows.push(bar(`Writing to ${i.answers.disk}`, i.percent));
@@ -217,7 +218,7 @@ class Quick extends Linux {
 		if (keys === '\x1b[A') this.at = 0;
 		else if (keys === '\x1b[B') this.at = 1;
 		else if (keys === '\r' && this.at) this.m.restart();
-		else if (keys === '\r') this.m.doInstall({ image: i.offer.image, disk: i.offer.disks[0].name, hostname: i.proposed, user: i.offer.image.split('-')[0], password: i.offer.password, address: '' });
+		else if (keys === '\r') this.m.doInstall({ image: i.offer.image, disk: i.offer.disks[0].name, hostname: i.offer.systems[0].whole ? 'homeassistant' : i.proposed, user: i.offer.image.split('-')[0], password: i.offer.password, address: '' });
 	}
 	end() {
 		this.over = true;

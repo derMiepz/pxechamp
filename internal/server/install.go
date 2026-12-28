@@ -692,7 +692,8 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		for _, s := range offer.Systems {
 			fmt.Fprintf(w, "system=%s|%s\n", s.ID, s.Label)
 			if s.Whole {
-				fmt.Fprintf(w, "whole=%s\n", s.ID)
+				fmt.Fprintf(w, "whole=%s\npage=%s\n", s.ID, s.Page)
+				code = "" // its disk is picked at its screen, not on the page of the machine
 			}
 		}
 		always := func(s installScript) bool { return s.Always }

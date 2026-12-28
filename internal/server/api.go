@@ -886,7 +886,7 @@ func (app *webApp) handleSplashGet(w http.ResponseWriter, r *http.Request) {
 	}
 	// as a machine shows it, but without the QR code: that leads to the page that asks
 	if q := r.URL.Query(); q.Has("menu") || q.Has("loading") {
-		b, err := paint(app.splashFile(name), "", q.Has("loading"))
+		b, err := paint(app.splashFile(name), "", q.Has("loading") && name != "Weeb")
 		if err != nil {
 			internal(w, err)
 			return
