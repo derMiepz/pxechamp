@@ -60,7 +60,7 @@ An EFI program needs `arch: [efi]` and `script: chain {{.URL}}/tool.efi || goto 
 ## Firmware updates
 
 Open **UEFI Shell** at the end of the page **Images** and drop the flash tool and the firmware there. Or copy them into
-`custom/uefi-shell/`, without folders and without spaces in the names. A ZIP has a button **Unpack**. Pick **UEFI Shell** in the boot menu and start the tool:
+`custom/uefi-shell/`, without folders and without spaces in the names. A `.zip`, `.tar`, `.tar.gz` or `.tgz` has a button **Unpack**. Pick **UEFI Shell** in the boot menu and start the tool:
 
 ```text
 Shell> fs0:

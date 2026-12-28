@@ -86,6 +86,7 @@ export const LATE = 5 * 60_000;
 // screen, and nothing calls it Quick install
 const home = 'Home Assistant OS';
 export const atScreen = (c) => [c.last?.label, c.install?.system].includes(home); // also after its restart
+export const noQuick = (c) => atScreen(c) || c.last?.label === 'Hardware scan'; // no tab for it
 export const installName = (c) => (atScreen(c) ? home : 'Quick install');
 
 // Quick install is through, and the firmware starts the disk first

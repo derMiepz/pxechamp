@@ -79,6 +79,7 @@ function resolve(picked) {
   const kernel = semver.sort(builds).reverse().find(b => Object.values(parts).every(p => udebs[p + "-" + b]));
   if (!kernel) throw new Error("trixie-backports has no kernel with all its drivers");
   dates.push(kernel);
+  newestDate = newestDate || kernel.split("+")[0]; // without a system: entries/hwinfo
   for (const name in parts) files.push(Object.assign({name: name}, udebs[parts[name] + "-" + kernel]));
   files.find(f => f.name == "linux").member = "usr/lib/modules/*/vmlinuz";
 

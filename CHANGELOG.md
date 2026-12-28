@@ -14,7 +14,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
   the server paints that picture as soon as a machine loads the menu.
-- **Unpack** for a ZIP on the page of the UEFI Shell: it shows first which files come out of it.
+- **Unpack** for a ZIP or a TAR on the page of the UEFI Shell: it shows first which files come out of it. **Delete all files** empties
+  the page.
+- Windows drivers: the page says how many models a driver fits.
 - The log has a link for the first setup, so nobody has to type the setup code.
 - `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
 - The web UI says when a new version of PXEChamp is out, and upgrades it
@@ -27,6 +29,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The browser extension Dark Reader leaves the web UI alone, which has a dark mode of its own.
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them, with an example to uncomment.
 - Quick install tells what is in the machine, too: see **Hardware** on its page. Nothing needs to be installed for it.
+- New image: Hardware scan. It shows what is in the machine, on its screen and under **Hardware** on its page, and needs only 1 GB of RAM.
+  It replaces **Info only** of the hardware test.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.

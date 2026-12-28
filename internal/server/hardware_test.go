@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestHardwareReport(t *testing.T) {
@@ -43,20 +44,19 @@ func TestHardwareReport(t *testing.T) {
 	}
 }
 
-// What the script reads from a machine. "Info only" does no test.
+// What the script reads from a machine: the hardware test sends it beside the test.
 func TestHardwareInfo(t *testing.T) {
-	var got *hardware
+	sent := make(chan *hardware, 1)
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		if mac, h, _ := readHardware(string(b)); r.URL.Path == "/client/hardware" && mac == mac1 {
-			got = h
+			sent <- h
 		}
 	}))
 	defer s.Close()
 	print := func(text string) string { return "#!/bin/sh\ncat <<'END'\n" + text + "\nEND\n" }
 	files := map[string]string{
-		"../minutes":       "0",
-		"../proc/cmdline":  "ar_source=" + s.URL + "/files/hwtest hwtest.mac=" + mac1 + " hwtest.minutes=0\n",
+		"../proc/cmdline":  "ar_source=" + s.URL + "/files/hwtest hwtest.mac=" + mac1 + " hwtest.minutes=1\n",
 		"../bin/lscpu":     print("CPU(s):                 12\nModel name:            AMD Ryzen 5 3600 6-Core Processor\n  Core(s) per socket:  6\n  Socket(s):           1"),
 		"../bin/lspci":     print("00:1f.6 Ethernet controller: Intel Corporation Ethernet Connection I219-LM (rev 21)\n01:00.0 VGA compatible controller: NVIDIA Corporation TU116 [GeForce GTX 1660] (rev a1)\n02:00.0 Network controller: Intel Corporation Wi-Fi 6 AX200 (rev 1a)"),
 		"../bin/dmidecode": print("Handle 0x1\nMemory Device\n\tSize: 16 GB\n\tLocator: DIMM_A2\n\tType: DDR4\n\tSpeed: 3200 MT/s\n\tManufacturer: Kingston\n\tPart Number: KHX3200\n\nHandle 0x2\nMemory Device\n\tSize: No Module Installed\n\tLocator: DIMM_B2\n\tType: Unknown\n\nHandle 0x3\nMemory Device\n\tSize: 512 MiB\n\tLocator: DIMM_C2\n\tType: DDR4"),
@@ -67,7 +67,12 @@ func TestHardwareInfo(t *testing.T) {
 		"class/net/lo/address": "00:00:00:00:00:00\n", "class/net/eno1/address": mac1 + "\n", "class/net/eno1/device/x": "", "bus/pci/devices/0000:00:1f.6/driver": "",
 		"class/tpm/tpm0/tpm_version_major": "2\n", "firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c": "\x06\x00\x00\x00\x01",
 	}
-	out := hwtest(t, files, "", "echo it tests")
+	hwtest(t, files, "", "sleep 1; echo 'Status: PASS - please verify no corrected errors'\n")
+	var got *hardware
+	select {
+	case got = <-sent:
+	case <-time.After(20 * time.Second):
+	}
 	want := []hardwareRow{{"CPU", "AMD Ryzen 5 3600 6-Core Processor, 6 cores, 12 threads"}, {"RAM", "16.5 GB, 2 of 3 slots used"},
 		{"RAM slots", "DIMM_A2: 16 GB DDR4 3200 MT/s, Kingston KHX3200"}, {"RAM slots", "DIMM_B2: empty"}, {"RAM slots", "DIMM_C2: 512 MB DDR4"},
 		{"Disks", "nvme0n1: 1.0 TB Samsung SSD 980 1TB"}, {"Disks", "sda: 500 GB, hard disk"},
@@ -75,9 +80,6 @@ func TestHardwareInfo(t *testing.T) {
 		{"Mainboard", "ASRock B450M Pro4"}, {"BIOS", "P3.90, 2024-12-09"}, {"Secure Boot", "on"}, {"TPM", "2.0"}}
 	if got == nil || !slices.Equal(got.Rows, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
-	}
-	if !strings.Contains(out, "on the page of this machine now") || strings.Contains(out, "it tests") {
-		t.Error(out)
 	}
 
 	// the same in the shell of Quick install
