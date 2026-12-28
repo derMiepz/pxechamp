@@ -1,5 +1,5 @@
 <script>
-	// What a machine does now, in one box that is always there: its screen, a console and Quick install, a tab each. When a step of
+	// What a machine does now, in one box that is always there: its screen, a console and Quick install or Windows Unattended, a tab each. When a step of
 	// Quick install begins, the page picks the tab; until the next one somebody else may. All of it can fill the window.
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -18,7 +18,7 @@
 
 	// follow(): whether somebody has just started something from this page
 	let { c, follow, onpress } = $props();
-	let step = $state(''), there = $state(false), tab = $state('screen');
+	let step = $state(''), name = $state(''), there = $state(false), tab = $state('screen');
 	let card = $state(null), screen = $state(), terminal = $state(), button = $state(null);
 	let shell = $state(null), opened = $state(false); // the first look at the console opens it
 	const seen = $derived(!!c.screen || !!c.awaits); // it shows its screen, or will
@@ -148,7 +148,7 @@
 					<Tabs.List class={['order-1 shrink-0', !flat && 'phone:h-11!']} aria-label="What the machine does">
 						{@render trigger('screen', 'Screen', !there && !seen)}
 						{@render trigger('console', 'Console', !shell)}
-						{#if !noQuick(c)}{@render trigger('install', 'Quick install', !ready)}{/if}
+						{#if !noQuick(c)}{@render trigger('install', name || 'Quick install', !ready)}{/if}
 					</Tabs.List>
 					{#if room}<span class="order-1 min-w-0 flex-1 truncate font-medium max-lg:hidden">{clientName(c)}</span>{/if}
 					<BootBar {c} {onpress} {back} {flat} />
@@ -176,7 +176,7 @@
 					</Card.Content>
 				</Tabs.Content>
 				<Tabs.Content value="install" class={['outline-none', room && 'mx-auto w-full max-w-4xl min-h-0 flex-1 overflow-y-auto']}>
-					<QuickInstall bind:step {c} />
+					<QuickInstall bind:step bind:name {c} />
 				</Tabs.Content>
 			</Card.Root>
 		</Tabs.Root>

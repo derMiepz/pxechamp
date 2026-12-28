@@ -40,7 +40,7 @@ let shown = 0; // the one that is shown: an answer that comes after a newer one 
 const installing = new Set();
 function tellInstalled(c) {
 	const { mac, name, install } = c;
-	if (['keyboard', 'answered', 'started', 'loading', 'writing'].includes(install?.state)) return installing.add(mac);
+	if (['keyboard', 'answered', 'started', 'loading', 'writing', 'finishing'].includes(install?.state)) return installing.add(mac);
 	const path = `/clients/${mac}`;
 	if (!installing.delete(mac) || page.url.pathname === path) return; // its own page shows the end
 	const action = { label: 'Open', onClick: () => goto(path) };

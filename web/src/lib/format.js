@@ -62,7 +62,8 @@ export const installStates = {
 	answered: 'Waiting for the machine',
 	started: 'Starting',
 	loading: 'Loading the image',
-	writing: 'Writing to the disk'
+	writing: 'Writing to the disk',
+	finishing: 'Windows starts, this takes a while'
 };
 
 // post-install scripts (scriptType in install.go)
@@ -87,7 +88,7 @@ export const LATE = 5 * 60_000;
 const home = 'Home Assistant OS';
 export const atScreen = (c) => [c.last?.label, c.install?.system].includes(home); // also after its restart
 export const noQuick = (c) => atScreen(c) || c.last?.label === 'Hardware scan'; // no tab for it
-export const installName = (c) => (atScreen(c) ? home : 'Quick install');
+export const installName = (c) => (atScreen(c) ? home : c.install?.unattended ? 'Windows Unattended' : 'Quick install');
 
 // Quick install is through, and the firmware starts the disk first
 export const NETWORK_FIRST = 'Next boot from here works only when the network comes first in the boot order of its firmware.';

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 )
 
 const (
@@ -23,13 +25,13 @@ type isoEntry struct {
 	dir           bool
 }
 
-// loadISOToRAM changes an installer ISO of FreeBSD for sanboot. Its loader reads from the disk of
+// loadISOToRAM changes an installer ISO of FreeBSD for sanboot, into the file to. Its loader reads from the disk of
 // iPXE, but that disk is gone once the kernel runs. So the loader takes the whole ISO along as a
 // memory disk, and the kernel finds its root there by the label, as on a CD. The disk is compressed,
 // for less RAM and time. The loader can only load files: /boot/isoboot, which nothing needs here,
 // becomes the compressed ISO. It takes the place of all that comes after /boot, since under BIOS
 // iPXE reads the first 2 GB only.
-func loadISOToRAM(name string) error {
+func loadISOToRAM(name, to string) error {
 	iso, err := os.Open(name)
 	if err != nil {
 		return err
@@ -73,10 +75,11 @@ func loadISOToRAM(name string) error {
 		return err
 	}
 
-	f, err := os.Create(name + ".new")
+	f, err := os.Create(to + partSuffix)
 	if err != nil {
 		return err
 	}
+	defer os.Remove(f.Name()) // when it fails
 	defer f.Close()
 	if _, err := io.Copy(f, io.NewSectionReader(iso, 0, end*isoSector)); err != nil {
 		return err
@@ -113,7 +116,7 @@ func loadISOToRAM(name string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), name)
+	return os.Rename(f.Name(), to)
 }
 
 // end returns the sector after the last one of the directory dir and all in it.
@@ -225,4 +228,34 @@ func (dir isoEntry) find(f *os.File, name string) (isoEntry, error) {
 		}
 	}
 	return isoEntry{}, fmt.Errorf("the ISO has no %s where FreeBSD has it", name)
+}
+
+// ramFile is where the changed copy of an own ISO is (isoImage).
+func ramFile(iso string) string {
+	return filepath.Join(filepath.Dir(iso), "."+filepath.Base(iso)+".ram")
+}
+
+// toRAM makes the file that starts an own ISO of FreeBSD.
+func (info *isoInfo) toRAM(iso string, size int64) {
+	to, need := ramFile(iso), &space{}
+	defer need.release()
+	if err := need.reserve(filepath.Dir(iso), size); err != nil {
+		info.Problem = noNetwork + strings.Replace(err.Error(), "the download", "it", 1) + "."
+		return
+	}
+	if err := loadISOToRAM(iso, to); err != nil {
+		info.Problem = noNetwork + err.Error() + "."
+		return
+	}
+	st, err := os.Stat(to)
+	if err != nil {
+		info.Problem = noNetwork + err.Error() + "."
+		return
+	}
+	if st.Size() > 2*gb { // iPXE reads no more under BIOS
+		os.Remove(to)
+		info.Problem = noNetwork + "it is too large. Take a smaller ISO of this system."
+		return
+	}
+	info.RAM = int(float64(st.Size())/gb + 2.5)
 }

@@ -1,5 +1,5 @@
 <script>
-	// Quick install on the page of its machine, all at one spot: it starts, its overview with a question
+	// Quick install and Windows Unattended on the page of their machine, all at one spot: it starts, its overview with a question
 	// behind each line (as at the machine, install.sh), the last question, how it goes, and the end.
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -23,7 +23,8 @@
 	import { keymapItems } from '#lib/keymaps.js';
 
 	// step: where it is, for the card around it (MachineCard.svelte)
-	let { c, step = $bindable('') } = $props();
+	// name: what the tab says
+	let { c, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
 
 	// browsers may know a zone by its old name (Asia/Calcutta), the list has the new one
@@ -61,8 +62,14 @@
 	let busy = $state(false);
 
 	const suffix = Math.random().toString(16).slice(2, 6).padEnd(4, '0');
-	const suggested = (image) => `${image.split('-')[0] || 'server'}-${suffix}`;
-	const suggestedUser = (image) => offer?.defaults.user || image.split('-')[0];
+	const windows = $derived(offer?.windows);
+	let unattended = $state(false); // stays when it is off the machine
+	$effect(() => {
+		if (c.install) unattended = !!c.install.unattended;
+		name = unattended ? 'Unattended' : 'Quick install';
+	});
+	const suggested = (image) => `${windows ? 'win' : image.split('-')[0] || 'server'}-${suffix}`;
+	const suggestedUser = (image) => (windows ? (windows.server ? 'Administrator' : offer.defaults.user || 'user') : offer?.defaults.user || image.split('-')[0]);
 	// the name and the user follow the system until somebody types others
 	function follows(answers) {
 		const image = answers.image;
@@ -149,7 +156,7 @@
 	});
 
 	// no word for much longer than the start takes
-	const LATE = 120;
+	const LATE = $derived(c.last?.label.includes('Windows') ? 400 : 120);
 	let late = $state(false);
 	$effect(() => {
 		if (phase !== 'starting') return;
@@ -164,7 +171,7 @@
 	const linked = $derived(page.url.hash === '#quick-install');
 
 	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));
-	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run' };
+	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
 	$effect(() => {
 		step = shown === 'starting' && late ? 'late' : shown === 'none' && status ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
 	});
@@ -218,9 +225,12 @@
 	const scripts = $derived(offer?.defaults.scripts ?? []);
 	const scriptsOn = $derived(scripts.filter((s) => form.scripts[s.id] ?? s.always));
 
+	// an answer file of one's own says itself which disks it erases
+	const files = $derived((windows && offer.defaults.answer_files) || []);
+	const own = $derived(files.find((f) => `file:${f.id}` === form?.image));
 	const picking = $derived(offer?.systems.find((s) => s.id === form.image));
-	const system = $derived(picking?.label);
-	const disk = $derived(offer?.disks.find((d) => d.name === form.disk));
+	const system = $derived(own?.name ?? picking?.label);
+	const disk = $derived(own ? { name: own.disks.join(', '), has: offer.disks.filter((d) => own.disks.includes(d.name)).flatMap((d) => d.has) } : offer?.disks.find((d) => d.name === form.disk));
 	const gb = (n) => `${Math.round(n / 1e9)} GB`;
 	const keymaps = $derived(keymapItems(offer?.keymaps ?? []));
 	const listed = (list) => (list.length ? `${list.length}: ${list.map((x) => x.name).join(', ')}` : 'none');
@@ -232,6 +242,10 @@
 	const lines = $derived.by(() => {
 		if (!form) return {};
 		const random = offer.password && form.password === offer.password;
+		if (own)
+			return {
+				system: { label: 'Answer file', value: own.name, note: own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk', ask: 'What to install', fields: ['image'] }
+			};
 		const all = {
 			system: { label: 'System', value: system ?? 'Pick one', ask: 'What to install', fields: ['image'] },
 			disk: {
@@ -243,7 +257,7 @@
 				fields: ['disk']
 			},
 			name: { label: 'Name', value: form.hostname, ask: 'Name of the new machine', fields: ['hostname'] },
-			user: { label: 'User', value: form.user, ask: 'Name of the user', fields: ['user'] },
+			...(!windows?.server && { user: { label: 'User', value: form.user, ask: 'Name of the user', fields: ['user'] } }),
 			password: {
 				label: 'Password',
 				value: random ? form.password : form.password ? 'as typed' : offer.defaults.saved ? 'saved in the web UI' : 'Type one',
@@ -252,11 +266,13 @@
 				hint: random ? 'A random one, shown again at the end.' : '',
 				fields: ['password']
 			},
-			keys: { label: 'SSH keys', value: listed(keysOn), ask: `SSH keys of ${form.user}`, hint: 'With a key, SSH takes no password. New ones are only for this installation.', fields: ['moreKeys', 'keysOff'], errors: ['keys'] },
-			network: { label: 'Network', value: form.network === 'dhcp' ? 'DHCP' : form.address, ask: 'Address of the new machine', fields: ['network', 'address', 'gateway', 'dns'] },
+			...(!windows && {
+				keys: { label: 'SSH keys', value: listed(keysOn), ask: `SSH keys of ${form.user}`, hint: 'With a key, SSH takes no password. New ones are only for this installation.', fields: ['moreKeys', 'keysOff'], errors: ['keys'] },
+				network: { label: 'Network', value: form.network === 'dhcp' ? 'DHCP' : form.address, ask: 'Address of the new machine', fields: ['network', 'address', 'gateway', 'dns'] }
+			}),
 			zone: { label: 'Time zone', value: form.timezone || 'Pick one', ask: 'Time zone', fields: ['timezone'] },
 			keyboard: { label: 'Keyboard', value: keymaps.find((k) => k.value === form.keymap)?.label ?? 'Pick one', ask: 'Keyboard of the machine', fields: ['keymap'] },
-			...(scripts.length && {
+			...(!windows && scripts.length && {
 				scripts: { label: 'Scripts', value: listed(scriptsOn), ask: 'Post-install scripts', fields: ['scripts'] }
 			})
 		};
@@ -285,6 +301,8 @@
 	function check(f, confirm = false) {
 		const { network, moreKeys, keysOff, scripts: ticked, ...answers } = f;
 		if (network === 'dhcp') Object.assign(answers, { address: '', gateway: '', dns: '' });
+		const file = files.find((x) => `file:${x.id}` === f.image);
+		if (file) answers.disk = file.disks.join(', ');
 		for (const k in answers) if (k !== 'password') answers[k] = answers[k].trim();
 		answers.keys = keysOf(f)
 			.filter((k) => !keysOff.includes(k.fingerprint))
@@ -329,7 +347,7 @@
 			card?.querySelector('[data-refused]')?.focus();
 		} else if (confirm) {
 			status = { ...status, state: 'answered' };
-			if (!picking.whole && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
+			if (!own && !picking.whole && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
 		} else {
 			review = true;
 			armed = false;
@@ -347,10 +365,10 @@
 
 	const messages = $derived({
 		none: status
-			? ['No word from Quick install any more', 'The machine was restarted, turned off or lost its network. Start Quick install there again.']
+			? [`No word from ${name} any more`, `The machine was restarted, turned off or lost its network. Start ${name} there again.`]
 			: ['Quick install is not running', 'Start it from the boot menu or as the next boot.'],
 		conflict: ['Two installers say that they are this machine', 'Go on at the machine, with its keyboard.'],
-		keyboard: ['Somebody goes on at the machine', 'To go on here, start Quick install again.']
+		keyboard: ['Somebody goes on at the machine', `To go on here, start ${name} again.`]
 	});
 </script>
 
@@ -387,14 +405,14 @@
 	<!-- before that its tab can not be picked (MachineCard.svelte) -->
 	{#if late}
 		<Card.Header>
-			<Card.Title class="text-xl">No word from Quick install yet</Card.Title>
+			<Card.Title class="text-xl">No word from {name} yet</Card.Title>
 			<Card.Description>Look at the screen of the machine:</Card.Description>
 		</Card.Header>
 		<Card.Content>
 			<ul class="list-disc space-y-1.5 pl-5 text-sm">
 				<li>It says what it waits for: check the network cable and DHCP.</li>
-				<li>It is dark, stands still or shows an error: restart the machine, it needs 2 GB of RAM.</li>
-				<li>It shows the overview of Quick install: go on there, with the keyboard.</li>
+				<li>It is dark, stands still or shows an error: restart the machine, it needs {unattended ? 4 : 2} GB of RAM.</li>
+				{#if !unattended}<li>It shows the overview of Quick install: go on there, with the keyboard.</li>{/if}
 			</ul>
 		</Card.Content>
 	{/if}
@@ -431,7 +449,7 @@
 		<dl class="divide-y">
 			{#if secret}{@render login()}{/if}
 			{@render row('Name', status.hostname)}
-			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : 'From DHCP, the login screen shows it'))}
+			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : windows ? 'From DHCP' : 'From DHCP, the login screen shows it'))}
 			{#if networkLate(c)}
 				{@render row('Boot order', NETWORK_FIRST)}
 			{/if}
@@ -440,7 +458,7 @@
 {:else if status.state === 'failed'}
 	<Card.Header>
 		<Card.Title class="text-destructive text-xl">Installation failed</Card.Title>
-		<Card.Description>Press Enter at the machine to start again.</Card.Description>
+		<Card.Description>{windows ? 'Start Unattended again.' : 'Press Enter at the machine to start again.'}</Card.Description>
 	</Card.Header>
 	<Card.Content class="break-words whitespace-pre-line">{status.text}</Card.Content>
 {:else if form}
@@ -476,7 +494,7 @@
 			<!-- the row of Install, as high: nothing moves, and Keep is where Install was -->
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<div bind:this={last} role="group" aria-labelledby="last-question" class="flex w-full items-center gap-2" onmousedown={(ev) => armed || ev.preventDefault()}>
-				<p id="last-question" class="min-w-0 flex-1 text-sm leading-tight font-medium break-words sm:text-right {disk.has.length ? 'text-destructive' : ''}">{disk.has.length ? 'Erase' : 'Install on'} {disk.name} in {c.name || c.hostname || offer.machine || mac}?</p>
+				<p id="last-question" class="min-w-0 flex-1 text-sm leading-tight font-medium break-words sm:text-right {disk.has.length ? 'text-destructive' : ''}">{own && !own.disks.length ? 'Start Windows Setup' : `${disk.has.length ? 'Erase' : 'Install on'} ${disk.name}`} in {c.name || c.hostname || offer.machine || mac}?{#if windows}<span class="text-muted-foreground block font-normal">You accept the <a class="underline" href="https://www.microsoft.com/useterms" target="_blank" rel="noreferrer">license terms of Microsoft</a>.</span>{/if}</p>
 				<Button variant={disk.has.length ? 'destructive' : 'default'} size="lg" class="min-w-18 max-sm:h-12" disabled={!armed} loading={busy} onclick={() => send(true)}>{disk.has.length ? 'Erase' : 'Install'}</Button>
 				<Button data-keep variant="outline" size="lg" class="min-w-18 max-sm:h-12" disabled={busy} onclick={() => armed && leaveQuestion()}>{disk.has.length ? 'Keep' : 'Back'}</Button>
 			</div>
@@ -530,6 +548,9 @@
 						<RadioGroup.Root bind:value={draft.image} aria-label={line.ask} class="gap-0">
 							{#each offer.systems as s (s.id)}
 								<Field.Label for="system-{s.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value={s.id} id="system-{s.id}" />{s.label}</Field.Label>
+							{/each}
+							{#each files as f (f.id)}
+								<Field.Label for="system-{f.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value="file:{f.id}" id="system-{f.id}" />Answer file: {f.name}</Field.Label>
 							{/each}
 						</RadioGroup.Root>
 						{@render problem('image')}

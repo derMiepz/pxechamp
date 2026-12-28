@@ -25,7 +25,7 @@
 
 	const e = $derived(data.entries.find((x) => x.id === 'quick-install'));
 	const busy = $derived(e && isBusy(e));
-	const machines = $derived(data.clients.filter((c) => installStates[c.install?.state] && !atScreen(c)));
+	const machines = $derived(data.clients.filter((c) => installStates[c.install?.state] && !c.install.unattended && !atScreen(c)));
 
 	// "2 min ago" moves on, and a machine that was turned off sends no event
 	let now = $state(Date.now());

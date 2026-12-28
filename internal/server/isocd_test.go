@@ -157,9 +157,8 @@ func TestCDInMenu(t *testing.T) {
 func TestCDNot(t *testing.T) {
 	boot := cdEntry{0, 0, []byte("isolinux")}
 	for want, files := range map[string]map[string]string{
-		"Can't start this Windows: the ISO has no boot/bcd.":   {"/sources/boot.wim": "x"},
-		noNetwork + "this system needs a disk or a USB stick.": {"/boot/isoboot": "x"},
-		"Starts like a CD with BIOS, may not work":             {"/x": "x"},
+		"Can't start this Windows: the ISO has no boot/bcd.": {"/sources/boot.wim": "x"},
+		"Starts like a CD with BIOS, may not work":           {"/x": "x"},
 	} {
 		f, err := os.CreateTemp(t.TempDir(), "")
 		if err != nil {

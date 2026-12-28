@@ -139,7 +139,7 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 					f.Name, dst = strings.TrimSuffix(f.Name, ".bz2"), strings.TrimSuffix(dst, ".bz2")
 				}
 				if e.FreeBSD {
-					return loadISOToRAM(dst)
+					return loadISOToRAM(dst, dst)
 				}
 				return nil
 			}); err != nil {

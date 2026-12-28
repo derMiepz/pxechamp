@@ -57,12 +57,13 @@ type linuxState struct {
 // pass lets the watcher of one boot in. The token only says which boot it is: the first connection
 // has to come from the address of the machine, and all later ones have to have its host key.
 type pass struct {
-	Token    string
-	Password string // for a login from one's own terminal
-	Sent     bool   // the machine has its program
-	HostKey  string
-	Windows  bool // it is for Windows Setup
-	Soon     bool // our program lends the image a network, so its screen comes at once
+	Token      string
+	Password   string // for a login from one's own terminal
+	Sent       bool   // the machine has its program
+	HostKey    string
+	Windows    bool   // it is for Windows Setup
+	Unattended string // the ID of the Windows that shall be installed without somebody at the machine
+	Soon       bool   // our program lends the image a network, so its screen comes at once
 }
 
 // sshKeyFile gives the key in a file of the data directory: that for the logins to the watchers, or the
@@ -102,8 +103,9 @@ func linuxScreen(db *sql.DB) bool { return settingOr(db, "linux_screen", "true")
 // The answer sets ${watch} in iPXE, which loads the watcher then, and ${watchargs}, kernel arguments of the
 // image for that. The caller holds mu.
 func (app *webApp) watchLine(c *client, id string, t target) string {
-	id, _, _ = strings.Cut(id, "/")
+	id, choice, _ := strings.Cut(id, "/")
 	e := app.upd.entry(id)
+	alone := e != nil && e.ours() && choice == unattended
 	if e != nil && e.Boot != nil && len(t.files) == 0 { // its submenu comes first
 		return ""
 	}
@@ -111,11 +113,14 @@ func (app *webApp) watchLine(c *client, id string, t target) string {
 		return ""
 	}
 	c.pass = nil
-	if e == nil || e.Screen == "" || e.Screen == "no" || !linuxScreen(app.db) {
+	if e == nil || e.Screen == "" || e.Screen == "no" || !linuxScreen(app.db) && !alone { // that one needs the program for more
 		return ""
 	}
 	password, _ := app.randomPassword() // "" = no login from a terminal
 	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Soon: e.ScreenNet}
+	if alone {
+		c.pass.Unattended = id
+	}
 	return "set watch 1\nset watchargs " + e.ScreenArgs + "\n"
 }
 

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+	<settings pass="windowsPE">
+		<component name="Microsoft-Windows-International-Core-WinPE" {{template "attributes"}}>
+			<SetupUILanguage><UILanguage>{{x .Language}}</UILanguage></SetupUILanguage>
+			{{template "locales" .}}
+		</component>
+		<component name="Microsoft-Windows-Setup" {{template "attributes"}}>
+			<DiskConfiguration>
+				<WillShowUI>OnError</WillShowUI>
+				<Disk wcm:action="add">
+					<DiskID>{{.Disk}}</DiskID>
+					<WillWipeDisk>true</WillWipeDisk>
+					<CreatePartitions>
+{{- if .UEFI}}
+						<CreatePartition wcm:action="add"><Order>1</Order><Type>EFI</Type><Size>300</Size></CreatePartition>
+						<CreatePartition wcm:action="add"><Order>2</Order><Type>MSR</Type><Size>16</Size></CreatePartition>
+						<CreatePartition wcm:action="add"><Order>3</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>
+{{- else}}
+						<CreatePartition wcm:action="add"><Order>1</Order><Type>Primary</Type><Size>500</Size></CreatePartition>
+						<CreatePartition wcm:action="add"><Order>2</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>
+{{- end}}
+					</CreatePartitions>
+					<ModifyPartitions>
+{{- if .UEFI}}
+						<ModifyPartition wcm:action="add"><Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format><Label>System</Label></ModifyPartition>
+						<ModifyPartition wcm:action="add"><Order>2</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Label>Windows</Label><Letter>C</Letter></ModifyPartition>
+{{- else}}
+						<ModifyPartition wcm:action="add"><Order>1</Order><PartitionID>1</PartitionID><Format>NTFS</Format><Label>System</Label><Active>true</Active></ModifyPartition>
+						<ModifyPartition wcm:action="add"><Order>2</Order><PartitionID>2</PartitionID><Format>NTFS</Format><Label>Windows</Label><Letter>C</Letter></ModifyPartition>
+{{- end}}
+					</ModifyPartitions>
+				</Disk>
+			</DiskConfiguration>
+			<ImageInstall>
+				<OSImage>
+					<InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/NAME</Key><Value>{{x .Image}}</Value></MetaData></InstallFrom>
+					<InstallTo><DiskID>{{.Disk}}</DiskID><PartitionID>{{if .UEFI}}3{{else}}2{{end}}</PartitionID></InstallTo>
+				</OSImage>
+			</ImageInstall>
+			<UserData>
+				<AcceptEula>true</AcceptEula>
+				<ProductKey><Key></Key><WillShowUI>Never</WillShowUI></ProductKey>
+			</UserData>
+		</component>
+	</settings>
+	<settings pass="specialize">
+		<component name="Microsoft-Windows-Shell-Setup" {{template "attributes"}}>
+			<ComputerName>{{x .Hostname}}</ComputerName>
+			<TimeZone>{{x .Timezone}}</TimeZone>
+		</component>
+	</settings>
+	<settings pass="oobeSystem">
+		<component name="Microsoft-Windows-International-Core" {{template "attributes"}}>
+			{{template "locales" .}}
+		</component>
+		<component name="Microsoft-Windows-Shell-Setup" {{template "attributes"}}>
+			<OOBE>
+				<HideEULAPage>true</HideEULAPage>
+{{- if not .Server}}
+				<HideOnlineAccountScreens>true</HideOnlineAccountScreens>
+				<HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE>
+{{- end}}
+				<ProtectYourPC>3</ProtectYourPC>
+			</OOBE>
+			<UserAccounts>
+{{- if .Server}}
+				<AdministratorPassword><Value>{{secret .Password "AdministratorPassword"}}</Value><PlainText>false</PlainText></AdministratorPassword>
+{{- else}}
+				<LocalAccounts>
+					<LocalAccount wcm:action="add">
+						<Name>{{x .User}}</Name>
+						<Group>Administrators</Group>
+						<Password><Value>{{secret .Password "Password"}}</Value><PlainText>false</PlainText></Password>
+					</LocalAccount>
+				</LocalAccounts>
+{{- end}}
+			</UserAccounts>
+			<AutoLogon>
+				<Enabled>true</Enabled>
+				<LogonCount>1</LogonCount>
+				<Username>{{x .User}}</Username>
+				<Password><Value>{{secret .Password "Password"}}</Value><PlainText>false</PlainText></Password>
+			</AutoLogon>
+			<FirstLogonCommands>
+{{- range $i, $c := .FirstLogon}}
+				<SynchronousCommand wcm:action="add">
+					<Order>{{next $i}}</Order>
+					<CommandLine>{{x $c}}</CommandLine>
+				</SynchronousCommand>
+{{- end}}
+			</FirstLogonCommands>
+		</component>
+	</settings>
+</unattend>
+{{- define "attributes"}}processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"{{end}}
+{{- define "locales"}}<InputLocale>{{.Keyboard}}</InputLocale>
+			<SystemLocale>{{x .Language}}</SystemLocale>
+			<UILanguage>{{x .Language}}</UILanguage>
+			<UserLocale>{{.Locale}}</UserLocale>{{end}}

@@ -10,6 +10,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   on. The monitor says what it is doing.
 - New image: Kali Linux, its graphical and its text installer.
 - New image: FreeDOS, for flash tools that need DOS. Only with BIOS.
+- Your own ISO can be a FreeBSD or an OPNsense, too.
 - Images, Windows drivers: a page for your own drivers. Drop a .cab, a .zip or a folder. It shows what each driver is for, and why
   Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
@@ -42,6 +43,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The settings show the log of the server.
 - The settings are in order: **Logs** has all about logs, **About** the version and the look for new ones. Both save at once.
 - Quick install: the page of a machine says which post-install scripts failed, with their output.
+- Windows 11 Pro, 10 Pro and Server 2025 have two choices in the boot menu and as next boot: **Setup** and **Unattended**.
+  Unattended installs Windows by itself after a click on the page of the machine. The ID of the image alone still starts the setup.
+- Images, Windows Unattended: a page for your own `autounattend.xml`.
 - The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
   so after 2 minutes instead of 5.
