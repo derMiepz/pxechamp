@@ -68,7 +68,7 @@ func TestWindowsUnattended(t *testing.T) {
 				t.Logf("%s %s", time.Since(start).Round(time.Second), regexp.MustCompile(`"state":"\w+","percent":\d+,"text":"[^"]*"`).FindString(n.api(t, "GET", "/install/"+mac, "")))
 			}
 			t.Logf("files copied after %s", time.Since(start).Round(time.Second))
-			n.installState(t, vm, mac, "done", 45*time.Minute)
+			n.installState(t, vm, mac, "done", 25*time.Minute)
 			t.Logf("installed after %s", time.Since(start).Round(time.Second))
 			time.Sleep(time.Minute)
 			t.Log(n.screendump(t, vm, vm+"-desktop"))

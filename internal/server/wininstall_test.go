@@ -4,12 +4,15 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/xml"
+	"html"
 	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -96,12 +99,21 @@ func TestUnattended(t *testing.T) {
 	if got := ts.machine(t, testToken, url.Values{}); strings.Contains(got, "unattend") {
 		t.Error("the answer file is given out twice")
 	}
+	commands := regexp.MustCompile("<Order>(\\d)</Order>\\s*<CommandLine>(.*)</CommandLine>").FindAllStringSubmatch(file, -1)
+	for i, m := range commands {
+		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1")+20-len("Administrator") > 260 {
+			t.Errorf("command %s has %d characters, Windows 10 runs none of more than 260: %s", m[1], len(line), line)
+		}
+	}
+	if len(commands) != len(firstLogon) {
+		t.Errorf("%d commands at the first sign-in", len(commands))
+	}
 	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
 	ts.want(t, c, "GET", path, "", 200, `"state":"finishing"`)
 	if strings.Contains(file, "YQAgADwAYgA+") { // "a <b>" as in the answer file
 		t.Error("the answer file has the password")
 	}
-	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); got != base64.StdEncoding.EncodeToString([]byte("a <b> & 1")) {
+	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser 'Administrator'") {
 		t.Errorf("the password: %q", got)
 	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}})

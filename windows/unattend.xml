@@ -83,10 +83,12 @@
 				<Password><Value>{{secret .Password "Password"}}</Value><PlainText>false</PlainText></Password>
 			</AutoLogon>
 			<FirstLogonCommands>
+{{- range $i, $c := .FirstLogon}}
 				<SynchronousCommand wcm:action="add">
-					<Order>1</Order>
-					<CommandLine>powershell.exe -NoProfile -Command "{{x .FirstLogon}}"</CommandLine>
+					<Order>{{next $i}}</Order>
+					<CommandLine>{{x $c}}</CommandLine>
 				</SynchronousCommand>
+{{- end}}
 			</FirstLogonCommands>
 		</component>
 	</settings>

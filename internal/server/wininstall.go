@@ -27,7 +27,7 @@ const unattended = "unattended"
 
 const (
 	winKept   = time.Hour        // after the last word of Setup, which says how far it is every 3 seconds
-	winStarts = 90 * time.Minute // from a restart until the new Windows says that it is there
+	winStarts = 45 * time.Minute // from a restart until the new Windows says that it is there, mostly 10
 )
 
 // winInstall is what the answer file needs of the medium and the machine.
@@ -158,17 +158,29 @@ func complexPassword(p string) bool {
 }
 
 // firstLogon runs once, at the automatic sign-in: Windows keeps the password of the answer file in its files, also after it
-// has deleted it. So that is a random one, and the real one comes here. Without PXEChamp the user types one.
-const firstLogon = `$b=@{token='{{.Token}}';state='password'}; $u='{{.URL}}/client/install'; ` +
-	`for($i=0;$i -lt 60 -and !$p;$i++){try{$p=irm $u -Method Post -Body $b}catch{sleep 5}}; ` +
-	`if($p){Set-LocalUser '{{.User}}' -Password (ConvertTo-SecureString ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p))) -AsPlainText -Force)}` +
-	`else{echo 'PXEChamp does not answer. Type a new password for {{.User}}:'; net user '{{.User}}' *}; ` +
-	`$w='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'; sp $w AutoAdminLogon 0; rp $w AutoLogonCount -ea 0; ` + // else it signs in once more
-	`del $env:windir\Panther\unattend*.xml; $b.state='done'; irm $u -Method Post -Body $b`
+// has deleted it. So that is a random one, and the real one comes with passwordScript. Without PXEChamp the user types one.
+// Windows runs these from RunOnce: Windows 10 leaves out a command of more than 260 characters.
+var firstLogon = []string{
+	`cmd /c del %windir%\Panther\unattend*.xml`,
+	`reg add "` + winLogon + `" /v AutoAdminLogon /d 0 /f`, // else it signs in once more
+	`reg delete "` + winLogon + `" /v AutoLogonCount /f`,
+	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user 'USER' *"`,
+}
+
+const winLogon = `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`
+
+// passwordScript sets the password in the new Windows, and says that it is there.
+func passwordScript(url, token, user, password string) string {
+	return "$ErrorActionPreference='Stop'\n" +
+		"$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(password)) + "'))\n" +
+		"Set-LocalUser '" + user + "' -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
+		"irm " + url + "/client/install -Method Post -Body 'token=" + token + "&state=done'\n"
+}
 
 // answerFile makes the answer file. token: with it the new Windows asks for its password, and says that it is there.
 func (a *installAnswers) answerFile(w *winInstall, token string) (string, error) {
 	t := template.New("unattend.xml").Funcs(template.FuncMap{
+		"next": func(i int) int { return i + 1 },
 		"x": func(s string) string {
 			var b strings.Builder
 			xml.EscapeText(&b, []byte(s))
@@ -182,12 +194,15 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 			return base64.StdEncoding.EncodeToString(b)
 		},
 	})
-	var b, first strings.Builder
-	template.Must(template.New("").Parse(firstLogon)).Execute(&first, map[string]string{"Token": token, "URL": w.url, "User": a.User})
+	var b strings.Builder
+	var first []string
+	for _, c := range firstLogon {
+		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url, "USER", a.User).Replace(c))
+	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
 		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
 		"UEFI": w.uefi, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
-		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first.String(),
+		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err
 }

@@ -581,7 +581,7 @@ func (a *installAnswers) check(o installOffer) (errs fieldErrors) {
 func (l *installs) expire() {
 	for _, i := range l.runs {
 		if i.status.State == "finishing" && time.Now().After(i.until) && !strings.HasPrefix(i.image, ownFile) {
-			i.status.State, i.status.Text, i.until = "failed", "Windows did not come up. Look at the machine.", time.Now().Add(winKept)
+			i.status.State, i.status.Text, i.until = "failed", "No word from the new Windows. Look at the machine.", time.Now().Add(winKept)
 		}
 	}
 	maps.DeleteFunc(l.runs, func(_ string, i *installRun) bool { return time.Now().After(i.until) })
@@ -776,9 +776,9 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
 	case state == "password" && i.secret != "":
-		io.WriteString(w, base64.StdEncoding.EncodeToString([]byte(i.secret)))
+		io.WriteString(w, passwordScript(i.offer.Windows.url, token, s.User, i.secret))
 		return
-	case slices.Contains([]string{"started", "loading", "writing", "finishing"}, s.State) && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
+	case (slices.Contains([]string{"started", "loading", "writing", "finishing"}, s.State) || i.offer.Windows != nil && s.State == "failed") && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {
