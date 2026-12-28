@@ -47,7 +47,7 @@
 	}
 	let removing = $state(null), asking = $state(false); // removing stays while the question fades out
 	const remove = async () => {
-		await run(() => api.del(`/install/answer-files/${removing.id}`), `${removing.name} removed`);
+		await run(() => api.del(`/install/answer-files/${removing.id}`), `${removing.name} deleted`);
 		await reload();
 	};
 </script>
@@ -72,8 +72,8 @@
 						<Button
 							variant="ghost"
 							size="icon-sm"
-							aria-label="Remove {f.name}"
-							title="Remove"
+							aria-label="Delete {f.name}"
+							title="Delete"
 							onclick={() => {
 								removing = f;
 								asking = true;
@@ -141,6 +141,6 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<ConfirmDialog bind:open={asking} title="Remove {removing?.name}?" confirm="Remove" onconfirm={remove}>
+<ConfirmDialog bind:open={asking} title="Delete {removing?.name}?" onconfirm={remove}>
 	The file is deleted, there is no copy of it.
 </ConfirmDialog>

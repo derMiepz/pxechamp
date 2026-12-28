@@ -178,7 +178,7 @@ class Server {
 	takeBack(e) {
 		for (const m of this.machines.filter((m) => m.next.split('/')[0] === e.id)) {
 			m.next = '';
-			m.note('MENU', `Next boot taken back: ${e.name} was removed`);
+			m.note('MENU', `Next boot taken back: ${e.name} was deleted`);
 			m.news();
 		}
 	}
@@ -236,7 +236,7 @@ function admit(s, token, route) {
 
 function saveScript(s, d, body, id) {
 	const i = d.scripts.findIndex((o) => o.id === id), old = d.scripts[i] ?? { id: crypto.randomUUID?.() ?? String(Math.random()), always: true };
-	if (id && i < 0) refuse({ name: 'this script was removed meanwhile' });
+	if (id && i < 0) refuse({ name: 'this script was deleted meanwhile' });
 	const script = { ...old, ...body, id: old.id }, first = script.type === 'cloud-init' ? '#cloud-config' : '#!';
 	script.name = (script.name ?? '').trim();
 	if ('text' in body)

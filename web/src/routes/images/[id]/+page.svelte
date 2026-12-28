@@ -1,5 +1,5 @@
 <script>
-	// One image that is in the menu: its facts, Update now, the kernel arguments and Remove.
+	// One image that is in the menu: its facts, Update now, the kernel arguments and Delete.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -22,7 +22,7 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 
 	const entry = $derived(data.entries.find((x) => x.id === page.params.id));
-	// while Remove runs it is off already: the page stays until the list shows
+	// while Delete runs it is off already: the page stays until the list shows
 	let removing = $state(false);
 	const e = $derived(entry && !entry.always && (entry.enabled || removing) ? entry : null);
 
@@ -92,7 +92,7 @@
 	async function remove() {
 		if (!sharing) asked.delete(e.files);
 		// replaceState: back must not lead to the page of an image that is gone
-		if (await run(() => (e.iso ? api.del(isoPath) : api.put(`/entries/${id}`, { enabled: false })), `${e.name} removed`)) await goto('/images', { replaceState: true });
+		if (await run(() => (e.iso ? api.del(isoPath) : api.put(`/entries/${id}`, { enabled: false })), `${e.name} deleted`)) await goto('/images', { replaceState: true });
 	}
 </script>
 
@@ -180,13 +180,13 @@
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Remove image</Card.Title>
+			<Card.Title>Delete image</Card.Title>
 			<Card.Description>{removal}</Card.Description>
-			<Card.Action><Button variant="destructive" onclick={askRemove}><TrashIcon /> Remove</Button></Card.Action>
+			<Card.Action><Button variant="destructive" onclick={askRemove}><TrashIcon /> Delete</Button></Card.Action>
 		</Card.Header>
 	</Card.Root>
 
-	<ConfirmDialog bind:open={removing} title="Remove {e.name}?" confirm="Remove" onconfirm={remove}>{question}</ConfirmDialog>
+	<ConfirmDialog bind:open={removing} title="Delete {e.name}?" onconfirm={remove}>{question}</ConfirmDialog>
 {:else if data.loaded}
 	<Empty.Root>
 		<Empty.Header>

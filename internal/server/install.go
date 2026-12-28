@@ -512,7 +512,7 @@ func (app *webApp) handleSaveScript(w http.ResponseWriter, r *http.Request) {
 		if i >= 0 {
 			s = d.Scripts[i]
 		} else if id != "" {
-			errs.add("name", errors.New("this script was removed meanwhile"))
+			errs.add("name", errors.New("this script was deleted meanwhile"))
 			return errs, nil
 		}
 		old := s
@@ -572,7 +572,7 @@ func (a *installAnswers) check(o installOffer) (errs fieldErrors) {
 	want(slices.Contains(o.Zones, a.Timezone), "timezone", "pick a time zone")
 	want(slices.Contains(o.Keymaps, a.Keymap), "keymap", "pick a keyboard layout")
 	for _, id := range a.Scripts {
-		want(slices.ContainsFunc(o.Defaults.Scripts, func(s installScript) bool { return s.ID == id }), "scripts", "one of the scripts was removed meanwhile, reload this page")
+		want(slices.ContainsFunc(o.Defaults.Scripts, func(s installScript) bool { return s.ID == id }), "scripts", "one of the scripts was deleted meanwhile, reload this page")
 	}
 	return errs
 }

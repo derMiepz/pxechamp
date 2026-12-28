@@ -238,7 +238,7 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		sections = append(sections, boots...)
 	}
 	if opt.Key && !opt.Own { // below the tools
-		items = append(items, "iseq ${mode} signed && item /enroll Enroll the key of PXEChamp ||")
+		items = append(items, "iseq ${mode} signed && item /enroll Enroll the Secure Boot key of PXEChamp ||")
 		sections = append(sections, enrollSection)
 	}
 	if advanced { // no entry has an empty ID, so none has this label
@@ -279,7 +279,7 @@ goto menu
 // enrollSection leads to MokManager, which finds the certificate on a disk that iPXE shows it.
 const enrollSection = `:/enroll
 imgfree
-echo With the key of PXEChamp, its own iPXE starts here with Secure Boot on.
+echo With the Secure Boot key of PXEChamp, its own iPXE starts on this machine.
 echo Then the web UI shows the screen of this machine. Once per machine:
 echo
 echo 0. Open the page of this machine in the web UI: it shows these steps, too.

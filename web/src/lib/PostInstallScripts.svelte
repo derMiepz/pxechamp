@@ -120,7 +120,7 @@
 	let removing = $state(null); // stays while the question fades out
 	let asking = $state(false);
 	const remove = async () => {
-		await run(() => api.del(`/install/scripts/${removing.id}`), `${removing.name} removed`);
+		await run(() => api.del(`/install/scripts/${removing.id}`), `${removing.name} deleted`);
 		await reload();
 	};
 </script>
@@ -145,7 +145,7 @@
 							<Table.Head>Name</Table.Head>
 							<Table.Head class="w-32">Type</Table.Head>
 							<Table.Head class="w-28">Always on</Table.Head>
-							<Table.Head class="w-24"><span class="sr-only">Edit and remove</span></Table.Head>
+							<Table.Head class="w-24"><span class="sr-only">Edit and delete</span></Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body class="max-sm:block">
@@ -165,8 +165,8 @@
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										aria-label="Remove {s.name}"
-										title="Remove"
+										aria-label="Delete {s.name}"
+										title="Delete"
 										onclick={() => {
 											removing = s;
 											asking = true;
@@ -246,6 +246,6 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<ConfirmDialog bind:open={asking} title="Remove {removing?.name}?" confirm="Remove" onconfirm={remove}>
+<ConfirmDialog bind:open={asking} title="Delete {removing?.name}?" onconfirm={remove}>
 	The script is deleted, there is no copy of it.
 </ConfirmDialog>

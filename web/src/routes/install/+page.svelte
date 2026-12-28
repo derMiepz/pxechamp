@@ -57,7 +57,7 @@
 		if (added.length === 1) question += ' It is the last one: Quick install goes out of the boot menu.';
 		asking = true;
 	}
-	const remove = () => run(() => api.put(`/entries/${e.id}`, { remove: removing.id }), `${removing.name} removed`);
+	const remove = () => run(() => api.put(`/entries/${e.id}`, { remove: removing.id }), `${removing.name} deleted`);
 
 	// user, password, keyboard, SSH keys and post-install scripts
 	let defaults = $state(null);
@@ -137,7 +137,7 @@
 								<Table.Head>System</Table.Head>
 								<Table.Head class="w-32 lg:w-52">Size</Table.Head>
 								<Table.Head class="w-28 lg:w-32">Downloaded</Table.Head>
-								<Table.Head class="w-12"><span class="sr-only">Remove</span></Table.Head>
+								<Table.Head class="w-12"><span class="sr-only">Delete</span></Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body class="max-sm:block">
@@ -165,7 +165,7 @@
 										{#if !text}<span title={date && dateTime(s.installed_at)}>{date || '–'}</span>{/if}
 									</Table.Cell>
 									<Table.Cell class="py-2.5 text-right max-sm:p-0">
-										<Button variant="ghost" size="icon-sm" aria-label="Remove {s.name}" title="Remove" onclick={() => askRemove(s)}><TrashIcon /></Button>
+										<Button variant="ghost" size="icon-sm" aria-label="Delete {s.name}" title="Delete" onclick={() => askRemove(s)}><TrashIcon /></Button>
 									</Table.Cell>
 								</Table.Row>
 							{/each}
@@ -194,7 +194,7 @@
 		empty="All systems are added."
 		headings={false}
 	/>
-	<ConfirmDialog bind:open={asking} title="Remove {removing?.name}?" confirm="Remove" onconfirm={remove}>{question}</ConfirmDialog>
+	<ConfirmDialog bind:open={asking} title="Delete {removing?.name}?" onconfirm={remove}>{question}</ConfirmDialog>
 
 	{#if defaults}
 		<InstallDefaults saved={defaults} {reload} />

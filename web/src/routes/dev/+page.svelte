@@ -35,7 +35,7 @@
 	let faking = $state(false);
 	async function fakes(add) {
 		faking = true;
-		await run(() => (add ? api.post('/dev/fake') : api.del('/dev/fake')), add ? 'Fake images added' : 'Fake images removed');
+		await run(() => (add ? api.post('/dev/fake') : api.del('/dev/fake')), add ? 'Fake images added' : 'Fake images deleted');
 		await refresh();
 		faking = false;
 	}
@@ -53,7 +53,7 @@
 	let fakingClients = $state(false);
 	async function fakeClients(add) {
 		fakingClients = true;
-		await run(() => (add ? api.post('/dev/clients') : api.del('/dev/clients')), add ? 'Fake clients added' : 'Fake clients removed');
+		await run(() => (add ? api.post('/dev/clients') : api.del('/dev/clients')), add ? 'Fake machines added' : 'Fake machines deleted');
 		await refresh();
 		fakingClients = false;
 	}
@@ -140,14 +140,14 @@
 			</ul>
 		</Card.Content>
 		<Card.Footer class="text-muted-foreground text-xs">
-			{info?.fake_entries ? `${info.fake_entries} fake images are on the images page.` : 'None added.'} Clean up removes them with their files.
+			{info?.fake_entries ? `${info.fake_entries} fake images are on the images page.` : 'None added.'} Clean up deletes them with their files.
 		</Card.Footer>
 	</Card.Root>
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Fake clients</Card.Title>
-			<Card.Description>Made-up machines in every state, to test the clients page without booting one.</Card.Description>
+			<Card.Title>Fake machines</Card.Title>
+			<Card.Description>Made-up machines in every state, to test the page Machines without booting one.</Card.Description>
 			<Card.Action class="flex gap-2">
 				{#if info?.fake_clients}
 					<Button variant="outline" loading={fakingClients} onclick={() => fakeClients(false)}><TrashIcon /> Clean up</Button>
@@ -163,7 +163,7 @@
 			</ul>
 		</Card.Content>
 		<Card.Footer class="text-muted-foreground text-xs">
-			{info?.fake_clients ? `${info.fake_clients} fake clients are on the clients page.` : 'None added.'} Clean up removes them.
+			{info?.fake_clients ? `${info.fake_clients} fake machines are on the page Machines.` : 'None added.'} Clean up deletes them.
 		</Card.Footer>
 	</Card.Root>
 {/if}

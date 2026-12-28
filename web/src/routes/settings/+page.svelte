@@ -371,7 +371,7 @@
 					secureBootControl
 				)}
 				{#if data.secureBootKey}
-					{@render row('', 'Secure Boot key', 'Compare it when you enroll the key at a machine.', secureBootKey)}
+					{@render row('', 'Secure Boot key', 'Compare it when you enroll it at a machine.', secureBootKey)}
 				{/if}
 				{@render row(
 					'windows-port',

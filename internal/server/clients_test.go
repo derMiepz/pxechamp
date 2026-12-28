@@ -297,7 +297,7 @@ func TestNextBootTakenBack(t *testing.T) {
 	}
 	ts.want(t, c, "PUT", "/api/entries/hwtest", `{"enabled":false}`, 204, "")
 	wishes("", "tool", "local")
-	ts.want(t, c, "GET", "/api/v1/machines/"+mac1+"/log", "", 200, "Next boot taken back: Hardware test was removed")
+	ts.want(t, c, "GET", "/api/v1/machines/"+mac1+"/log", "", 200, "Next boot taken back: Hardware test was deleted")
 	ts.app.upd.take("tool") // as an ISO whose file is gone
 	wishes("", "", "local")
 }
