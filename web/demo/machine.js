@@ -220,7 +220,7 @@ export class Machine {
 				}
 			i.took = Math.round((Date.now() - began) / 1000);
 			this.last.result = 'installed';
-			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now() };
+			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now(), scripts: rest.scripts?.length ? { state: 'ok', failed: [] } : null };
 			for (i.left = 3; i.left; i.left--) {
 				to('done', 100);
 				await sleep(1000);
