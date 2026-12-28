@@ -5,5 +5,8 @@ const names = {
 	cz: 'Czech', sk: 'Slovak', hu: 'Hungarian', si: 'Slovenian', hr: 'Croatian', ro: 'Romanian', tr: 'Turkish'
 };
 
+// that of the language of the browser
+export const guessKeymap = (list = Object.keys(names)) => list.find((k) => k === navigator.language.slice(0, 2)) ?? 'us';
+
 // items for a SearchSelect; without a list all of them
 export const keymapItems = (list = Object.keys(names)) => list.map((k) => ({ value: k, label: names[k] ?? k }));

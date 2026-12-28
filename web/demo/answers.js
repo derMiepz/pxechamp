@@ -53,7 +53,7 @@ class Server {
 		this.driverPacks = structuredClone(driverPacks);
 		state.isos = [];
 		for (const iso of isos) this.addISO(...iso);
-		this.defaults = { user: '', keys: '', keymap: 'us', saved: false, scripts, key_list: keys };
+		this.defaults = { user: '', keys: '', keymap: 'us', saved: false, scripts, key_list: keys, windows: { user: '', keymap: '' } };
 		this.machines = [];
 		fillMachines(this, (facts) => {
 			const m = new Machine(this, facts);
@@ -430,6 +430,10 @@ const routes = {
 	'POST /api/install/scripts': (s, p, body) => saveScript(s, s.defaults, body),
 	'PUT /api/install/scripts/{id}': (s, { id }, body) => saveScript(s, s.defaults, body, id),
 	'DELETE /api/install/scripts/{id}': (s, { id }) => void (s.defaults.scripts = s.defaults.scripts.filter((o) => o.id !== id)),
+	'PUT /api/install/windows-defaults': (s, p, { user, keymap }) => {
+		refuse({ user: user && !/^[\w -]{1,20}$/.test(user) && 'the user takes up to 20 letters, digits, spaces, _ and -' });
+		s.defaults.windows = { user, keymap };
+	},
 	'POST /api/install/answer-files': (s, p, { name = '', text = '' }) => {
 		refuse({ name: !name.trim() && 'enter a name of up to 60 characters', text: !text.includes('<unattend') && 'this is no answer file: it has to begin with <unattend>' });
 		(s.defaults.answer_files ??= []).push({ id: String(Math.random()), name: name.trim(), disks: [...new Set([...text.matchAll(/<DiskID>(\d+)</g)].map((m) => `Disk ${m[1]}`))] });

@@ -115,7 +115,8 @@ type installDefaults struct {
 	Scripts []installScript `json:"scripts,omitempty"` // in the order in which they run
 	Script  string          `json:"script,omitempty"`  // the only one, from before there was a list
 
-	AnswerFiles []answerFile `json:"answer_files,omitempty"` // for Windows
+	Windows     windowsDefaults `json:"windows,omitzero"`
+	AnswerFiles []answerFile    `json:"answer_files,omitempty"` // for Windows
 
 	KeyList []sshKey `json:"key_list,omitempty"` // only for the web UI
 }
@@ -903,7 +904,7 @@ func (app *webApp) fillOffer(i *installRun) error {
 	d, err := loadInstallDefaults(app.db)
 	i.offer.Defaults = d
 	if i.offer.Windows != nil { // the hash is one for Linux
-		d = installDefaults{User: d.User, Keymap: d.Keymap, AnswerFiles: d.AnswerFiles}
+		d = installDefaults{User: d.Windows.User, Keymap: d.Windows.Keymap, AnswerFiles: d.AnswerFiles}
 		if i.offer.Windows.Server {
 			d.User = "Administrator"
 		}

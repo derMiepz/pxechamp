@@ -65,6 +65,22 @@ func TestUnattended(t *testing.T) {
 	if got := hello("abc"); !strings.Contains(got, "has not started Windows Unattended") {
 		t.Errorf("a wrong token: %q", got)
 	}
+	ts.want(t, c, "PUT", "/api/install/defaults", `{"user":"linus","password":"","keymap":"fr"}`, 204, "")
+	const defaults = "/api/install/windows-defaults"
+	ts.want(t, c, "PUT", defaults, `{"user":"Administrator","keymap":"de"}`, 422, "Windows uses this name itself")
+	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"xx"}`, 422, "pick a keyboard layout")
+	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de"}`, 204, "")
+	ts.want(t, c, "GET", "/api/install/defaults", "", 200, `{"user":"linus","keys":"","keymap":"fr"`)
+	for server, want := range map[bool]string{true: "Administrator", false: "bill"} {
+		i := &installRun{offer: installOffer{Windows: &winInstall{Server: server}}}
+		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" {
+			t.Errorf("the offer for a Windows: %+v %v", i.offer.Defaults, err)
+		}
+	}
+	linux := &installRun{}
+	if err := ts.app.fillOffer(linux); err != nil || linux.offer.Defaults.User != "linus" || linux.offer.Defaults.Keymap != "fr" {
+		t.Errorf("the offer for a Linux: %+v %v", linux.offer.Defaults, err)
+	}
 	hello(boot)
 	path := "/api/install/" + mac1
 	ts.want(t, c, "GET", path+"?offer=1", "", 200, `"image":"Windows Server 2025 SERVERSTANDARD"`)

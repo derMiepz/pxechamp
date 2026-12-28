@@ -106,6 +106,39 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	return nil
 }
 
+// windowsDefaults are the answers for every Windows Unattended, "" = none. Windows could not use a hash, so there is no password.
+type windowsDefaults struct {
+	User   string `json:"user"`
+	Keymap string `json:"keymap"`
+}
+
+func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Request) {
+	var in windowsDefaults
+	if !readJSON(w, r, &in) {
+		return
+	}
+	app.changeInstallDefaults(w, func(d *installDefaults) (errs fieldErrors, err error) {
+		if in.User != "" {
+			errs.add("user", checkWinUser(in.User))
+		}
+		if in.Keymap != "" && winKeyboards[in.Keymap][0] == "" {
+			errs.add("keymap", errors.New("pick a keyboard layout"))
+		}
+		d.Windows = in
+		return errs, nil
+	})
+}
+
+func checkWinUser(name string) error {
+	if !winUser.MatchString(name) {
+		return errors.New("the user takes up to 20 letters, digits, spaces, _ and -")
+	}
+	if winTake.MatchString(name) {
+		return errors.New("Windows uses this name itself, take another one")
+	}
+	return nil
+}
+
 // checkWindows is check for a Windows. Keys, network and scripts are not there yet.
 func (a *installAnswers) checkWindows(o installOffer) (errs fieldErrors) {
 	want := func(ok bool, field, text string) {
@@ -126,8 +159,8 @@ func (a *installAnswers) checkWindows(o installOffer) (errs fieldErrors) {
 	if o.Windows.Server {
 		want(a.User == "Administrator", "user", "the user of Windows Server is Administrator")
 	} else {
-		want(winUser.MatchString(a.User), "user", "the user takes up to 20 letters, digits, spaces, _ and -")
-		want(!winTake.MatchString(a.User) && !strings.EqualFold(a.User, a.Hostname), "user", "Windows uses this name itself, take another one")
+		errs.add("user", checkWinUser(a.User))
+		want(!strings.EqualFold(a.User, a.Hostname), "user", "the machine has this name, take another one")
 	}
 	want(a.Password != "", "password", "enter a password")
 	errs.add("password", checkInstallPassword(a.Password))
