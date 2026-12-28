@@ -1,8 +1,9 @@
 <script>
-	// What is always in the boot menu, the last part of the page Images: only what has a page.
+	// What has a page of its own, the last part of the page Images. All but FreeDOS is always in the boot menu.
 	import { data } from '#lib/store.svelte.js';
 	import { drivers, loadDrivers } from '#lib/drivers.svelte.js';
-	import { shell } from '#lib/toolfiles.svelte.js';
+	import { isBusy, progressText } from '#lib/image.js';
+	import { dos, shell } from '#lib/toolfiles.svelte.js';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import * as Item from '#lib/components/ui/item/index.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -11,13 +12,18 @@
 	$effect(() => {
 		if (!data.entries) return;
 		shell.load().catch(() => {});
+		dos.load().catch(() => {});
 		loadDrivers().catch(() => {});
 	});
 	const count = (n, what) => (n ? `${n} ${n === 1 ? what : what + 's'}` : '');
 	function fact(e) {
 		if (e.id === 'quick-install') return e.status === 'pick' ? 'No system yet' : '';
-		return count(shell.files?.length, 'file');
+		if (e.id === 'uefi-shell') return count(shell.files?.length, 'file');
+		if (!e.enabled) return 'Not added';
+		if (isBusy(e)) return progressText(e).split(' · ')[0]; // there is no room for the bytes on a phone
+		return !e.version && e.status === 'failed' ? 'Download failed' : count(dos.files?.length, 'file');
 	}
+	const freedos = $derived(data.entries.find((e) => e.id === 'freedos'));
 </script>
 
 {#snippet row(href, e, fact)}
@@ -39,6 +45,7 @@
 <!-- -mx-2: the lines and the hover of a row are wider than its text, as in the table -->
 <Item.Group class="-mx-2 w-auto gap-0">
 	{#each data.entries.filter((e) => pages[e.id]) as e (e.id)}{@render row(pages[e.id], e, fact(e))}{/each}
+	{#if freedos}{@render row('/images/freedos-files', freedos, fact(freedos))}{/if}
 	{@render row('/images/drivers', { id: 'windows-drivers', name: 'Windows drivers' }, count(drivers.packs?.filter((p) => !p.own).length, 'folder'))}
 	{@render row('/images/unattended', { id: 'windows-unattended', name: 'Windows Unattended' }, '')}
 </Item.Group>

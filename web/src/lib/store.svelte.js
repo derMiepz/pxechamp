@@ -194,3 +194,9 @@ function listen() {
 		if (events?.readyState === EventSource.CLOSED) restart(2000);
 	});
 }
+
+// puts an image into the boot menu; at once here, the reload brings the rest
+export function addImage(e) {
+	Object.assign(e, { enabled: true, status: e.downloads ? 'queued' : 'ok' });
+	run(() => api.put(`/entries/${e.id}`, { enabled: true }), `${e.name} added`);
+}

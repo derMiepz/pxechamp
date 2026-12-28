@@ -11,8 +11,6 @@
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import OwnBadge from '#lib/OwnBadge.svelte';
-	import ToolFiles from '#lib/ToolFiles.svelte';
-	import { dos } from '#lib/toolfiles.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
@@ -150,16 +148,15 @@
 					{@render row('Secure Boot', e.secure_boot ? 'Can stay on' : 'Has to be off')}
 				{/if}
 				{@render row('Screen in the web UI', (e.screen ?? 'no') === 'no' ? "Can't be shown" : 'Can be shown')}
+				{#if id === 'freedos'}
+					<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+						<dt class="text-muted-foreground">Your files</dt>
+						<dd><a href="/images/freedos-files" class="underline underline-offset-4">Files for FreeDOS</a></dd>
+					</div>
+				{/if}
 			</dl>
 		</Card.Content>
 	</Card.Root>
-
-	{#if id === 'freedos'}
-		<ToolFiles tool={dos} empty="Drop files here, like a BIOS update and its flash tool for DOS.">
-			{#snippet title()}Your files{/snippet}
-			Start FreeDOS, and you are in the drive with your files. A restart deletes what you write there.
-		</ToolFiles>
-	{/if}
 
 	{#if iso}
 		<Card.Root>

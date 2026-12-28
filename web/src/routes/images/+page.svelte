@@ -3,7 +3,7 @@
 	// "Add image" has the rest. Last comes what is always in the menu.
 	// Kept current by the events of the store.
 	import { api } from '#lib/api.js';
-	import { data, run } from '#lib/store.svelte.js';
+	import { addImage, data, run } from '#lib/store.svelte.js';
 	import { bytes } from '#lib/format.js';
 	import { addISOs, addLink, cancelUpload, uploads } from '#lib/isos.svelte.js';
 	import AddImage from '#lib/AddImage.svelte';
@@ -45,12 +45,6 @@
 	const more = $derived(images.filter((e) => !e.enabled).length);
 
 	let adding = $state(false);
-	function add(e) {
-		// at once, the reload brings the rest
-		Object.assign(e, { enabled: true, status: e.downloads ? 'queued' : 'ok' });
-		run(() => api.put(`/entries/${e.id}`, { enabled: true }), `${e.name} added`);
-	}
-
 	const updateAll = () => run(() => api.post('/v1/images/update'));
 
 	// "updated 2 min ago" moves on
@@ -84,6 +78,6 @@
 	</Card.Root>
 
 	<ConfirmDialog bind:open={removing} title="Delete {iso?.name}?" onconfirm={remove}>Deletes the ISO ({bytes(iso?.size ?? 0)}).</ConfirmDialog>
-	<AddImage entries={images} faults={data.plugins} bind:open={adding} onadd={add} onfiles={addISOs} onlink={addLink} />
+	<AddImage entries={images} faults={data.plugins} bind:open={adding} onadd={addImage} onfiles={addISOs} onlink={addLink} />
 	<FileDrop text="Drop the ISO here" onfiles={(files) => ((adding = false), addISOs(files))} />
 {/if}
