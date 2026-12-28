@@ -336,7 +336,10 @@ func (cs *clients) loaded(mac string) bool {
 	return c != nil && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
 }
 
-func (c *client) quickInstall() bool { return strings.HasPrefix(c.LastEntry, "Quick install") }
+// quickInstall: it booted Quick install, or a system of it that is an image of its own.
+func (c *client) quickInstall() bool {
+	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS"
+}
 
 // installerCame notes that Quick install has come up on a machine.
 func (cs *clients) installerCame(mac string) {
@@ -413,7 +416,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 		t.problem = err.Error()
 	case !states[id].Enabled:
 		t.problem = "is not in the menu"
-	case e.downloads() && installed(app.about.Data, e.files()) == "", e.systems() && len(e.ready(app.about.Data, states[id].Picked)) == 0:
+	case e.missing(app.about.Data), e.systems() && len(e.ready(app.about.Data, states[id].Picked)) == 0:
 		t.problem = "is not downloaded yet"
 	case app.windowsProblem(e) != nil:
 		t.problem = "needs the Windows share, which does not run"

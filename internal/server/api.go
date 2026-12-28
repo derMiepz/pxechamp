@@ -313,6 +313,13 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		if states[e.ID].Enabled {
 			st = states[e.files()]
 		}
+		if e.system != nil && st.Enabled { // of its own file, not of all systems
+			if f, err := os.Stat(filepath.Join(app.about.Data, "entries", e.files(), "current", e.system.File)); err == nil {
+				st.Size, st.InstalledAt = f.Size(), f.ModTime().Unix()
+			} else {
+				st.Version, st.Size, st.InstalledAt = "", 0, 0
+			}
+		}
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
@@ -335,7 +342,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		}
 		picked := e.picked(states[e.ID].Picked)
 		for _, o := range e.Options {
-			if o.File != "" {
+			if o.File != "" && o.Entry == "" {
 				s := systemJSON{ID: o.id(), Name: o.Name, File: o.File, Size: o.Size, Picked: slices.Contains(picked, o)}
 				if f, err := os.Stat(filepath.Join(app.about.Data, "entries", e.ID, "current", o.File)); err == nil {
 					s.Size, s.InstalledAt = f.Size(), unixTime(f.ModTime().Unix())
@@ -499,14 +506,16 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Picked != nil || req.Add != "" || req.Remove != "" {
 		for _, id := range slices.Concat(req.Picked, strings.Fields(req.Add), strings.Fields(req.Remove)) {
-			if !slices.ContainsFunc(e.Options, func(o Option) bool { return o.File != "" && o.id() == id }) {
+			if !slices.ContainsFunc(e.Options, func(o Option) bool { return o.File != "" && o.Entry == "" && o.id() == id }) {
 				problem(w, http.StatusBadRequest, e.Name+" has no system "+id)
 				return
 			}
 		}
 		if err := app.upd.pick(e, func(picked []string) []string {
-			if req.Picked != nil {
-				picked = req.Picked
+			if req.Picked != nil { // one with an entry of its own is not in this list
+				picked = append(slices.DeleteFunc(slices.Clone(picked), func(id string) bool {
+					return !slices.ContainsFunc(e.Options, func(o Option) bool { return o.Entry != "" && o.id() == id })
+				}), req.Picked...)
 			}
 			picked = slices.DeleteFunc(slices.Clone(picked), func(id string) bool { return id == req.Add || id == req.Remove })
 			return append(picked, strings.Fields(req.Add)...)

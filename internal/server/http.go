@@ -124,6 +124,10 @@ func handler(app *webApp) http.Handler {
 		dir, file := os.DirFS(filepath.Join(data, "entries", e.files(), "current")), id+"/"+name
 		if own := e.ownFile(name); own != nil {
 			dir = own
+		} else if uses := app.upd.entry(e.Uses); uses != nil {
+			if own := uses.ownFile(name); own != nil {
+				dir = own
+			}
 		}
 		if e.Windows {
 			dir = windowsFS{app, e.shareName(data), app.oldWindows(e)}

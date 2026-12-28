@@ -150,6 +150,9 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		if opt.States != nil && (!ok || !st.Enabled) {
 			continue
 		}
+		if e.missing(data) {
+			continue
+		}
 		label := e.Name
 		if e.downloads() {
 			v := installed(data, e.files())
