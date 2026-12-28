@@ -23,10 +23,10 @@ and newer, for 64 bits. The setup asks for the edition.
 
 ## Without a click
 
-Start the Windows as always. As soon as its setup shows up, the page of the machine has **Quick install**: pick the edition and the disk,
-click **Install**. The disk is erased. At the end you see the desktop.
+Pick **Quick install**, then the Windows, in the boot menu or as next boot. Open the page of the machine, pick the edition and the disk
+and click **Install**. The disk is erased. At the end you see the desktop. The password is sent unencrypted.
 
-Your own `autounattend.xml`: add it on the page **Install**, then pick it as **System**. The password in it is sent unencrypted.
+Your own `autounattend.xml`: add it on the page **Install**, then pick it as **System**.
 
 ## Drivers
 

@@ -16,11 +16,14 @@ import (
 	"unicode/utf16"
 )
 
-// Quick install for Windows: Windows Setup starts as always, and beside it our program in WinPE
-// (watcher/windows/install.go) talks to handleInstaller like install.sh does. When somebody answers in the web UI, it
-// starts Setup again with an answer file. That one holds the password: it goes to the machine once, never to the share.
+// Quick install for Windows: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
+// When somebody has answered in the web UI, it starts Windows Setup with an answer file. That one holds the password: it
+// goes to the machine once, never to the share.
 
-const winKept = 3 * time.Hour // from the start until the new Windows says that it is there
+const (
+	winKept   = time.Hour        // after the last word of Setup, which says how far it is every 3 seconds
+	winStarts = 90 * time.Minute // from a restart until the new Windows says that it is there
+)
 
 // winInstall is what the answer file needs of the medium and the machine.
 type winInstall struct {
@@ -58,12 +61,10 @@ var (
 	winTake = regexp.MustCompile(`(?i)^(administrator|guest|defaultaccount|wdagutilityaccount|system|none)$`)
 )
 
-// winOffer completes the offer of a machine that says it is in Windows Setup. The token of its boot tells which one it is.
-func (app *webApp) winOffer(r *http.Request, o *installOffer) error {
-	mac, id := app.clients.windowsBoot(r.PostFormValue("boot"), remoteIP(r))
-	e := app.upd.entry(id)
-	if e == nil || e.iso != nil { // an ISO of the user keeps the normal setup
-		return errors.New("this is no Windows Setup for Quick install")
+// winOffer completes the offer of a machine that says it is in Windows Setup. e: what it shall install.
+func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOffer) error {
+	if e == nil {
+		return errors.New("this machine has not started Quick install for Windows")
 	}
 	m, err := app.share.medium(e.shareName(app.about.Data))
 	if err != nil {
@@ -176,14 +177,24 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err
 }
 
-// windowsBoot returns the machine and the image to the token of a boot into Windows Setup, both empty without one.
-func (cs *clients) windowsBoot(token, ip string) (mac, id string) {
+// windowsBoot returns the machine that has started Quick install for a Windows with this token, and the Windows.
+func (app *webApp) windowsBoot(token, ip string) (mac string, e *Entry) {
+	cs := app.clients
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	for _, c := range cs.byMAC {
-		if c.pass != nil && c.pass.Windows && c.pass.Sent && c.pass.Token == token && c.IP == ip {
-			return c.MAC, c.pass.Entry
+		if c.pass != nil && c.pass.Quick != "" && c.pass.Sent && c.pass.Token == token && c.IP == ip {
+			return c.MAC, app.upd.entry(c.pass.Quick)
 		}
 	}
-	return "", ""
+	return "", nil
+}
+
+// restarted: a machine is in the menu again. When Windows has just been copied to it, it starts from its disk now.
+func (l *installs) restarted(mac string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if i, _ := l.find(mac); i != nil && i.offer.Windows != nil && slices.Contains([]string{"started", "writing", "finishing"}, i.status.State) {
+		i.status.State, i.status.Percent, i.until = "finishing", 0, time.Now().Add(winStarts)
+	}
 }

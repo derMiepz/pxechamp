@@ -2,9 +2,9 @@
 	const MENU = ' menu'; // no id has a space
 	// what can boot, made once for all rows
 	const targets = $derived.by(() => {
-		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version));
+		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version || e.variants));
 		const items = (e, choices, advanced) =>
-			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: e.tags, arch: e.arch, advanced }));
+			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: e.tags, arch: v.arch ?? e.arch, advanced }));
 		// nobody can turn these off: they come first and look alike, the search still knows the category
 		const fixed = (e) => e.always && e.category !== 'tools';
 		return [

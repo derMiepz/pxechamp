@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -23,14 +24,33 @@ func TestQuickWindows(t *testing.T) {
 	ts.app.syncShare()
 	c := ts.loggedIn(t)
 	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
-	ts.get(t, "/client/picked?entry="+server2025+"&mac="+mac1)
+	const quick = "quick-install/" + server2025
+	menu := ts.menu(t)
+	for _, want := range []string{"item quick-install Quick install", "\n:quick-install\nset target " + quick + "\n", "\n:" + quick + "\n", "/quick.ini winpeshl.ini", "/quick.cmd pxechamp.cmd", "/winpeshl.ini winpeshl.ini", "\n:" + server2025 + "\n"} {
+		if !strings.Contains(menu, want) {
+			t.Errorf("the menu lacks %q:\n%s", want, menu)
+		}
+	}
+	if ini, _ := io.ReadAll(must(windowsFS{app: ts.app, id: share2025}.Open("winpeshl.ini"))); strings.Contains(string(ini), "pxechamp-screen") {
+		t.Errorf("the normal entry: %s", ini)
+	}
+	if ini, _ := io.ReadAll(must(windowsFS{app: ts.app, id: share2025}.Open("quick.ini"))); !strings.Contains(string(ini), "pxechamp-screen.exe, setup \\\\") {
+		t.Errorf("Quick install: %s", ini)
+	}
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"variants":[{"id":"`+quick+`","label":"Windows Server 2025","arch":["bios","efi"]}]`)
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"quick-install/linux"}`, 400, "not downloaded")
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+quick+`"}`, 204, "")
+	if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+quick+"\n") || !strings.Contains(got, "set watch 1\n") {
+		t.Errorf("next boot: %s", got)
+	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"label":"Quick install · Windows Server 2025"`)
 	program := ts.get(t, "/client/watcher?windows&mac="+mac1)
 	_, config, _ := strings.Cut(program[len(program)-watcherConfig:], " ")
 	boot, _, _ := strings.Cut(config, " ")
 	hello := func(boot string) string {
 		return ts.machine(t, testToken, url.Values{"new": {"1"}, "boot": {boot}, "firmware": {"uefi"}, "disks": {hex.EncodeToString([]byte("Disk 0|64000000000|QEMU|1\n"))}})
 	}
-	if got := hello("abc"); !strings.Contains(got, "no Windows Setup") {
+	if got := hello("abc"); !strings.Contains(got, "has not started Quick install") {
 		t.Errorf("a wrong token: %q", got)
 	}
 	hello(boot)
@@ -67,7 +87,16 @@ func TestQuickWindows(t *testing.T) {
 	if got := ts.machine(t, testToken, url.Values{}); strings.Contains(got, "unattend") {
 		t.Error("the answer file is given out twice")
 	}
+	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
+	ts.want(t, c, "GET", path, "", 200, `"state":"finishing"`)
 	ts.machine(t, testToken, url.Values{"state": {"done"}})
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
+}
+
+func must(f fs.File, err error) fs.File {
+	if err != nil {
+		panic(err)
+	}
+	return f
 }

@@ -38,6 +38,8 @@
 		return () => clearInterval(tick);
 	});
 
+	// Quick install offers each Windows of ours that is on (quickmenu.go)
+	const windows = $derived(data.entries.filter((x) => e?.variants?.some((v) => v.id === `quick-install/${x.id}`)));
 	const added = $derived(e?.systems.filter((s) => s.picked) ?? []);
 	// for the dialog a system is like an image
 	const systems = $derived(e?.systems.map((s) => ({ ...s, category: 'install', enabled: s.picked, download_size: s.size })) ?? []);
@@ -55,7 +57,7 @@
 	function askRemove(s) {
 		removing = s;
 		question = `Quick install no longer offers it${loading(s) ? ', and its download stops' : ''}${s.installed_at ? `, and its file is deleted (${bytes(s.size)})` : ''}. You can add it again.`;
-		if (added.length === 1) question += ' It is the last one: Quick install goes out of the boot menu.';
+		if (added.length === 1 && !windows.length) question += ' It is the last one: Quick install goes out of the boot menu.';
 		asking = true;
 	}
 	const remove = () => run(() => api.put(`/entries/${e.id}`, { remove: removing.id }), `${removing.name} removed`);
@@ -113,7 +115,7 @@
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Systems</Card.Title>
+			<Card.Title>Linux</Card.Title>
 			<Card.Description>What Quick install offers.</Card.Description>
 			{#if added.length}
 				<Card.Action class="flex gap-2">
@@ -179,12 +181,28 @@
 					<Empty.Header>
 						<Empty.Media variant="icon"><ZapIcon /></Empty.Media>
 						<Empty.Title>No systems yet</Empty.Title>
-						<Empty.Description>Without one, Quick install is not in the boot menu.</Empty.Description>
+						{#if !windows.length}<Empty.Description>Without a system, Quick install is not in the boot menu.</Empty.Description>{/if}
 					</Empty.Header>
 					<Empty.Content><Button onclick={() => (adding = true)}><PlusIcon /> Add system</Button></Empty.Content>
 				</Empty.Root>
 			{/if}
 		</Card.Content>
+	</Card.Root>
+
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>Windows</Card.Title>
+			<Card.Description>Quick install offers each Windows that is on the page <a class="underline" href="/images">Images</a>.</Card.Description>
+		</Card.Header>
+		{#if windows.length}
+			<Card.Content>
+				<ul>
+					{#each windows as w (w.id)}
+						<li class="flex min-h-11 items-center gap-2.5 not-last:border-b"><EntryIcon e={w} class="text-muted-foreground size-5 shrink-0" /><span class="font-medium">{w.name}</span></li>
+					{/each}
+				</ul>
+			</Card.Content>
+		{/if}
 	</Card.Root>
 
 	<AddImage

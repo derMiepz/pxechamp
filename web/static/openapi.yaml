@@ -377,6 +377,7 @@ components:
       properties:
         id: {type: string, example: hwtest/20-min}
         label: {type: string, example: 20 minutes}
+        arch: {type: array, items: {type: string}, description: "The firmware it starts on, when that is not as for the image", example: [efi]}
     Image:
       type: object
       properties:

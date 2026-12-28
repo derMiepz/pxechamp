@@ -148,7 +148,7 @@ func TestWindowsDrivers(t *testing.T) {
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "disk.inf"), []byte("disk"), 0o644)
 	os.Symlink("../../pxechamp.db", filepath.Join(dir, "db"))
-	ts.want(t, c, "GET", get+"winpeshl.ini", "", 200, "setup.exe /InstallDrivers \\\\127.0.0.1\\"+share2025+"\\drivers\r\n")
+	ts.want(t, c, "GET", get+"winpeshl.ini", "", 200, "setup.exe, /InstallDrivers \\\\127.0.0.1\\"+share2025+"\\drivers\r\n")
 	share, err := mount(t, addr, ts.app.share.password, share2025)
 	if err != nil {
 		t.Fatal(err)

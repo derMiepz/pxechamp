@@ -62,7 +62,7 @@ type pass struct {
 	Sent     bool   // the machine has its program
 	HostKey  string
 	Windows  bool   // it is for Windows Setup
-	Entry    string // the image
+	Quick    string // Quick install shall install this Windows
 	Soon     bool   // our program lends the image a network, so its screen comes at once
 }
 
@@ -103,8 +103,9 @@ func linuxScreen(db *sql.DB) bool { return settingOr(db, "linux_screen", "true")
 // The answer sets ${watch} in iPXE, which loads the watcher then, and ${watchargs}, kernel arguments of the
 // image for that. The caller holds mu.
 func (app *webApp) watchLine(c *client, id string, t target) string {
+	quick := app.quickWindow(id)
 	id, _, _ = strings.Cut(id, "/")
-	e := app.upd.entry(id)
+	e := cmp.Or(quick, app.upd.entry(id))
 	if e != nil && e.Boot != nil && len(t.files) == 0 { // its submenu comes first
 		return ""
 	}
@@ -112,11 +113,14 @@ func (app *webApp) watchLine(c *client, id string, t target) string {
 		return ""
 	}
 	c.pass = nil
-	if e == nil || e.Screen == "" || e.Screen == "no" || !linuxScreen(app.db) {
+	if e == nil || e.Screen == "" || e.Screen == "no" || !linuxScreen(app.db) && quick == nil { // Quick install needs the program for more
 		return ""
 	}
 	password, _ := app.randomPassword() // "" = no login from a terminal
-	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Entry: e.ID, Soon: e.ScreenNet}
+	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Soon: e.ScreenNet}
+	if quick != nil {
+		c.pass.Quick = quick.ID
+	}
 	return "set watch 1\nset watchargs " + e.ScreenArgs + "\n"
 }
 

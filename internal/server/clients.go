@@ -311,7 +311,7 @@ func (cs *clients) starts(c *client, t target) {
 		c.alone, c.mute = c.mute, true
 		cs.finds(c, &found{State: "starting"}, 20*time.Second)
 	}
-	if c.quickInstall() {
+	if c.quickInstall() && len(t.files) > 0 {
 		c.installer = time.Now()
 	}
 	if len(t.files) > 0 {
@@ -397,6 +397,9 @@ func (t target) image() string {
 
 // target looks up an id of the menu for a machine of arch ("" = unknown).
 func (app *webApp) target(id, arch string) (target, bool) {
+	if strings.HasPrefix(id, quickInstall+"/") {
+		return app.quickTarget(id, arch)
+	}
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
@@ -446,7 +449,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 		}
 		t.problem = "asks which one to start (" + strings.Join(ids, ", ") + ")"
 	}
-	asks := e.Variants != "" || len(choices) > 0 && def >= 0
+	asks := e.Variants != "" || id == quickInstall && len(app.quickWindows()) > 0 || len(choices) > 0 && def >= 0
 	if e.Boot != nil && (variant != "" || !asks) { // else the submenu comes first
 		t.files = []string{dir + "/" + e.Boot.Kernel}
 		for _, i := range e.Boot.Initrd {
@@ -469,10 +472,13 @@ func remoteIP(r *http.Request) string {
 func (app *webApp) handleNext(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	arch := map[string]string{"pcbios": "bios", "efi": "efi"}[q.Get("platform")]
+	if !q.Has("now") {
+		app.installs.restarted(parseMAC(q.Get("mac")))
+	}
 	app.clients.sawMachine(q.Get("mac"), q.Get("smbios"))
 	w.Header().Set("Cache-Control", "no-store")
 	io.WriteString(w, "#!ipxe\n")
-	if id := app.takeNext(q.Get("mac"), arch, remoteIP(r), q.Has("now"), q.Get("secure") == "signed"); id == waitMenu {
+	if id := app.startID(app.takeNext(q.Get("mac"), arch, remoteIP(r), q.Has("now"), q.Get("secure") == "signed")); id == waitMenu {
 		io.WriteString(w, "set hold 600000\n") // not for ever: nobody may come
 	} else if id != "" {
 		app.clients.mu.Lock()
@@ -534,7 +540,7 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 		return ""
 	}
 	old := *c
-	t, _ := app.target(id, c.Arch)
+	t, _ := app.target(app.startID(id), c.Arch)
 	c.Next = ""
 	cs.starts(c, t)
 	if t.problem != "" {
@@ -724,7 +730,7 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Next != nil && *req.Next != "" {
-		if t, _ := app.target(*req.Next, c.Arch); t.problem != "" {
+		if t, _ := app.target(app.startID(*req.Next), c.Arch); t.problem != "" {
 			problem(w, http.StatusBadRequest, t.label+" "+t.problem+", so it can't be the next boot")
 			return
 		}
@@ -785,9 +791,12 @@ func (cs *clients) takeBackIf(why func(id string) string) {
 	defer cs.mu.Unlock()
 	var macs []string
 	for _, c := range cs.byMAC {
-		id, _, _ := strings.Cut(c.Next, "/")
+		id, below, _ := strings.Cut(c.Next, "/")
 		if id == "" {
 			continue
+		}
+		if id == quickInstall && below != "" && c.Next != quickLinux {
+			id = below // its Windows
 		}
 		if text := why(id); text != "" {
 			c.Next = ""

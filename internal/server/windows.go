@@ -357,14 +357,11 @@ func (w windowsFS) Open(name string) (fs.File, error) {
 		b.Write(embedded("windows/wimboot"))
 	case driversCab:
 		b.Write(packDrivers(w.app.about.Data))
-	case "winpeshl.ini", "pxechamp.cmd":
-		share := `\\` + w.app.net.Load().IP + `\` + w.id
-		setup := share + `\setup.exe`
-		if !w.old && hasDrivers(w.app.about.Data) {
-			setup += " /InstallDrivers " + share + `\drivers`
-		}
+	case "winpeshl.ini", "pxechamp.cmd", "quick.ini", "quick.cmd": // the last two for Quick install
+		quick := strings.HasPrefix(name, "quick")
+		name = map[bool]string{true: "winpeshl.ini", false: "pxechamp.cmd"}[strings.HasSuffix(name, ".ini")]
 		var text strings.Builder
-		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Setup": setup, "Share": share,
+		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Quick": quick, "Page": w.app.webURL() + "/install", "Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
 			"Port": settingOr(w.app.db, "windows_port", "445"), "Password": w.app.share.password}); err != nil {
 			return nil, err
 		}

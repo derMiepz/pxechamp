@@ -150,7 +150,7 @@
 	});
 
 	// no word for much longer than the start takes
-	const LATE = 120;
+	const LATE = $derived(c.last?.label.includes('Windows') ? 400 : 120);
 	let late = $state(false);
 	$effect(() => {
 		if (phase !== 'starting') return;
@@ -165,7 +165,7 @@
 	const linked = $derived(page.url.hash === '#quick-install');
 
 	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));
-	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run' };
+	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
 	$effect(() => {
 		step = shown === 'starting' && late ? 'late' : shown === 'none' && status ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
 	});
@@ -452,7 +452,7 @@
 {:else if status.state === 'failed'}
 	<Card.Header>
 		<Card.Title class="text-destructive text-xl">Installation failed</Card.Title>
-		<Card.Description>Press Enter at the machine to start again.</Card.Description>
+		<Card.Description>{windows ? 'Start Quick install again.' : 'Press Enter at the machine to start again.'}</Card.Description>
 	</Card.Header>
 	<Card.Content class="break-words whitespace-pre-line">{status.text}</Card.Content>
 {:else if form}

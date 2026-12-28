@@ -578,6 +578,11 @@ func (a *installAnswers) check(o installOffer) (errs fieldErrors) {
 
 // expire forgets the runs that are over. The caller holds mu, also for the next two.
 func (l *installs) expire() {
+	for _, i := range l.runs {
+		if i.status.State == "finishing" && time.Now().After(i.until) && !strings.HasPrefix(i.image, ownFile) {
+			i.status.State, i.status.Text, i.until = "failed", "Windows did not come up. Look at the machine.", time.Now().Add(winKept)
+		}
+	}
 	maps.DeleteFunc(l.runs, func(_ string, i *installRun) bool { return time.Now().After(i.until) })
 }
 
@@ -665,6 +670,10 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	l := &app.installs
 	mac := parseMAC(r.PostFormValue("mac"))
+	var win *Entry
+	if token := r.PostFormValue("boot"); token != "" {
+		mac, win = app.windowsBoot(token, remoteIP(r))
+	}
 	boot := app.clients.quickInstallBoot(mac) // it locks, so before the other lock
 	if r.PostFormValue("new") != "" {
 		app.clients.installerCame(mac)
@@ -682,7 +691,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("new") != "" {
 		offer := readOffer(r)
 		if r.PostForm.Has("boot") {
-			if err := app.winOffer(r, &offer); err != nil {
+			if err := app.winOffer(r, mac, win, &offer); err != nil {
 				http.Error(w, err.Error(), http.StatusForbidden)
 				return
 			}
@@ -738,9 +747,6 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		s.State, i.answers, i.until = "started", "", time.Now().Add(i.kept())
 	case s.State == "waiting" && r.PostFormValue("keyboard") != "":
 		s.State, i.until, i.password = "keyboard", time.Now().Add(installKept), ""
-		if i.offer.Windows != nil {
-			slog.Info("quick install: somebody goes on in Windows Setup", "mac", i.offer.MAC, "seen", fromHex(r, "text"))
-		}
 	case s.State == "keyboard" && r.PostFormValue("start") != "":
 		i.image, i.until = r.PostFormValue("start"), time.Now().Add(installKept)
 		s.State, s.Hostname, s.Address = "started", r.PostFormValue("hostname"), r.PostFormValue("address")
@@ -766,7 +772,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			state = "open"
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
-	case slices.Contains([]string{"started", "loading", "writing"}, s.State) && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
+	case slices.Contains([]string{"started", "loading", "writing", "finishing"}, s.State) && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {

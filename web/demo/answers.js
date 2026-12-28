@@ -381,6 +381,11 @@ const routes = {
 	'POST /api/install/scripts': (s, p, body) => saveScript(s, s.defaults, body),
 	'PUT /api/install/scripts/{id}': (s, { id }, body) => saveScript(s, s.defaults, body, id),
 	'DELETE /api/install/scripts/{id}': (s, { id }) => void (s.defaults.scripts = s.defaults.scripts.filter((o) => o.id !== id)),
+	'POST /api/install/answer-files': (s, p, { name = '', text = '' }) => {
+		refuse({ name: !name.trim() && 'enter a name of up to 60 characters', text: !text.includes('<unattend') && 'this is no answer file: it has to begin with <unattend>' });
+		(s.defaults.answer_files ??= []).push({ id: String(Math.random()), name: name.trim(), disks: [...new Set([...text.matchAll(/<DiskID>(\d+)</g)].map((m) => `Disk ${m[1]}`))] });
+	},
+	'DELETE /api/install/answer-files/{id}': (s, { id }) => void (s.defaults.answer_files = s.defaults.answer_files.filter((f) => f.id !== id)),
 	'PUT /api/settings': (s, p, body) => {
 		const web = (body.web_address ?? '').trim();
 		refuse({ web_address: web && !/^(https?:\/\/)?[\w.-]+(:\d+)?\/?$/.test(web) && 'enter an address like https://pxe.example.org' });

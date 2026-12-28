@@ -62,7 +62,8 @@ export const installStates = {
 	answered: 'Waiting for the machine',
 	started: 'Starting',
 	loading: 'Loading the image',
-	writing: 'Writing to the disk'
+	writing: 'Writing to the disk',
+	finishing: 'Windows starts, this takes a while'
 };
 
 // post-install scripts (scriptType in install.go)
