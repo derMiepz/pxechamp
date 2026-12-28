@@ -29,19 +29,14 @@ import (
 // The archive type comes from the file name.
 func extract(src, dir string, patterns []string, rename map[string]string) (int, error) {
 	var n int
+	to := func(name string) string { return extractTo(name, dir, patterns, rename) }
 	put := func(name string, r io.Reader, size int64) error {
-		name = strings.TrimPrefix(path.Clean("/"+name), "/")
-		for from, to := range rename {
-			if ok, _ := path.Match(from, name); ok {
-				name = path.Clean("/" + to)[1:]
-				break
-			}
-		}
-		if !matchAny(patterns, name) {
+		dst := to(name)
+		if dst == "" {
 			return nil
 		}
 		n++
-		return writeFile(filepath.Join(dir, filepath.FromSlash(name)), r, size)
+		return writeFile(dst, r, size)
 	}
 	f, err := os.Open(src)
 	if err != nil {
@@ -50,7 +45,7 @@ func extract(src, dir string, patterns []string, rename map[string]string) (int,
 	defer f.Close()
 	switch lower := strings.ToLower(src); {
 	case strings.HasSuffix(lower, ".iso"):
-		err = extractISO(f, put)
+		err = extractISO(f, put, func(name string) bool { return to(name) != "" })
 	case strings.HasSuffix(lower, ".zip"):
 		err = extractZip(f, put)
 	case strings.HasSuffix(lower, ".tar"):
@@ -78,6 +73,21 @@ func extract(src, dir string, patterns []string, rename map[string]string) (int,
 		return n, fmt.Errorf("extract %s: %w", filepath.Base(src), err)
 	}
 	return n, nil
+}
+
+// extractTo returns where extract writes the file name of an archive, "" when no pattern wants it.
+func extractTo(name, dir string, patterns []string, rename map[string]string) string {
+	name = strings.TrimPrefix(path.Clean("/"+name), "/")
+	for from, to := range rename {
+		if ok, _ := path.Match(from, name); ok {
+			name = path.Clean("/" + to)[1:]
+			break
+		}
+	}
+	if !matchAny(patterns, name) {
+		return ""
+	}
+	return filepath.Join(dir, filepath.FromSlash(name))
 }
 
 // bunzip unpacks the file name, NAME.bz2, to NAME and deletes it.
@@ -293,14 +303,20 @@ func extractZip(f *os.File, put putFunc) error {
 	return nil
 }
 
+// isoReader is an ISO, or the start of one (isoHead).
+type isoReader interface {
+	fs.File
+	io.ReaderAt
+}
+
 // rockRidge112 is an ISO whose Rock Ridge extension is read as version 1.12.
 type rockRidge112 struct {
-	*os.File
+	isoReader
 	id int64 // where the name of the version is
 }
 
 func (r rockRidge112) ReadAt(b []byte, at int64) (int, error) {
-	n, err := r.File.ReadAt(b, at)
+	n, err := r.isoReader.ReadAt(b, at)
 	if i := r.id - at; i >= 0 && i < int64(n) {
 		copy(b[i:n], "IEEE_P1282")
 	}
@@ -310,7 +326,7 @@ func (r rockRidge112) ReadAt(b []byte, at int64) (int, error) {
 // fixRockRidge returns f for iso9660, which rejects an ISO that says Rock Ridge 1.10 and has the
 // longer file attributes (PX) of 1.12, as those of openSUSE do. The first entry of the root
 // directory has both, the version in its continuation area (CE).
-func fixRockRidge(f *os.File) fs.File {
+func fixRockRidge(f isoReader) fs.File {
 	b, area := make([]byte, isoSector), make([]byte, isoSector)
 	root, err := readISOEntry(f, 16*isoSector+156)
 	if err != nil {
@@ -332,21 +348,42 @@ func fixRockRidge(f *os.File) fs.File {
 	return f
 }
 
-// extractISO walks an ISO9660 image, with Rock Ridge names where the image has them.
-func extractISO(f *os.File, put putFunc) error {
+// extractISO gives put the files of an ISO that want names.
+func extractISO(f *os.File, put putFunc, want func(name string) bool) error {
 	st, err := f.Stat()
 	if err != nil {
 		return err
 	}
-	img, err := iso9660.Read(file.New(fixRockRidge(f), true), st.Size(), 0, 2048)
+	files, err := isoFiles(f, st.Size(), want)
 	if err != nil {
 		return err
+	}
+	for _, i := range files {
+		if err := put(i.name, io.NewSectionReader(f, i.start, i.size), i.size); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// isoExtent is a file in an ISO: size bytes from start.
+type isoExtent struct {
+	name        string
+	start, size int64
+}
+
+// isoFiles returns the files in an ISO9660 image of size bytes that want names, with their Rock Ridge names where the
+// image has them.
+func isoFiles(f isoReader, size int64, want func(name string) bool) ([]isoExtent, error) {
+	img, err := iso9660.Read(file.New(fixRockRidge(f), true), size, 0, 2048)
+	if err != nil {
+		return nil, err
 	}
 	// A file over 4 GiB has several entries of its name: its parts, one after the other on the disk.
 	var names []string
 	sizes := map[string]int64{}
 	if err := fs.WalkDir(img, ".", func(name string, d fs.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() {
+		if err != nil || !d.Type().IsRegular() || !want(name) {
 			return err
 		}
 		info, err := d.Info()
@@ -359,17 +396,15 @@ func extractISO(f *os.File, put putFunc) error {
 		sizes[name] += info.Size()
 		return nil
 	}); err != nil {
-		return err
+		return nil, err
 	}
+	var files []isoExtent
 	for _, name := range names {
 		r, err := img.Open(name) // the first part
 		if err != nil {
-			return err
+			return nil, err
 		}
-		start := int64(r.(*iso9660.File).Location()) * 2048
-		if err := put(name, io.NewSectionReader(f, start, sizes[name]), sizes[name]); err != nil {
-			return err
-		}
+		files = append(files, isoExtent{name, int64(r.(*iso9660.File).Location()) * 2048, sizes[name]})
 	}
-	return nil
+	return files, nil
 }
