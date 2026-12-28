@@ -20,6 +20,13 @@ and newer, for 64 bits. The setup asks for the edition.
   DISM /online /Set-Edition:ServerStandard /ProductKey:XXXXX-XXXXX-XXXXX-XXXXX-XXXXX /AcceptEula
   ```
 
+## Without a click
+
+Start the Windows as always. As soon as its setup shows up, the page of the machine has **Quick install**: pick the edition and the disk,
+click **Install**. The disk is erased. At the end you see the desktop.
+
+Your own `autounattend.xml`: add it on the page **Install**, then pick it as **System**. The password in it is sent unencrypted.
+
 ## Drivers
 
 Windows does not know every network card. If yours is missing, the setup shows a black window with its hardware ID:

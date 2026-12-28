@@ -51,7 +51,7 @@
 	};
 </script>
 
-{#snippet addButton()}<Button onclick={add}><PlusIcon /> Add answer file</Button>{/snippet}
+{#snippet addButton()}<Button onclick={add}><PlusIcon /> Add file</Button>{/snippet}
 
 <Card.Root>
 	<Card.Header>

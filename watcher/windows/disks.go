@@ -78,7 +78,7 @@ func disk(h windows.Handle, n int) string {
 		case 1:
 			kind = clean(windows.UTF16ToString(unsafe.Slice((*uint16)(unsafe.Pointer(&p[72])), 36)))
 		}
-		out += strings.TrimRight(fmt.Sprintf("\tPartition %d %s %s", le.Uint32(p[24:]), size(le.Uint64(p[16:])), kind), " ") + "\n"
+		out += strings.TrimRight(fmt.Sprintf("\t%s %s", size(le.Uint64(p[16:])), kind), " ") + "\n"
 	}
 	if !strings.Contains(out, "\t") {
 		b, got := make([]byte, 1<<20), uint32(0)
