@@ -1,6 +1,6 @@
 #!/bin/sh
-# Draws splash/*.png: the built-in pictures behind the boot menu from splash/splash.svg, the
-# card of the QR code from splash/card.svg, and Pixie from splash/pixie.svg and splash/stars.svg.
+# Draws splash/*.png: the built-in pictures behind the boot menu from splash/splash.svg (the
+# friends of Weeb: splash/weeb.svg), the card of the QR code from splash/card.svg, and Pixie from splash/pixie.svg and splash/stars.svg.
 # Needs chromium, ImageMagick and web/node_modules (the font). Commit the pictures.
 
 set -e
