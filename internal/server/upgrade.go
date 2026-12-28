@@ -37,11 +37,12 @@ type newRelease struct {
 // lookForReleases is the setting for the daily look, on until somebody turns it off.
 func lookForReleases(db *sql.DB) bool { return settingOr(db, "look_for_releases", "true") == "true" }
 
-// upgradeState is the newer release for the web UI, nil = there is none, or nobody wants to know.
+// upgradeState is the newer release for the web UI, nil = there is none, or nobody wants to know. One that somebody
+// asked for shows although the daily look is off.
 func (app *webApp) upgradeState() *newRelease {
 	app.upgradeMu.Lock()
 	defer app.upgradeMu.Unlock()
-	if app.newer == nil || !lookForReleases(app.db) {
+	if app.newer == nil || !lookForReleases(app.db) && !app.askedForRelease {
 		return nil
 	}
 	n := *app.newer
@@ -57,25 +58,46 @@ func (app *webApp) firstLook() {
 	app.lookForRelease()
 }
 
-// lookForRelease looks for a newer release. Without internet it says so only in the log.
+// lookForRelease is the daily look. Without internet it says so only in the log.
 func (app *webApp) lookForRelease() {
 	if release == "" || !lookForReleases(app.db) {
 		return
 	}
+	if err := app.findRelease(); err != nil {
+		slog.Info("could not look for a newer release", "err", err)
+	}
+}
+
+// handleLook is Look now in the settings.
+func (app *webApp) handleLook(w http.ResponseWriter, r *http.Request) {
+	if release == "" {
+		problem(w, http.StatusConflict, "this is a test build, not a release")
+		return
+	}
+	if err := app.findRelease(); err != nil {
+		problem(w, http.StatusBadGateway, "could not look for a new version: "+err.Error())
+		return
+	}
+	app.upgradeMu.Lock()
+	app.askedForRelease = true
+	app.upgradeMu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// findRelease looks for a newer release.
+func (app *webApp) findRelease() error {
 	v, name, sum, err := newestRelease()
 	if err != nil {
-		slog.Info("could not look for a newer release", "err", err)
-		return
+		return err
 	}
 	app.upgradeMu.Lock()
 	defer app.upgradeMu.Unlock()
 	if old := app.newer; !newerRelease(v) || old != nil && (old.Busy || old.Version == v) {
-		return
+		return nil
 	}
 	exe, err := program()
 	if err != nil {
-		slog.Error("upgrade", "err", err)
-		return
+		return err
 	}
 	n := &newRelease{Version: v, URL: releases + "/tag/v" + v, exe: exe, name: name, sum: sum}
 	n.By, n.Command = installedBy(exe)
@@ -93,6 +115,7 @@ func (app *webApp) lookForRelease() {
 	app.newer = n
 	slog.Info("a newer release is out", "version", v, "this", release, "new", n.URL)
 	app.upd.ev.send("images", nil)
+	return nil
 }
 
 func (app *webApp) handleUpgrade(w http.ResponseWriter, r *http.Request) {

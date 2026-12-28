@@ -18,7 +18,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The log has a link for the first setup, so nobody has to type the setup code.
 - `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
 - The web UI says when a new version of PXEChamp is out, and upgrades it
-  from the settings. With a package or a container it shows the command.
+  from the settings. With a package or a container it shows the command. **Look now** looks at once.
 - The page of a machine shows its last 5 hardware tests, and what got worse.
 - Each start of a machine keeps its log: click it in **History**. **Keep logs for** in the settings says how long.
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
