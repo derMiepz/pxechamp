@@ -5,7 +5,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { api } from '#lib/api.js';
-	import { LATE, formatTime, onDisk } from '#lib/format.js';
+	import { LATE, atScreen, formatTime, onDisk } from '#lib/format.js';
 	import { data } from '#lib/store.svelte.js';
 	import DropFile from '#lib/DropFile.svelte';
 	import Paste from '#lib/Paste.svelte';
@@ -76,8 +76,10 @@
 		if (screen || c.awaits || broken) there = true;
 	});
 	const broken = $derived(!!c.last && c.last.label === data.entries.find((e) => e.id === 'start-system')?.name); // its GRUB runs, or the system from the disk
-	const starting = $derived(c.install?.state === 'starting'); // Quick install, also on a machine that shows no screen
-	const startsUp = $derived(`${c.last?.label ?? 'Quick install'} is starting. ${starting ? 'Its questions show' : 'Its screen shows'} here once it has a network.`);
+	// its disk is picked at the machine alone: the screen of Linux is off in the settings
+	const alone = $derived(atScreen(c) && !data.settings?.linux_screen && ['starting', 'waiting', 'keyboard'].includes(c.install?.state));
+	const starting = $derived(alone || c.install?.state === 'starting'); // Quick install, also on a machine that shows no screen
+	const startsUp = $derived(alone ? 'Pick the disk at the machine. Its screen is not shown here: that is off in the settings.' : `${c.last?.label ?? 'Quick install'} is starting. ${starting ? 'Its questions show' : 'Its screen shows'} here once it has a network.`);
 	const disk = $derived(data.entries.find((e) => e.id === 'local')?.name);
 	// iPXE ends with "Could not boot" then, which reads like a fault
 	const toDisk = $derived(away && !c.awaits && c.last?.label === disk && c.last.at !== of);
