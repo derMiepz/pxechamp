@@ -84,8 +84,8 @@ container of the build, `ldd` shows the libraries, `dpkg -S FILE` the package an
 ## The web UI
 
 The scripts and styles in `web/build` contain npm packages, all under the MIT
-licence but Lucide (`@lucide/svelte`, ISC) and the fonts Geist and Geist Mono
-(`@fontsource-variable/geist` and `geist-mono`, SIL Open Font License 1.1). The components in
+licence but Lucide (`@lucide/svelte`, ISC) and the fonts Geist, Geist Mono and Fredoka
+(`@fontsource-variable/geist`, `geist-mono` and `fredoka`, SIL Open Font License 1.1). The components in
 `web/src/lib/components/ui` are from shadcn-svelte (MIT), some of them changed.
 `web/package-lock.json` has the versions. The editor of the post-install scripts is CodeMirror
 (`@codemirror/*`, `@lezer/*`), `js-yaml` finds the line where their YAML breaks (both MIT). The boot menu, the text screen of
