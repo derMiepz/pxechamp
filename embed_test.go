@@ -19,7 +19,7 @@ func TestEmbed(t *testing.T) {
 			names = append(names, string(m[1]))
 		}
 	}
-	for _, dir := range []string{"entries", "plugins/tinycore"} {
+	for _, dir := range []string{"entries", "plugins"} {
 		fs.WalkDir(os.DirFS("."), dir, func(name string, d fs.DirEntry, err error) error {
 			if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
 				names = append(names, name)

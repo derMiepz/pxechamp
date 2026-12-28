@@ -23,8 +23,7 @@ function resolve() {
       { url: dir + "vmlinuz64" },      // the kernel
       { url: dir + "corepure64.gz" },  // the initrd: here, the whole system
     ],
-    // Does the maker have a list of SHA-256 sums? Then PXEChamp checks the download:
-    //   { url: dir + "vmlinuz64", sumsUrl: dir + "SHA256SUMS" },
-    // Tiny Core has only MD5, which PXEChamp does not take.
+    // Tiny Core has only MD5 sums, which PXEChamp does not take. With SHA-256 sums it checks the download:
+    // see sumsUrl in the example talos.
   };
 }

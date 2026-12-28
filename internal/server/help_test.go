@@ -98,7 +98,7 @@ func TestGuideLinks(t *testing.T) {
 			links[cmp.Or(m[1], name)+m[2]] = "guide/" + p
 		}
 	}
-	for _, f := range []string{"plugins/tinycore/entry.yaml", "plugins/tinycore/resolve.js"} {
+	for _, f := range []string{"plugins/tinycore/entry.yaml", "plugins/tinycore/resolve.js", "plugins/talos/entry.yaml", "plugins/talos/resolve.js"} {
 		b, _ := os.ReadFile(f)
 		m := regexp.MustCompile(`/guide/([a-z-]+)\.md(#\S+)?`).FindStringSubmatch(string(b))
 		if m == nil {

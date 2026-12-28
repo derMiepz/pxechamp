@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -41,7 +42,7 @@ func TestPlugins(t *testing.T) {
 	_, body := ts.call(t, c, "GET", "/api/v1/images", "")
 	json.Unmarshal([]byte(body), &list)
 	for _, e := range list.Images {
-		if own := e.ID == "mine" || e.ID == "tinycore"; own != (e.Own == "plugin") {
+		if own := slices.Contains([]string{"mine", "tinycore", "talos"}, e.ID); own != (e.Own == "plugin") {
 			t.Errorf("%s: own %q", e.ID, e.Own)
 		}
 	}
@@ -176,21 +177,43 @@ func TestMenuLabels(t *testing.T) {
 	}
 }
 
-// The example is there at first, works, and does not come back.
-func TestExamplePlugin(t *testing.T) {
+// The examples are there at first, work, and do not come back. One that is new comes to who has another one still.
+func TestExamplePlugins(t *testing.T) {
 	ts := newTestApp(t)
-	data, e := ts.app.about.Data, ts.app.upd.entry("tinycore")
-	if e == nil || ts.row(t, "tinycore") != "off" {
-		t.Fatal("no example, or it is on")
-	}
+	data := ts.app.about.Data
 	withTransport(t, upstream{})
-	r, err := resolve(context.Background(), e, func(string) {})
-	if err != nil || r.Version != "17.1" || len(r.Files) != 2 || r.Files[1].Name != e.Boot.Initrd[0].File || r.Files[0].Name != e.Boot.Kernel {
-		t.Errorf("%+v %v", r, err)
+	for id, version := range map[string]string{"tinycore": "17.1", "talos": "1.15.0"} {
+		e := ts.app.upd.entry(id)
+		if e == nil || ts.row(t, id) != "off" {
+			t.Fatalf("no %s, or it is on", id)
+		}
+		r, err := resolve(context.Background(), e, func(string) {})
+		if err != nil || r.Version != version || len(r.Files) != 2 || r.Files[1].Name != e.Boot.Initrd[0].File || r.Files[0].Name != e.Boot.Kernel {
+			t.Errorf("%+v %v", r, err)
+		}
 	}
-	os.RemoveAll(filepath.Join(pluginDir(data), "tinycore"))
-	if p := newPlugins(data, ts.app.upd, nil); len(p.known) != 0 {
-		t.Error("the example is back")
+	remove := func(id string) { os.RemoveAll(filepath.Join(pluginDir(data), id)) }
+	known := func(what string, want ...string) {
+		t.Helper()
+		if p := newPlugins(data, ts.app.upd, nil); !slices.Equal(slices.Sorted(maps.Keys(p.known)), want) {
+			t.Errorf("%s: %v, want %v", what, p.known, want)
+		}
+	}
+	remove("talos")
+	known("deleted", "tinycore")
+	forget := func() { ts.app.db.Exec("DELETE FROM settings WHERE key = 'examples'") }
+	forget()
+	known("from 0.1.0-beta.1", "talos", "tinycore")
+	remove("talos")
+	remove("tinycore")
+	known("both deleted")
+	forget()
+	known("from 0.1.0-beta.1, deleted there")
+	writePlugin(t, data, "talos", map[string]string{"entry.yaml": ownYAML, "vmlinuz": "", "sub/initrd": ""})
+	os.CopyFS(filepath.Join(pluginDir(data), "tinycore"), os.DirFS("plugins/tinycore"))
+	known("one of their own with that name", "talos", "tinycore")
+	if b, _ := os.ReadFile(filepath.Join(pluginDir(data), "talos/entry.yaml")); string(b) != ownYAML {
+		t.Error("the folder of the user is another one now")
 	}
 }
 

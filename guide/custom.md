@@ -34,7 +34,7 @@ boot:
 
 Everybody in your network can load the files that `entry.yaml` names.
 
-A `resolve.js` downloads the image and keeps it current. The folder `tinycore` is an example to copy. An AI agent can write
+A `resolve.js` downloads the image and keeps it current. The folders `tinycore` and `talos` are examples to copy. An AI agent can write
 both files for you, with the [skill](skill.md). `pxechamp check my-linux` finds faults.
 
 Delete the folder, and the image and its download are gone.

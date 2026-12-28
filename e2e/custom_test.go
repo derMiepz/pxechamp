@@ -44,17 +44,19 @@ func oursPlugin(t *testing.T, data string) {
 }
 
 // TestPlugin starts two images of the user on a BIOS and a UEFI client: one with a script and a file
-// of its own, picked in the menu, then the example, which has to be downloaded.
+// of its own, picked in the menu, then the examples, which have to be downloaded.
 func TestPlugin(t *testing.T) {
 	n := newTestnet(t)
 	data := n.path("data")
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", data).Run() })
 	bin := build(t, n.dir)
 	plugin(t, data, "hello", "category: tools\nscript: |\n  imgfetch {{.URL}}/ok.txt || goto failed\n  prompt --timeout 60000 plugin ok\n  exit 1\n", map[string]string{"ok.txt": "ok\n"})
-	if err := os.CopyFS(pluginDir(data, "tinycore"), os.DirFS("../plugins/tinycore")); err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"tinycore", "talos"} {
+		if err := os.CopyFS(pluginDir(data, id), os.DirFS("../plugins/"+id)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	sudo(t, bin, "update", "--data", data, "hello", "tinycore")
+	sudo(t, bin, "update", "--data", data, "hello", "tinycore", "talos")
 	logs, api := n.loggedIn(bin, data)
 	menu := get(t, "/boot.ipxe")
 	t.Run("clients", func(t *testing.T) {
@@ -63,7 +65,7 @@ func TestPlugin(t *testing.T) {
 				t.Parallel()
 				items := menuItems(menu, map[string]string{"bios": "pcbios", "uefi": "efi"}[arch])
 				vm, mac := "TestPlugin-"+arch, fmt.Sprintf("52:54:00:99:40:%02x", i+1)
-				n.vm(t, vm, mac, arch == "uefi", 1024, "virtio-net-pci")
+				n.vm(t, vm, mac, arch == "uefi", 2048, "virtio-net-pci")
 				ip := n.waitLease(t, mac, 60*time.Second)
 				logs.wait(t, "splash", 120*time.Second, fetched(ip, "/splash.png", "200"))
 				time.Sleep(time.Second)
@@ -74,6 +76,18 @@ func TestPlugin(t *testing.T) {
 				logs.wait(t, "initrd", 120*time.Second, fetched(ip, "/files/tinycore/corepure64.gz", "200"))
 				time.Sleep(40 * time.Second) // its kernel says nothing on the serial port
 				t.Logf("tinycore: %s", n.screendump(t, vm, vm+"-tinycore"))
+				api(t, "PUT", "/v1/machines/"+mac, `{"next":"talos"}`)
+				n.monitor(t, vm, "system_reset")
+				logs.wait(t, "initrd", 120*time.Second, fetched(ip, "/files/talos/initramfs-amd64.xz", "200"))
+				up := time.Now() // it waits for its configuration on this port
+				for exec.Command("sudo", "ip", "netns", "exec", ns+"-router", "timeout", "3", "bash", "-c", "</dev/tcp/"+ip+"/50000").Run() != nil {
+					if time.Since(up) > 3*time.Minute {
+						t.Fatalf("talos does not answer, screen: %s", n.screendump(t, vm, vm+"-talos"))
+					}
+					time.Sleep(2 * time.Second)
+				}
+				time.Sleep(10 * time.Second)
+				t.Logf("talos after %s: %s", time.Since(up).Round(time.Second), n.screendump(t, vm, vm+"-talos"))
 				t.Logf("log: %s", api(t, "GET", "/v1/machines/"+mac+"/log", ""))
 			})
 		}

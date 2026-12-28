@@ -1,0 +1,12 @@
+# An example with a project on GitHub. The simplest one is tinycore.
+# https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#your-own-images
+name: Talos Linux
+category: install # install, rescue, security or tools
+tags: [linux, server]
+arch: [bios, efi]
+note: needs 2 GB of RAM
+size: 115000000 # bytes, about
+boot:
+  kernel: vmlinuz-amd64 # the names of the files in resolve.js
+  initrd: [initramfs-amd64.xz]
+  cmdline: talos.platform=metal slab_nomerge pti=on # options for the kernel, from the docs of Talos
