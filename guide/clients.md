@@ -58,6 +58,7 @@ What the machine started last, and what went wrong. **Loaded** means that it got
 the system really came up.
 
 **Hardware** shows what is in the machine. Add **Hardware scan** under **Images** and start it once to see it.
+
 **Log** helps when something fails. Logs of installers can contain passwords.
 
 **History** lists the starts before. Click one to see its log.
