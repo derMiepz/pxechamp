@@ -17,7 +17,8 @@ Forgot your password? Run `sudo pxechamp passwd`.
 Click **Add image** and pick what you want in the boot menu. PXEChamp downloads it and looks for updates every day.
 Or drop [your own ISO](custom.md#your-own-iso) on the page.
 
-Click an image to update it now, add [kernel arguments](entries.md#kernel-arguments) or remove it. **Remove** deletes its files.
+Click an image to update it now, add [kernel arguments](entries.md#kernel-arguments) or delete it.
+**Delete** takes it out of the boot menu and deletes its files.
 
 A yellow triangle means that something went wrong. Point at it to see what. After a failed update you still have the old version.
 

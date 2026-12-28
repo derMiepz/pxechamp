@@ -24,7 +24,7 @@ for the user `pxechamp`. No links out of the folder.
 2. `sudo pxechamp update ID` puts the image into the boot menu and downloads it. Again after each change of `extract` or `boot`: it
    takes the files anew, also when the version is the same.
 3. `curl -s http://SERVER:7930/boot.ipxe` has a section `:ID`. Get each address in it once with `curl -fI`.
-4. Boot a machine: the user picks the image in the boot menu, or sets it as **Next boot** on the page **Clients**. The log of
+4. Boot a machine: the user picks the image in the boot menu, or sets it as **Next boot** on the page **Machines**. The log of
    the machine there shows which files it got. A test machine is best: an installer can erase disks. Ask the user before a
    machine starts or restarts.
 

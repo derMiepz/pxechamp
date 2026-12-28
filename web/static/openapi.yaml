@@ -269,7 +269,7 @@ components:
             result: {type: string, description: "loading, loaded, installed, broken or skipped. Empty: PXEChamp can't tell", example: loaded}
             reason: {type: string, description: Why it is broken or skipped, example: ""}
         screen: {type: boolean, description: It shows the boot menu now, example: false}
-        needs_key: {type: boolean, description: Its screen needs the key of PXEChamp, example: false}
+        needs_key: {type: boolean, description: Its screen needs the Secure Boot key of PXEChamp, example: false}
         install:
           type: object
           description: Quick install or Windows Unattended, only while it is on this machine
@@ -393,7 +393,7 @@ components:
         name: {type: string, example: SystemRescue}
         category: {type: string, example: rescue}
         tags: {type: array, items: {type: string}, example: [linux, live]}
-        always: {type: boolean, description: It can't be removed, example: false}
+        always: {type: boolean, description: It can't be deleted, example: false}
         arch: {type: [array, "null"], items: {type: string}, description: "The firmware it starts on, null: any", example: [bios, efi]}
         downloads: {type: boolean, description: It has files to download, example: true}
         kernel: {type: boolean, description: It takes extra kernel arguments, example: true}

@@ -120,7 +120,7 @@ func newWebApp(ab about, entries []*Entry, password string) (*webApp, error) {
 		key: sync.OnceValue(func() *ownKey {
 			k, err := loadKey(ab.Data)
 			if err != nil {
-				slog.Error("no key for Secure Boot: machines boot without it, but none can be enrolled until this is repaired and PXEChamp restarted", "err", err)
+				slog.Error("no Secure Boot key: machines boot without it, but none can be enrolled until this is repaired and PXEChamp restarted", "err", err)
 				return nil
 			}
 			return k

@@ -776,7 +776,7 @@ func (cs *clients) takeBack(e *Entry) {
 		if id != e.ID {
 			return ""
 		}
-		return e.Name + " was removed"
+		return e.Name + " was deleted"
 	})
 }
 

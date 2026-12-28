@@ -1,7 +1,7 @@
-# Clients
+# Machines
 
 Every machine that has booted from the network. Click one to open its page. Click its name there to change
-it, or **Add a note**. The bin removes it. With more than 1000 machines the oldest ones go, but never one with a name.
+it, or **Add a note**. The bin deletes it. With more than 1000 machines the oldest ones go, but never one with a name.
 
 ## Next boot
 
@@ -34,7 +34,7 @@ Here you see what the machine shows. Click it and use your keyboard and mouse. S
 - For this, a small program runs as root on the machine. It is gone after a restart.
 
 No screen? Give the machine a minute, it needs a network first. Tails, FreeBSD, OPNsense and Memtest86+ never show one. With
-Secure Boot on, [enroll the key](network.md#enroll-the-key) to see the boot menu too.
+Secure Boot on, [enroll the Secure Boot key](network.md#enroll-the-secure-boot-key) to see the boot menu too.
 
 You can also scan the QR code in the boot menu to open this page on your phone.
 

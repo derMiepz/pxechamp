@@ -114,7 +114,7 @@ your disk and starts one without its own boot loader. Then repair that.
 ### 🔒 Secure Boot
 
 - It can stay on. The boot menu shows which images need it off.
-- To see the boot menu in the browser too, [enroll the key](https://github.com/wubbl0rz/pxechamp/blob/master/guide/network.md#enroll-the-key)
+- To see the boot menu in the browser too, [enroll the key](https://github.com/wubbl0rz/pxechamp/blob/master/guide/network.md#enroll-the-secure-boot-key)
   once at the machine.
 
 ### 📦 Which file?

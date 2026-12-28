@@ -1,6 +1,6 @@
 # Makers of network cards
 
-`oui.txt.gz` names the maker of a block of MAC addresses, for the Clients page. It is made
+`oui.txt.gz` names the maker of a block of MAC addresses, for the page Machines. It is made
 by `scripts/oui.sh` (or `go generate ./internal/oui`) from the CSV files (`oui`, `mam`, `oui36`,
 `iab`: blocks of 24, 28 and 36 bits) of the Debian package
 [ieee-data](https://packages.debian.org/sid/ieee-data) 20260625, SHA-256 of the .deb

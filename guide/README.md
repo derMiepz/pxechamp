@@ -1,7 +1,7 @@
 # pxechamp guide
 
-- [machines](machines.md): turn on network boot, virtual machines, no menu
-- [clients](clients.md): next boot, turn on, screen, console, reboot
+- [set up a machine](machines.md): turn on network boot, virtual machines, no menu
+- [machines](clients.md): next boot, turn on, screen, console, reboot
 - [quick-install](quick-install.md): a server system on the disk in a minute
 - [entries](entries.md): what each image needs, kernel arguments
 - [windows](windows.md): install Windows 11 and Windows Server

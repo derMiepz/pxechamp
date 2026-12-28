@@ -69,7 +69,7 @@
 								aria-invalid={!!errors.password}
 							/>
 						</div>
-						{#if hasPassword}<Button variant="outline" onclick={() => (form.forget = true)}>Remove</Button>{/if}
+						{#if hasPassword}<Button variant="outline" onclick={() => (form.forget = true)}>Delete</Button>{/if}
 					</div>
 					{#if errors.password}<Field.Error>{errors.password}</Field.Error>{/if}
 					<Field.Description>Take a long password or none: its hash is sent unencrypted.</Field.Description>
