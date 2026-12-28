@@ -1,6 +1,6 @@
 <script>
 	// The files that a tool gets when it starts (toolfiles.svelte.js), as a card: they come by a click or dropped on the page.
-	// title, action: of the card. empty: what to drop. children: what to do with the files in the tool
+	// title: of the card. top: above the files. empty: what to drop. children: what to do with the files in the tool
 	import { api } from '#lib/api.js';
 	import { data, run } from '#lib/store.svelte.js';
 	import { bytes } from '#lib/format.js';
@@ -17,7 +17,7 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 
-	let { tool, title, description = '', empty, children } = $props();
+	let { tool, title, description = '', top, empty, children } = $props();
 	const { who } = tool, inside = who.replace('The', 'the');
 
 	// again after each event of the images: somebody else may have added one
@@ -50,6 +50,7 @@
 			<Card.Action><Button class="max-sm:h-11" onclick={() => input.click()}><PlusIcon /> Add files</Button></Card.Action>
 		</Card.Header>
 		<Card.Content>
+			{@render top?.()}
 			<input type="file" multiple hidden bind:this={input} onchange={(ev) => (tool.add([...ev.target.files]), (ev.target.value = ''))} />
 			{#if tool.uploads.length || tool.files.length}
 				<Item.Group class="gap-0">
