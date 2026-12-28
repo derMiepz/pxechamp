@@ -649,7 +649,7 @@ func expectedSum(ctx context.Context, f File) (string, hash.Hash, error) {
 		var list string
 		var err error
 		if f.SigURL != "" {
-			list, err = h.signed(f.SumsURL, f.SigURL)
+			list, err = h.signed(f.SumsURL, f.SigURL, nil)
 		} else {
 			list, err = h.get(f.SumsURL, "")
 		}

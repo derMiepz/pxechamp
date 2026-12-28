@@ -26,6 +26,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
 - Images of your own: a second example, `talos` for Talos Linux, a project on GitHub with checksums. It comes to who still has the
   first one, too.
+- Images of your own: `http.signed` in a `resolve.js` checks signatures of OpenPGP, signify and minisign. `http.signify` stays for
+  images that have it.
 - Images of your own: the example `tinycore` explains each line, and the guide says what `resolve()` gives back. A login in an
   address, `https://user:password@host/file`, also goes on after a redirect on the same server, and shows in no log and no error.
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.

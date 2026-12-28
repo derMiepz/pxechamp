@@ -269,7 +269,7 @@ type hostAPI struct {
 
 // objects are what resolve.js can call, next to log(). skill/SKILL.md describes them.
 func (h hostAPI) objects() map[string]map[string]any {
-	return map[string]map[string]any{
+	return map[string]map[string]any{ // signify is for plugins of 0.1.0-beta.1, signed does that now
 		"http":   {"get": h.get, "json": h.json, "location": h.location, "signed": h.signed, "signify": h.signify},
 		"nix":    {"narinfo": h.narinfo},
 		"cab":    {"first": h.firstOfCab},

@@ -162,8 +162,8 @@ each other. Do not download from a site whose robots.txt or terms forbid it.
 | `http.get(url, sha256)` | the text there. `sha256` is optional |
 | `http.json(url, body)` | the JSON there. With `body` it is a POST |
 | `http.location(url)` | where the redirects lead |
-| `http.signed(url, sigUrl)` | the text, when one of the `keys` has signed it. Without `sigUrl` the signature is around the text |
-| `http.signify(url, sigUrl, keys)` | the same for signify and minisign, `keys` is a list of base64 |
+| `http.signed(url, sigUrl)` | the text, when one of the `keys` of `entry.yaml` has signed it with OpenPGP. With `""` for `sigUrl` the signature is in the text |
+| `http.signed(url, sigUrl, keys)` | the same for signify and minisign, `keys` is a list of base64 |
 | `page.match(url, re)` | the first match of a regular expression of Go in the page: `m[0]` is all of it, `m[1]` the first group, `m.name` is `(?P<name>...)` |
 | `html.select(text, css)` | the elements, each with `attr(name)` and `text()` |
 | `github.latest(repo, re)` | the newest release and its first file that matches: `version`, `url`, `name`, `sha256` |

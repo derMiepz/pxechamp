@@ -280,6 +280,7 @@ func TestSkill(t *testing.T) {
 			}
 		}
 		slices.Sort(got)
+		got = slices.Compact(got) // http.signed has two rows
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
 			t.Errorf("%s:\nskill %v\ncode  %v", what, got, want)
@@ -299,7 +300,9 @@ func TestSkill(t *testing.T) {
 	functions := []string{"log"}
 	for o, fns := range (hostAPI{}).objects() {
 		for f := range fns {
-			functions = append(functions, o+"."+f)
+			if f != "signify" { // old, still there for plugins that have it
+				functions = append(functions, o+"."+f)
+			}
 		}
 	}
 	same("functions", section("\n| function |", "\nAn error"), `[a-z.A-Z]+`, functions)

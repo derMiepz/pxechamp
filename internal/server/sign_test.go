@@ -285,10 +285,51 @@ func TestSignify(t *testing.T) {
 				if sig == "" {
 					from = u.URL + "/both"
 				}
-				got, err := h.signify(from, sig, []string{pub})
-				if err != c.want || err == nil && got != text {
-					t.Errorf("%s %s %q: %q, %v, want %v", kind, name, sig, got, err, c.want)
+				for _, check := range []func(u, sig string, keys []string) (string, error){h.signed, h.signify} {
+					got, err := check(from, sig, []string{pub})
+					if err != c.want || err == nil && got != text {
+						t.Errorf("%s %s %q: %q, %v, want %v", kind, name, sig, got, err, c.want)
+					}
 				}
+			}
+		}
+	}
+}
+
+// http.signed goes by the keys it is told: a signature of the other kind counts for nothing, a right one either.
+func TestSignedKinds(t *testing.T) {
+	u, maker := newTestUpstream(t), pgpKey(t, packet.Config{})
+	pub, sign := signifyKey(t)
+	const text = "SHA256 (a) = 1\n"
+	u.files = map[string][]byte{"/text": []byte(text), "/pgp": pgpSign(t, maker, []byte(text), nil), "/pgp-in": []byte(signInline(t, maker, text)),
+		"/signify": []byte(sign("Ed", text)), "/signify-in": []byte(sign("ED", text) + text)}
+	e := testEntry(t, u.URL, toolYAML)
+	for call, want := range map[string]error{
+		`u + "text", u + "pgp"`:                 nil,
+		`u + "pgp-in"`:                          nil,
+		`u + "pgp-in", u + "pgp-in"`:            nil,
+		`u + "text", u + "signify", K`:          nil,
+		`u + "signify-in", "", K`:               nil,
+		`u + "signify-in", u + "signify-in", K`: nil,
+		`u + "text"`:                            errNoSignature,
+		`u + "text", "", K`:                     errNoSignature,
+		`u + "text", u + "signify"`:             errSignature,
+		`u + "signify-in"`:                      errNoSignature,
+		`u + "text", u + "pgp", K`:              errNoSignature,
+		`u + "pgp-in", "", K`:                   errNoSignature,
+		`u + "text", u + "signify", []`:         errNewKey,
+		`u + "text", u + "pgp", []`:             errNoSignature,
+	} {
+		e.keys = openpgp.EntityList{maker}
+		e.Resolve = `function resolve() { const u = "` + u.URL + `/", K = ["` + pub + `"];
+			if (http.signed(` + call + `).trim() != "SHA256 (a) = 1") throw new Error("another text");
+			return {version: "1", url: u + "text"}; }`
+		if _, err := resolve(context.Background(), e, func(string) {}); err != want {
+			t.Errorf("%s: %v, want %v", call, err, want)
+		}
+		if e.keys = nil; !strings.Contains(call, "K") && want == nil {
+			if _, err := resolve(context.Background(), e, func(string) {}); err != errNewKey {
+				t.Errorf("%s, no key: %v", call, err)
 			}
 		}
 	}
