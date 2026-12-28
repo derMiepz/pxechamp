@@ -50,7 +50,7 @@ The password changes with every boot. Your SSH keys from the page **Quick instal
 
 ## Reboot
 
-**Reboot** restarts the machine. Did you pick nothing? Then the boot menu waits 10 minutes for you. Unsaved work is lost.
+**Reboot** restarts the machine, also in the middle of Windows Setup. Did you pick nothing? Then the boot menu waits 10 minutes for you. Unsaved work is lost.
 
 ## Last boot
 

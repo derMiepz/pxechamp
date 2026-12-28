@@ -371,12 +371,22 @@ func TestWindowsScreen(t *testing.T) {
 	if con == nil || con.scr.linux.Login != nil || ts.app.sshOn != nil {
 		t.Fatal("not connected, or with a login")
 	}
-	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"seen":true,"here":false,"windows":true}`)
-	ts.want(t, c, "POST", "/api/v1/machines/"+mac1+"/restart", "", 404, "")
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"seen":true,"here":false,"windows":true,"setup":true}`)
 	ts.want(t, c, "GET", "/api/clients/"+mac1+"/messages", "", 404, "")
 	ts.want(t, c, "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,"linux_screen":false}`, 204, "")
+	ts.app.installs.runs[testToken] = &installRun{until: time.Now().Add(time.Hour), offer: installOffer{MAC: mac1, Windows: &winInstall{}}, status: installStatus{State: "writing"}}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"install":{"state":"writing"`)
+	ts.want(t, c, "POST", "/api/v1/machines/"+mac1+"/restart", "", 204, "")
+	if status, body := ts.call(t, c, "GET", "/api/v1/machines", ""); status != 200 || strings.Contains(body, `"install"`) || !strings.Contains(body, `"restart":"network"`) {
+		t.Errorf("rebooted: %s", body)
+	}
+	if mac, _ := ts.app.windowsBoot(token, "127.0.0.1"); mac != "" {
+		t.Error("it may begin again while it reboots")
+	}
 	con.conn.Close()
 	time.Sleep(3100 * time.Millisecond) // as long as it lives
+	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
+	ts.want(t, c, "GET", "/api/install/"+mac1, "", 200, `"state":"none"`)
 	if got := ts.get(t, picked); strings.Contains(got, "watch") {
 		t.Errorf("with the setting off: %q", got)
 	}

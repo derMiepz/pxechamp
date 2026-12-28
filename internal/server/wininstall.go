@@ -246,11 +246,20 @@ func (app *webApp) windowsBoot(token, ip string) (mac string, e *Entry) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	for _, c := range cs.byMAC {
-		if c.pass != nil && c.pass.Unattended != "" && c.pass.Sent && c.pass.Token == token && c.IP == ip {
+		if c.pass != nil && c.pass.Unattended != "" && c.pass.Sent && c.pass.Token == token && c.IP == ip && c.restart == "" {
 			return c.MAC, app.upd.entry(c.pass.Unattended)
 		}
 	}
 	return "", nil
+}
+
+// cutOff ends Windows Unattended on a machine that was rebooted in the web UI: nothing on its disk will start.
+func (l *installs) cutOff(mac string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	maps.DeleteFunc(l.runs, func(_ string, i *installRun) bool {
+		return i.offer.MAC == mac && i.offer.Windows != nil && !slices.Contains([]string{"done", "failed"}, i.status.State)
+	})
 }
 
 // restarted: a machine is in the menu again. When Windows has just been copied to it, it starts from its disk now.
