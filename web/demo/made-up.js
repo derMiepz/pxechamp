@@ -15,6 +15,7 @@ export const images = {
 	hwtest: { size: 1.2e9, days: 5 },
 	clonezilla: { size: 480e6, days: 21, set: { status: 'failed', error: 'download: the connection was closed after 212 MiB of 480 MiB' } },
 	memtest: { size: 1.1e6, days: 60 },
+	freedos: { size: 317e6, days: 5 },
 	netinfo: {}, local: {}, 'uefi-shell': {}
 };
 
@@ -26,6 +27,9 @@ export const isos = [['lubuntu-26.04-desktop-amd64.iso', 3.4e9, 'Lubuntu 26.04 L
 
 // for the UEFI Shell
 export const shellFiles = [['AfuEfix64.efi', 655e3], ['E7D25AMS.1K0', 33.6e6], ['startup.nsh', 62]].map(([name, size]) => ({ name, size, problem: '', folder: false }));
+
+// and for FreeDOS
+export const dosFiles = [['AFUDOS.EXE', 178e3], ['bios-update-1.23.rom', 16.8e6, 'BIOS-U~1.ROM']].map(([name, size, dos]) => ({ name, size, dos, problem: '', folder: false }));
 
 // for Windows
 const driver = (file, name, cls, provider, version, date, windows = '', problem = '') => ({ file, name, devices: 1, class: cls, provider, version, date, windows, problem });

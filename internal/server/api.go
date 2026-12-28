@@ -70,8 +70,8 @@ type webApp struct {
 	sshOn    net.Listener // nil = there is no machine to log in to (serveSSH)
 	sshFails fails
 
-	splashMu sync.Mutex // one change of the splash pictures at a time
-	shellMu  sync.Mutex // one archive for the UEFI Shell gets unpacked at a time
+	splashMu   sync.Mutex // one change of the splash pictures at a time
+	shell, dos *toolBox
 
 	upgradeMu sync.Mutex
 	newer     *newRelease // nil = none is known (upgrade.go)
@@ -236,7 +236,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("PUT /api/splash/{name}", a.protect(app.handleSplash))
 	api.HandleFunc("DELETE /api/splash/{name}", a.protect(app.handleSplashDelete))
 	app.registerISOs(api)
-	app.registerShellFiles(api)
+	app.registerToolFiles(api)
 	app.registerDrivers(api)
 	app.registerDev(mux, api)
 	api.HandleFunc("/api/", a.protect(func(w http.ResponseWriter, r *http.Request) {

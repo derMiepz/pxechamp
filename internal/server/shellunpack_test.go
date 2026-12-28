@@ -38,7 +38,7 @@ func TestShellUnpack(t *testing.T) {
 	const path = "/api/uefi-shell/"
 	put := func(name, body string) { t.Helper(); ts.want(t, c, "POST", path+name, body, 204, "") }
 	left := func() (names []string) {
-		list, _ := os.ReadDir(ts.app.shellDir())
+		list, _ := os.ReadDir(ts.app.shell.dir())
 		for _, d := range list {
 			names = append(names, d.Name())
 		}
@@ -55,7 +55,7 @@ func TestShellUnpack(t *testing.T) {
 	if got := fmt.Sprint(left()); got != "[E7D75_AMS.1P5 Flash.efi bios.zip up.bin]" {
 		t.Error(got)
 	}
-	if b, _ := os.ReadFile(filepath.Join(ts.app.shellDir(), "E7D75_AMS.1P5")); string(b) != "bios" {
+	if b, _ := os.ReadFile(filepath.Join(ts.app.shell.dir(), "E7D75_AMS.1P5")); string(b) != "bios" {
 		t.Errorf("%q", b)
 	}
 	ts.want(t, c, "POST", path+"bios.zip/unpack", "", 400, "Already there, delete first: E7D75_AMS.1P5, Flash.efi, up.bin")
@@ -69,7 +69,7 @@ func TestShellUnpack(t *testing.T) {
 	broken := []byte(makeZIP(t, func(h *zip.FileHeader) { h.Method = zip.Store }, "good.bin", "good", "bad.bin", "contents"))
 	broken[bytes.Index(broken, []byte("contents"))] = 'C'
 	many := []string{}
-	for i := range shellLimits.files + 1 {
+	for i := range ts.app.shell.limits.files + 1 {
 		many = append(many, fmt.Sprint(i), "x")
 	}
 	large := []byte(makeZIP(t, nil, "a", "x"))
@@ -134,7 +134,7 @@ func TestShellUnpackTAR(t *testing.T) {
 	c := ts.loggedIn(t)
 	const path = "/api/uefi-shell/"
 	left := func() string {
-		list, _ := os.ReadDir(ts.app.shellDir())
+		list, _ := os.ReadDir(ts.app.shell.dir())
 		return fmt.Sprint(list)
 	}
 	good := makeTAR(t, nil, "./bios/", "", "./bios/E7D75 AMS.1P5", "bios", "./bios/._Flash.efi", "mac", "./bios/Flash.efi", "tool", "ä.pdf", "x", "../../up.bin", "up")
@@ -143,7 +143,7 @@ func TestShellUnpackTAR(t *testing.T) {
 		ts.want(t, c, "GET", path+name+"/unpack", "", 200, `{"files":[{"name":"E7D75_AMS.1P5","from":"bios/E7D75 AMS.1P5","size":4},{"name":"Flash.efi","from":"bios/Flash.efi","size":4},`+
 			`{"name":"up.bin","from":"../../up.bin","size":2}],"left":["ä.pdf"]}`)
 		ts.want(t, c, "POST", path+name+"/unpack", "", 204, "")
-		if b, _ := os.ReadFile(filepath.Join(ts.app.shellDir(), "E7D75_AMS.1P5")); string(b) != "bios" {
+		if b, _ := os.ReadFile(filepath.Join(ts.app.shell.dir(), "E7D75_AMS.1P5")); string(b) != "bios" {
 			t.Errorf("%s: %q", name, b)
 		}
 		ts.want(t, c, "POST", path+name+"/unpack", "", 400, "Already there, delete first")
@@ -159,7 +159,7 @@ func TestShellUnpackTAR(t *testing.T) {
 		return func(h *tar.Header) { h.Typeflag, h.Linkname, h.Size = kind, "/etc/passwd", 0 }
 	}
 	many := []string{}
-	for i := range shellLimits.files + 1 {
+	for i := range ts.app.shell.limits.files + 1 {
 		many = append(many, fmt.Sprint(i), "x")
 	}
 	large := []byte(makeTAR(t, nil, "a", "x"))

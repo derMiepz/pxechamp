@@ -37,7 +37,7 @@ func TestShellFiles(t *testing.T) {
 	}
 	// put there by hand
 	writeCustom(t, ts.app.about.Data, map[string]string{"uefi-shell/a b.efi": "xy", "uefi-shell/sub/x.efi": "", "secret": "no"})
-	os.Symlink("../secret", filepath.Join(ts.app.shellDir(), "link"))
+	os.Symlink("../secret", filepath.Join(ts.app.shell.dir(), "link"))
 	ts.want(t, c, "GET", path, "", 200, `{"name":"a b.efi","size":2,"problem":"The name can only`)
 	ts.want(t, c, "GET", path, "", 200, `,"problem":"The shell gets only plain files, no links","folder":false}`)
 	ts.want(t, c, "GET", path, "", 200, `{"name":"sub","size":0,"problem":"The shell does not get folders","folder":true}`)
