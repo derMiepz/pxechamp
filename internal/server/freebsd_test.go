@@ -49,6 +49,28 @@ func TestUpdateFreeBSD(t *testing.T) {
 	}
 }
 
+// An own ISO of FreeBSD gets a changed copy beside it, which goes with it.
+func TestOwnFreeBSD(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	go ts.app.isos.run()
+	iso := bytes.ReplaceAll(makeISO(t, map[string]string{"/boot/loader.conf": "a=1", "/boot/isoboot": "x"}), []byte("\x0cLOADER.CON;1\x00"), []byte("\x0dLOADER.CONF;1"))
+	ts.want(t, c, "POST", "/api/isos/FreeBSD-15.iso", string(iso), 204, "")
+	ts.waitState(t, c, `"state":"ok","text":"Should start with BIOS and UEFI · needs about 2 GB of RAM"`)
+	id := isoID("FreeBSD-15.iso")
+	at := "/files/" + id + "/" + ts.app.isos.file("FreeBSD-15.iso").stamp() + "/" + isoImage
+	if menu := ts.menu(t); !strings.Contains(menu, at+" || goto failed\n") {
+		t.Fatalf("menu:\n%s", menu)
+	}
+	if got := ts.get(t, at); !strings.Contains(got, "iso_name=\"/boot/isoboot\"") {
+		t.Error("the copy is not the one that is served")
+	}
+	ts.want(t, c, "DELETE", "/api/isos/FreeBSD-15.iso", "", 204, "")
+	if _, err := os.Stat(ramFile(filepath.Join(ts.app.isos.dir, "FreeBSD-15.iso"))); err == nil {
+		t.Error("the copy is still there")
+	}
+}
+
 func unpackUzip(t *testing.T, b []byte) []byte {
 	var out bytes.Buffer
 	at := func(i uint32) uint64 { return binary.BigEndian.Uint64(b[136+8*i:]) }
