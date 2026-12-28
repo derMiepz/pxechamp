@@ -32,7 +32,7 @@
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 
 	// Browser = only this browser (localStorage: light/dark and the color theme are mode-watcher's,
-	// dates and times prefs.svelte.js), Server = for everyone, About = how the server runs.
+	// dates and times prefs.svelte.js), Server = for everyone with one Save, Logs and About = saved at once.
 
 	// --- browser ---
 	const modes = [
@@ -87,11 +87,16 @@
 				form.windows_port !== String(saved.windows_port) ||
 				form.secure_boot !== saved.secure_boot ||
 				form.linux_screen !== saved.linux_screen ||
-				form.look_for_releases !== saved.look_for_releases ||
 				form.web_address.trim() !== saved.web_address ||
-				form.keep_logs !== saved.keep_logs ||
 				form.interface !== (saved.interface || 'auto'))
 	);
+	// the settings outside of the box with the button Save
+	let savingNow = $state(false); // never together with the other Save: each sends all settings
+	async function saveNow(change) {
+		savingNow = true;
+		await run(() => api.put('/settings', { ...saved, ...change }));
+		savingNow = false;
+	}
 	const keepTimes = [[7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'For ever']];
 	let deletingLogs = $state(false);
 	let looking = $state(false);
@@ -110,7 +115,7 @@
 	async function saveServer(e) {
 		e.preventDefault();
 		savingServer = true;
-		const body = { ...form, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), interface: form.interface === 'auto' ? '' : form.interface };
+		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), interface: form.interface === 'auto' ? '' : form.interface };
 		const errors = await submit(() => api.put('/settings', body));
 		webError = errors?.web_address ?? '';
 		if (webError) focusError(e.target);
@@ -173,9 +178,6 @@
 	// --- about this server ---
 	const srv = $derived(data.about?.server);
 	const build = $derived(data.about?.build);
-	// the System card: collapsed by default (remembered per browser), it's only for looking things up
-	let systemToggled = $state(null); // null = not clicked on this visit
-	const systemOpen = $derived(systemToggled ?? prefs.systemOpen);
 </script>
 
 <svelte:head><title>Settings · PXEChamp</title></svelte:head>
@@ -305,8 +307,8 @@
 	<Switch id="linux-screen" bind:checked={form.linux_screen} />
 {/snippet}
 {#snippet keepLogsControl()}
-	<Select.Root type="single" bind:value={() => String(form.keep_logs), (v) => (form.keep_logs = Number(v))}>
-		<Select.Trigger id="keep-logs" class="w-32">{keepTimes.find(([days]) => days === form.keep_logs)?.[1]}</Select.Trigger>
+	<Select.Root type="single" disabled={savingServer} bind:value={() => String(saved.keep_logs), (v) => saveNow({ keep_logs: Number(v) })}>
+		<Select.Trigger id="keep-logs" class="w-32">{keepTimes.find(([days]) => days === saved.keep_logs)?.[1]}</Select.Trigger>
 		<Select.Content align="end">
 			{#each keepTimes as [days, label] (days)}<Select.Item value={String(days)} {label}>{label}</Select.Item>{/each}
 		</Select.Content>
@@ -318,7 +320,7 @@
 {#snippet releasesControl()}
 	<div class="flex items-center gap-4">
 		<Button variant="outline" loading={looking} onclick={look}><RefreshIcon /> Look now</Button>
-		<Switch id="look-for-releases" bind:checked={form.look_for_releases} />
+		<Switch id="look-for-releases" disabled={savingServer} bind:checked={() => saved.look_for_releases, (on) => saveNow({ look_for_releases: on })} />
 	</div>
 {/snippet}
 {#snippet tokensControl()}
@@ -356,7 +358,7 @@
 			<Card.Content class="divide-y">
 				{@render row('update-time', 'Update time', 'All images are updated daily at this time.', timeControl)}
 				{@render row('menu-timeout', 'Menu timeout', 'Seconds until the local disk boots, 0 waits.', timeoutControl, timeoutOK ? '' : '0 to 3600 seconds')}
-				<!-- set with --interface: only the System card shows it -->
+				<!-- set with --interface: only the box About shows it -->
 				{#if net?.source !== 'flag'}
 					{@render row('interface', 'Interface', 'The network of your machines.', interfaceControl)}
 				{/if}
@@ -378,15 +380,26 @@
 					portControl,
 					portOK ? '' : '1 to 65535'
 				)}
-				{@render row('keep-logs', 'Keep logs for', 'What your machines did at each start. 20 MiB at most, then the oldest go.', keepLogsControl)}
-				{@render row('', 'Logs', `${bytes(data.about.logs)} now.`, deleteLogsControl)}
-				{@render row('look-for-releases', 'Look for new versions of PXEChamp', 'Once a day at GitHub.', releasesControl)}
 				{@render row('', 'API tokens', 'For scripts and Home Assistant.', tokensControl)}
 			</Card.Content>
 			<Card.Footer class="justify-end">
-				<Button type="submit" disabled={!dirty || !timeoutOK || !portOK || !form.update_time} loading={savingServer}>Save</Button>
+				<Button type="submit" disabled={savingNow || !dirty || !timeoutOK || !portOK || !form.update_time} loading={savingServer}>Save</Button>
 			</Card.Footer>
 		</form>
+	</Card.Root>
+	<Card.Root>
+		<Card.Header>
+			<Card.Title>Logs</Card.Title>
+		</Card.Header>
+		<Card.Content class="divide-y">
+			{@render row('keep-logs', 'Keep logs for', 'What your machines did at each start. 20 MiB at most, then the oldest go.', keepLogsControl)}
+			{@render row('', 'Logs of the machines', `${bytes(data.about.logs)} now.`, deleteLogsControl)}
+			<Fold title="Server log" titleClass="text-sm leading-none" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} class="pt-4">
+				<div class="pt-4">
+					<SystemLog url="/api/log" name="pxechamp" label="Server log" noAnswer="PXEChamp did not answer." bad={/ level=(WARN|ERROR) /} />
+				</div>
+			</Fold>
+		</Card.Content>
 	</Card.Root>
 {/if}
 
@@ -461,51 +474,34 @@
 	<span class="block font-mono text-sm break-all sm:max-w-[min(28rem,45vw)] sm:text-right" title={tooltip}>{text}</span>
 {/snippet}
 {#snippet interfaceValue()}{@render value(`${srv.net.interface} · ${srv.net.ip}`)}{/snippet}
-{#snippet pxeValue()}{@render value(srv.pxe ? 'On' : 'Off')}{/snippet}
+{#snippet pxeValue()}{@render value('Off')}{/snippet}
 {#snippet listenValue()}{@render value(srv.listen)}{/snippet}
 {#snippet dataValue()}{@render value(srv.data)}{/snippet}
-{#snippet buildValue()}{@render value(build.commit + (build.dev ? ' (dev)' : ''), build.version)}{/snippet}
+{#snippet versionValue()}{@render value(build.version + (build.dev ? ' (dev)' : ''))}{/snippet}
 {#snippet licencesValue()}<a href="/THIRD-PARTY.txt" target="_blank" class="hover:text-link inline-block py-2 text-sm underline underline-offset-4">Licence texts</a>{/snippet}
 
 {#if srv}
 	<Card.Root>
-		<Fold title="Server log" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} triggerClass="px-(--card-spacing)">
-			<Card.Content class="pt-(--card-spacing)">
-				<SystemLog url="/api/log" name="pxechamp" label="Server log" noAnswer="PXEChamp did not answer." bad={/ level=(WARN|ERROR) /} />
-			</Card.Content>
-		</Fold>
-	</Card.Root>
-	<Card.Root>
-		<Fold
-			title="System"
-			description="How this server runs, read only."
-			open={systemOpen}
-			onchange={(open) => setPref('systemOpen', (systemToggled = open))}
-			triggerClass="px-(--card-spacing)"
-		>
-			<Card.Content class="divide-y pt-(--card-spacing)">
-				{@render row(
-					'',
-					'Interface',
-					{ flag: 'Set with --interface.', setting: 'Set above, under Server.', route: 'From the default route.' }[srv.net.source],
-					interfaceValue
-				)}
-				{@render row(
-					'',
-					'ProxyDHCP and TFTP',
-					srv.pxe ? '' : 'Dev builds need --interface.',
-					pxeValue
-				)}
-				{@render row('', 'Listen address', 'Set with --listen.', listenValue)}
-				{@render row(
-					'',
-					'Data directory',
-					data.about.total ? `${bytes(data.about.free)} free of ${bytes(data.about.total)}, set with --data.` : 'Set with --data.',
-					dataValue
-				)}
-				{@render row('', 'Build', build.time ? `Built ${dateTime(build.time)}` : 'Build time unknown', buildValue)}
-				{@render row('', 'Licences', 'Free software, GPL version 3.', licencesValue)}
-			</Card.Content>
-		</Fold>
+		<Card.Header>
+			<Card.Title>About</Card.Title>
+		</Card.Header>
+		<Card.Content class="divide-y">
+			{@render row('', 'Version', `Build ${build.commit}${build.time ? `, ${dateTime(build.time)}` : ''}`, versionValue)}
+			{@render row('look-for-releases', 'Look for new versions of PXEChamp', 'Once a day at GitHub.', releasesControl)}
+			{@render row(
+				'',
+				'Data directory',
+				data.about.total ? `${bytes(data.about.free)} free of ${bytes(data.about.total)}, set with --data.` : 'Set with --data.',
+				dataValue
+			)}
+			{@render row('', 'Listen address', 'Set with --listen.', listenValue)}
+			{#if srv.net.source === 'flag'}
+				{@render row('', 'Interface', 'Set with --interface.', interfaceValue)}
+			{/if}
+			{#if !srv.pxe}
+				{@render row('', 'ProxyDHCP and TFTP', 'Dev builds need --interface.', pxeValue)}
+			{/if}
+			{@render row('', 'Licences', 'Free software, GPL version 3.', licencesValue)}
+		</Card.Content>
 	</Card.Root>
 {/if}
