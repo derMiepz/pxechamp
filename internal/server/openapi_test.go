@@ -69,6 +69,8 @@ var notPublic = map[string]string{
 	"POST /api/install/scripts":              "scripts run as root in new systems",
 	"PUT /api/install/scripts/{id}":          "scripts run as root in new systems",
 	"DELETE /api/install/scripts/{id}":       "scripts run as root in new systems",
+	"POST /api/install/answer-files":         "answer files can hold passwords",
+	"DELETE /api/install/answer-files/{id}":  "answer files can hold passwords",
 	"GET /api/dev":                           "dev builds only",
 	"POST /api/dev/reset-password":           "dev builds only",
 	"POST /api/dev/fake":                     "dev builds only",

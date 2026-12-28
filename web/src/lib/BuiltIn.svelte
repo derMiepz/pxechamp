@@ -40,4 +40,5 @@
 <Item.Group class="-mx-2 w-auto gap-0">
 	{#each data.entries.filter((e) => pages[e.id]) as e (e.id)}{@render row(pages[e.id], e, fact(e))}{/each}
 	{@render row('/images/drivers', { id: 'windows-drivers', name: 'Windows drivers' }, count(drivers.packs?.filter((p) => !p.own).length, 'folder'))}
+	{@render row('/images/unattended', { id: 'windows-unattended', name: 'Windows Unattended' }, '')}
 </Item.Group>

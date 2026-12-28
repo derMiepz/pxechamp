@@ -115,6 +115,7 @@ text in Geist. The logos of six systems belong to their projects: `web/README.md
 |---|---|---|
 | Makers of network cards, from the public listing of the IEEE (Debian package ieee-data 20260625) | `internal/oui/oui.txt.gz` | the IEEE "does not assert any copyright" in it |
 | Microsoft Root Certificate Authority 2011, as Microsoft publishes it | `windows/microsoft-root-2011.pem` | a public certificate; we know of no licence text for it |
+| Time zones of Windows by their usual names, from windowsZones.xml of the Unicode CLDR 48 | `windows/zones` | Unicode-3.0 |
 
 ## Go modules
 

@@ -1,0 +1,230 @@
+package server
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/xml"
+	"errors"
+	"maps"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"text/template"
+	"time"
+	"unicode"
+	"unicode/utf16"
+)
+
+// Windows Unattended: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
+// When somebody has answered in the web UI, it starts Windows Setup with an answer file. That one holds the password: it
+// goes to the machine once, never to the share.
+
+// unattended is that choice of a Windows, and the folder of its files: they have the same names, because with UEFI wimboot
+// takes the name of a file from its URL.
+const unattended = "unattended"
+
+const (
+	winKept   = time.Hour        // after the last word of Setup, which says how far it is every 3 seconds
+	winStarts = 45 * time.Minute // from a restart until the new Windows says that it is there, mostly 10
+)
+
+// winInstall is what the answer file needs of the medium and the machine.
+type winInstall struct {
+	Server   bool `json:"server"`
+	language string
+	uefi     bool
+	url      string // of PXEChamp, as the machine reaches it
+}
+
+// winKeyboards are the layouts of the small Linux of Quick install in Windows: the language, and the layout.
+var winKeyboards = map[string][2]string{
+	"us": {"en-US", "0409:00000409"}, "gb": {"en-GB", "0809:00000809"}, "de": {"de-DE", "0407:00000407"}, "ch": {"de-CH", "0807:00000807"},
+	"fr": {"fr-FR", "040c:0000040c"}, "be": {"fr-BE", "080c:0000080c"}, "es": {"es-ES", "0c0a:0000040a"}, "latam": {"es-MX", "080a:0000080a"},
+	"it": {"it-IT", "0410:00000410"}, "pt": {"pt-PT", "0816:00000816"}, "br": {"pt-BR", "0416:00000416"}, "nl": {"nl-NL", "0413:00020409"},
+	"dk": {"da-DK", "0406:00000406"}, "no": {"nb-NO", "0414:00000414"}, "se": {"sv-SE", "041d:0000041d"}, "fi": {"fi-FI", "040b:0000040b"},
+	"pl": {"pl-PL", "0415:00000415"}, "cz": {"cs-CZ", "0405:00000405"}, "sk": {"sk-SK", "041b:0000041b"}, "hu": {"hu-HU", "040e:0000040e"},
+	"si": {"sl-SI", "0424:00000424"}, "hr": {"hr-HR", "041a:0000041a"}, "ro": {"ro-RO", "0418:00010418"}, "tr": {"tr-TR", "041f:0000041f"},
+}
+
+// winZones are the time zones by their usual name.
+var winZones = sync.OnceValue(func() map[string]string {
+	zones := map[string]string{}
+	for line := range strings.Lines(string(embedded("windows/zones"))) {
+		name, list, _ := strings.Cut(strings.TrimSpace(line), "|")
+		for _, z := range strings.Fields(list) {
+			zones[z] = name
+		}
+	}
+	return zones
+})
+
+var (
+	winHost = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,13}[a-zA-Z0-9])?$`) // NetBIOS
+	winUser = regexp.MustCompile(`^[A-Za-z0-9_-]([A-Za-z0-9_. -]{0,18}[A-Za-z0-9_-])?$`)
+	winTake = regexp.MustCompile(`(?i)^(administrator|guest|defaultaccount|wdagutilityaccount|system|none)$`)
+)
+
+// winOffer completes the offer of a machine that says it is in Windows Setup. e: what it shall install.
+func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOffer) error {
+	if e == nil {
+		return errors.New("this machine has not started Windows Unattended")
+	}
+	m, err := app.share.medium(e.shareName(app.about.Data))
+	if err != nil {
+		return err
+	}
+	w, err := readInstallWIM(m)
+	if err != nil {
+		return err
+	}
+	win := &winInstall{uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
+	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
+	for _, i := range w.Images {
+		if i.Type != "Client" && !strings.HasPrefix(i.Type, "Server") {
+			continue
+		}
+		win.Server, win.language = i.Type != "Client", i.Language
+		label := i.Display
+		if label == "" {
+			label = i.Name
+		}
+		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
+		if o.Image == "" && (label == e.Name || i.Type == "Server") { // with a desktop
+			o.Image = i.Name
+		}
+	}
+	if len(o.Systems) == 0 {
+		return errors.New("there is no Windows in its install file")
+	}
+	if o.Image == "" {
+		o.Image = o.Systems[0].ID
+	}
+	o.Keymaps = slices.Sorted(maps.Keys(winKeyboards))
+	o.Zones = slices.Sorted(maps.Keys(winZones()))
+	return nil
+}
+
+// checkWindows is check for a Windows. Keys, network and scripts are not there yet.
+func (a *installAnswers) checkWindows(o installOffer) (errs fieldErrors) {
+	want := func(ok bool, field, text string) {
+		if !ok {
+			errs.add(field, errors.New(text))
+		}
+	}
+	if own := o.Defaults.answerFile(a.Image); own != nil {
+		for _, d := range own.Disks {
+			want(slices.ContainsFunc(o.Disks, func(o installDisk) bool { return o.Name == d }), "image", "this answer file is for "+d+", which the machine does not have")
+		}
+		want(a.Disk == strings.Join(own.Disks, ", "), "image", "this answer file was changed meanwhile, reload this page")
+		return errs
+	}
+	want(slices.ContainsFunc(o.Systems, func(s installSystem) bool { return s.ID == a.Image }), "image", "pick a system")
+	want(slices.ContainsFunc(o.Disks, func(d installDisk) bool { return d.Name == a.Disk }), "disk", "pick a disk")
+	want(winHost.MatchString(a.Hostname) && strings.Trim(a.Hostname, "0123456789") != "", "hostname", "the name of the machine takes up to 15 letters, digits and -, and not only digits")
+	if o.Windows.Server {
+		want(a.User == "Administrator", "user", "the user of Windows Server is Administrator")
+	} else {
+		want(winUser.MatchString(a.User), "user", "the user takes up to 20 letters, digits, spaces, _ and -")
+		want(!winTake.MatchString(a.User) && !strings.EqualFold(a.User, a.Hostname), "user", "Windows uses this name itself, take another one")
+	}
+	want(a.Password != "", "password", "enter a password")
+	errs.add("password", checkInstallPassword(a.Password))
+	if o.Windows.Server && a.Password != "" {
+		want(complexPassword(a.Password), "password", "Windows Server wants three of these in it: capital letters, small letters, digits, signs")
+	}
+	want(winZones()[a.Timezone] != "", "timezone", "pick a time zone")
+	want(winKeyboards[a.Keymap][0] != "", "keymap", "pick a keyboard layout")
+	return errs
+}
+
+// complexPassword: the policy of a Windows Server, else its setup stops at the end.
+func complexPassword(p string) bool {
+	kinds := map[string]bool{}
+	for _, r := range p {
+		switch {
+		case unicode.IsUpper(r):
+			kinds["upper"] = true
+		case unicode.IsLower(r):
+			kinds["lower"] = true
+		case unicode.IsDigit(r):
+			kinds["digit"] = true
+		default:
+			kinds["sign"] = true
+		}
+	}
+	return len(p) >= 6 && len(kinds) >= 3
+}
+
+// firstLogon runs once, at the automatic sign-in: Windows keeps the password of the answer file in its files, also after it
+// has deleted it. So that is a random one, and the real one comes with passwordScript. Without PXEChamp the user types one.
+// Windows runs these from RunOnce: Windows 10 leaves out a command of more than 260 characters.
+var firstLogon = []string{
+	`cmd /c del %windir%\Panther\unattend*.xml`,
+	`reg add "` + winLogon + `" /v AutoAdminLogon /d 0 /f`, // else it signs in once more
+	`reg delete "` + winLogon + `" /v AutoLogonCount /f`,
+	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user 'USER' *"`,
+}
+
+const winLogon = `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`
+
+// passwordScript sets the password in the new Windows, and says that it is there.
+func passwordScript(url, token, user, password string) string {
+	return "$ErrorActionPreference='Stop'\n" +
+		"$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(password)) + "'))\n" +
+		"Set-LocalUser '" + user + "' -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
+		"irm " + url + "/client/install -Method Post -Body 'token=" + token + "&state=done'\n"
+}
+
+// answerFile makes the answer file. token: with it the new Windows asks for its password, and says that it is there.
+func (a *installAnswers) answerFile(w *winInstall, token string) (string, error) {
+	t := template.New("unattend.xml").Funcs(template.FuncMap{
+		"next": func(i int) int { return i + 1 },
+		"x": func(s string) string {
+			var b strings.Builder
+			xml.EscapeText(&b, []byte(s))
+			return b.String()
+		},
+		"secret": func(password, element string) string { // as Windows System Image Manager hides it: anybody can read it
+			var b []byte
+			for _, u := range utf16.Encode([]rune(password + element)) {
+				b = append(b, byte(u), byte(u>>8))
+			}
+			return base64.StdEncoding.EncodeToString(b)
+		},
+	})
+	var b strings.Builder
+	var first []string
+	for _, c := range firstLogon {
+		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url, "USER", a.User).Replace(c))
+	}
+	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
+		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
+		"UEFI": w.uefi, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
+		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
+	})
+	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err
+}
+
+// windowsBoot returns the machine that has started Windows Unattended with this token, and the Windows.
+func (app *webApp) windowsBoot(token, ip string) (mac string, e *Entry) {
+	cs := app.clients
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	for _, c := range cs.byMAC {
+		if c.pass != nil && c.pass.Unattended != "" && c.pass.Sent && c.pass.Token == token && c.IP == ip {
+			return c.MAC, app.upd.entry(c.pass.Unattended)
+		}
+	}
+	return "", nil
+}
+
+// restarted: a machine is in the menu again. When Windows has just been copied to it, it starts from its disk now.
+func (l *installs) restarted(mac string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if i, _ := l.find(mac); i != nil && i.offer.Windows != nil && slices.Contains([]string{"started", "writing", "finishing"}, i.status.State) {
+		i.status.State, i.status.Percent, i.until = "finishing", 0, time.Now().Add(winStarts)
+	}
+}

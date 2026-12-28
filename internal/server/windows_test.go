@@ -99,7 +99,7 @@ func TestWindowsBoot(t *testing.T) {
 			}
 			ts.want(t, c, "GET", "/files/"+server2025+"/winpeshl.ini", "", 200, "\\\\127.0.0.1\\"+share2025+"\\setup.exe\r\n")
 			menu := ts.menu(t)
-			for _, want := range []string{"item " + server2025 + " Windows Server 2025 26100.1\n",
+			for _, want := range []string{"item " + server2025 + " Windows Server 2025 26100.1 ${} >\n",
 				"/pxechamp.cmd pxechamp.cmd || goto failed\n", "/boot/bcd BCD || goto failed\n"} {
 				if !strings.Contains(menu, want) {
 					t.Errorf("menu lacks %q:\n%s", want, menu)
@@ -340,7 +340,7 @@ func TestWindowsScreen(t *testing.T) {
 	ts.app.syncShare()
 	c := ts.loggedIn(t)
 	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
-	picked, file := "/client/picked?entry="+server2025+"&mac="+mac1, "/client/watcher?windows&mac="+mac1
+	picked, file := "/client/picked?entry="+server2025+"/setup&mac="+mac1, "/client/watcher?windows&mac="+mac1
 	if got := ts.get(t, picked); !strings.Contains(got, "set watch 1\n") {
 		t.Fatalf("picked: %q", got)
 	}

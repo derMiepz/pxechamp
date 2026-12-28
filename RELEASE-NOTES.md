@@ -13,6 +13,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Firmware updates:** drop the `.zip` or `.tar.gz` of the maker on the page of the **UEFI Shell** and click **Unpack**.
 - **Your own Windows drivers:** open **Images**, **Windows drivers** and drop
   the `.cab` of the network card that Windows does not know.
+- **Windows Unattended:** pick a Windows and **Unattended** in the boot menu, answer once in the web UI, and come back to the desktop.
+  Your own `autounattend.xml` works, too: **Images**, **Windows Unattended**.
 - The boot menu comes up faster on UEFI machines.
 - **Set up with one click:** open the link from `docker logs pxechamp` or
   `sudo journalctl -u pxechamp` and set your password. No code to type.

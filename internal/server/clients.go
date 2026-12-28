@@ -336,9 +336,13 @@ func (cs *clients) loaded(mac string) bool {
 	return c != nil && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
 }
 
-// quickInstall: it booted Quick install, or a system of it that is an image of its own.
+// quickInstall: it booted Quick install, a system of it that is an image of its own, or Windows Unattended.
 func (c *client) quickInstall() bool {
-	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS"
+	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS" || c.unattended()
+}
+
+func (c *client) unattended() bool {
+	return strings.HasPrefix(c.LastEntry, "Windows ") && strings.HasSuffix(c.LastEntry, " · Unattended")
 }
 
 // installerCame notes that Quick install has come up on a machine.
@@ -355,12 +359,14 @@ func (cs *clients) installerCame(mac string) {
 func (cs *clients) installed(mac string, os installedOS, late bool) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
-	if c := cs.byMAC[mac]; c != nil && c.quickInstall() {
-		c.LastResult, c.LastReason = "installed", ""
+	if c := cs.byMAC[mac]; c != nil {
 		os.At = time.Now().Unix()
 		c.Installed = &os
-		if late {
-			c.LastReason = "network"
+		if c.quickInstall() { // Windows has started from its disk since then
+			c.LastResult, c.LastReason = "installed", ""
+			if late {
+				c.LastReason = "network"
+			}
 		}
 		c.unsaved = true
 		cs.changed(mac)
@@ -396,12 +402,20 @@ func (t target) image() string {
 	return t.name + " · " + t.variant
 }
 
+// startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
+func (app *webApp) startID(id string) string {
+	if e := app.upd.entry(id); e != nil && e.ours() {
+		return id + "/setup"
+	}
+	return id
+}
+
 // target looks up an id of the menu for a machine of arch ("" = unknown).
 func (app *webApp) target(id, arch string) (target, bool) {
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
-		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0) {
+		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.ours()) {
 			e, id, variant = b, base, v
 		}
 	}
@@ -470,10 +484,13 @@ func remoteIP(r *http.Request) string {
 func (app *webApp) handleNext(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	arch := map[string]string{"pcbios": "bios", "efi": "efi"}[q.Get("platform")]
+	if !q.Has("now") {
+		app.installs.restarted(parseMAC(q.Get("mac")))
+	}
 	app.clients.sawMachine(q.Get("mac"), q.Get("smbios"))
 	w.Header().Set("Cache-Control", "no-store")
 	io.WriteString(w, "#!ipxe\n")
-	if id := app.takeNext(q.Get("mac"), arch, remoteIP(r), q.Has("now"), q.Get("secure") == "signed"); id == waitMenu {
+	if id := app.startID(app.takeNext(q.Get("mac"), arch, remoteIP(r), q.Has("now"), q.Get("secure") == "signed")); id == waitMenu {
 		io.WriteString(w, "set hold 600000\n") // not for ever: nobody may come
 	} else if id != "" {
 		app.clients.mu.Lock()
@@ -535,7 +552,7 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 		return ""
 	}
 	old := *c
-	t, _ := app.target(id, c.Arch)
+	t, _ := app.target(app.startID(id), c.Arch)
 	c.Next = ""
 	cs.starts(c, t)
 	if t.problem != "" {
@@ -678,11 +695,12 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, c.restart, p.Soon}
 		}
 		if c.Next != "" {
-			t, _ := app.target(c.Next, c.Arch)
-			j.Next = &nextJSON{c.Next, t.name, t.variant, t.problem}
+			id := app.startID(c.Next)
+			t, _ := app.target(id, c.Arch)
+			j.Next = &nextJSON{id, t.name, t.variant, t.problem}
 		}
 		if ago := time.Since(c.installer); ago < time.Hour && !c.failed {
-			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds())}
+			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds()), Unattended: c.unattended()}
 		}
 		j.Off = c.off(app.consoles.get(c.MAC), j.Install)
 		if time.Since(c.woken) < wakeCounts {
@@ -728,7 +746,7 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 		*req.Next = "hwinfo"
 	}
 	if req.Next != nil && *req.Next != "" {
-		if t, _ := app.target(*req.Next, c.Arch); t.problem != "" {
+		if t, _ := app.target(app.startID(*req.Next), c.Arch); t.problem != "" {
 			problem(w, http.StatusBadRequest, t.label+" "+t.problem+", so it can't be the next boot")
 			return
 		}
