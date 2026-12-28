@@ -62,7 +62,7 @@ func extract(src, dir string, patterns []string, rename map[string]string) (int,
 		}
 	case strings.HasSuffix(lower, ".tar.xz"):
 		var z *xz.Reader
-		if z, err = xz.NewReader(f); err == nil {
+		if z, err = xz.NewReader(bufio.NewReaderSize(f, 1<<20)); err == nil {
 			err = extractTar(z, put)
 		}
 	case strings.HasSuffix(lower, ".nar.zst"):

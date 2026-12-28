@@ -122,7 +122,7 @@ func updateDriver(ctx context.Context, data, name, card string) (string, error) 
 	if len(driverFolders(tmp)) == 0 {
 		return "", fmt.Errorf("%s has no driver of a network card", u[1])
 	}
-	if err := errors.Join(syncFS(tmp), os.Rename(tmp, dir)); err != nil {
+	if err := moveTree(tmp, dir); err != nil {
 		return "", err
 	}
 	for _, o := range old {

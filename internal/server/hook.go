@@ -12,10 +12,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +30,7 @@ import (
 	"github.com/dop251/goja"
 	"github.com/ulikunitz/xz"
 	"github.com/wubbl0rz/pxechamp/internal/cab"
+	"golang.org/x/sys/cpu"
 )
 
 var hookTimeout = 30 * time.Second
@@ -89,8 +92,35 @@ func (transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.URL.Hostname() == updateService {
 		return updateServiceTransport().RoundTrip(r)
 	}
-	return http.DefaultTransport.RoundTrip(r)
+	_, no := noChaCha.Load(r.URL.Host)
+	again := (r.Method == "GET" || r.Method == "HEAD") && (r.Body == nil || r.Body == http.NoBody)
+	if !slowAES || no || !again || r.URL.Scheme != "https" {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	resp, err := chachaTransport().RoundTrip(r)
+	var op *net.OpError
+	if err == nil || r.Context().Err() != nil || errors.As(err, &op) && op.Op == "dial" {
+		return resp, err
+	}
+	if resp, err = http.DefaultTransport.RoundTrip(r); err == nil {
+		noChaCha.Store(r.URL.Host, true) // it wants TLS 1.3 or AES
+	}
+	return resp, err
 }
+
+// slowAES: the CPU has no instructions for AES, like a Raspberry Pi 4. ChaCha20 is three times as fast there.
+var slowAES = runtime.GOARCH == "arm64" && !cpu.ARM64.HasAES ||
+	runtime.GOARCH == "amd64" && !(cpu.X86.HasAES && cpu.X86.HasPCLMULQDQ)
+
+var noChaCha sync.Map // the hosts that refuse chachaTransport
+
+// chachaTransport takes only ChaCha20. In TLS 1.3 the server chooses, and most choose AES.
+var chachaTransport = sync.OnceValue(func() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.TLSClientConfig = &tls.Config{MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256}}
+	return t
+})
 
 // Resolved is what resolve() returns: the newest version and how to get it.
 type Resolved struct {

@@ -199,11 +199,8 @@ func (z shellArchive) unpack(dir string) (err error) {
 		}
 		made = append(made, f.Name())
 		_, err = io.Copy(f, r)
-		return errors.Join(err, f.Close())
+		return errors.Join(err, f.Sync(), f.Close())
 	}); err != nil {
-		return err
-	}
-	if err := syncFS(dir); err != nil {
 		return err
 	}
 	for _, f := range z.Files {
@@ -212,7 +209,7 @@ func (z shellArchive) unpack(dir string) (err error) {
 		}
 		made = append(made, filepath.Join(dir, f.Name))
 	}
-	return nil
+	return syncDir(dir)
 }
 
 // handleShellUnpack tells what comes out of an archive (GET), and unpacks it (POST). The archive stays.

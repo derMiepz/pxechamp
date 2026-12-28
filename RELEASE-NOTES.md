@@ -16,6 +16,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Windows Unattended:** pick a Windows and **Unattended** in the boot menu, answer once in the web UI, and come back to the desktop.
   Your own `autounattend.xml` works, too: **Images**, **Windows Unattended**.
 - The boot menu comes up faster on UEFI machines.
+- Downloads on a Raspberry Pi 4 are up to three times faster.
 - **Set up with one click:** open the link from `docker logs pxechamp` or
   `sudo journalctl -u pxechamp` and set your password. No code to type.
 - **Run it in the background:** `sudo pxechamp serve --daemon` for the single

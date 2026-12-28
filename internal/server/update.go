@@ -203,7 +203,7 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 			return res, err
 		}
 	}
-	if err := syncFS(out); err != nil {
+	if err := syncTree(out); err != nil {
 		return res, err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -219,6 +219,9 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 		return res, err
 	}
 	if err := os.Rename(link, filepath.Join(dir, "current")); err != nil {
+		return res, err
+	}
+	if err := errors.Join(syncDir(dir), syncDir(filepath.Dir(dir))); err != nil { // before the old version goes
 		return res, err
 	}
 	res.New = r.Version
@@ -269,15 +272,71 @@ func unpackAlone(ctx context.Context, prog progress, f func() error) error {
 	return f()
 }
 
-// syncFS writes the file system of dir to the disk: after a power cut, current must not point
-// to files that are empty, since nothing would download them again.
-func syncFS(dir string) error {
+// syncTree writes the files and folders in dir to the disk: after a power cut, current must not point
+// to files that are empty, since nothing would download them again. Not syncfs: that waits for all other downloads, too.
+func syncTree(dir string) error {
+	var files, dirs []string
+	if err := filepath.WalkDir(dir, func(name string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			dirs = append(dirs, name)
+		} else if d.Type().IsRegular() {
+			files = append(files, name)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	// All start to write before the first wait: many small files are faster that way.
+	for _, step := range []func(*os.File) error{
+		func(f *os.File) error {
+			unix.SyncFileRange(int(f.Fd()), 0, 0, unix.SYNC_FILE_RANGE_WRITE)
+			return nil
+		},
+		(*os.File).Sync,
+	} {
+		for _, name := range files {
+			f, err := os.Open(name)
+			if err != nil {
+				return err
+			}
+			if err := errors.Join(step(f), f.Close()); err != nil {
+				return err
+			}
+		}
+	}
+	for _, name := range dirs {
+		if err := syncDir(name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// syncDir writes the names in dir to the disk.
+func syncDir(dir string) error {
 	f, err := os.Open(dir)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	return unix.Syncfs(int(f.Fd()))
+	if err := f.Sync(); !errors.Is(err, unix.EINVAL) { // some network file systems cannot do it
+		return err
+	}
+	return nil
+}
+
+// moveTree renames the folder from to to, once all of it is on the disk.
+func moveTree(from, to string) error {
+	if err := syncTree(from); err != nil {
+		return err
+	}
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	return syncDir(filepath.Dir(to))
 }
 
 // removeVersions deletes every version in dir but keep: the old one and what crashes left.
@@ -416,6 +475,11 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 	if err != nil {
 		return err
 	}
+	if h != nil {
+		s := newSideHash(h)
+		defer s.close()
+		h = s
+	}
 	var sig []byte // of the file itself
 	if f.SigURL != "" && f.SumsURL == "" {
 		if sig, err = (hostAPI{ctx: asking, keys: f.keys}).signature(f.SigURL); err != nil {
@@ -464,6 +528,52 @@ func download(ctx context.Context, f File, dst string, need *space, prog progres
 		}
 	}
 }
+
+// sideHash computes a hash on another core: Write only copies. A Raspberry Pi 4 needs a whole core for the encryption alone.
+type sideHash struct {
+	hash.Hash
+	free, todo chan []byte
+}
+
+func newSideHash(h hash.Hash) *sideHash {
+	const n = 64
+	s := &sideHash{h, make(chan []byte, n), make(chan []byte, n)}
+	for range n {
+		s.free <- make([]byte, 32<<10) // what io.Copy writes at once
+	}
+	go func() {
+		for b := range s.todo {
+			s.Hash.Write(b)
+			s.free <- b[:cap(b)]
+		}
+	}()
+	return s
+}
+
+func (s *sideHash) Write(p []byte) (int, error) {
+	for rest := p; len(rest) > 0; {
+		b := <-s.free
+		n := copy(b, rest)
+		s.todo <- b[:n]
+		rest = rest[n:]
+	}
+	return len(p), nil
+}
+
+// wait returns when all that was written is in the hash: then all buffers are free.
+func (s *sideHash) wait() {
+	var all [][]byte
+	for range cap(s.free) {
+		all = append(all, <-s.free)
+	}
+	for _, b := range all {
+		s.free <- b
+	}
+}
+
+func (s *sideHash) Sum(b []byte) []byte { s.wait(); return s.Hash.Sum(b) }
+func (s *sideHash) Reset()              { s.wait(); s.Hash.Reset() }
+func (s *sideHash) close()              { close(s.todo) }
 
 // A download that breaks off goes on after resumePause, then after twice that and so on. It ends
 // after resumeTries in a row that brought nothing new.
