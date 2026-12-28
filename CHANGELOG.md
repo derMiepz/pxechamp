@@ -32,7 +32,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The settings show the log of the server.
 - The settings are in order: **Logs** has all about logs, **About** the version and the look for new ones. Both save at once.
 - Quick install: the page of a machine says which post-install scripts failed, with their output.
-- The page **Install** is called **Quick install** now. Its address stays `/install`.
+- The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
   so after 2 minutes instead of 5.
 
