@@ -30,6 +30,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
   get variables such as `$DISTRO` and `$PKG_MANAGER`.
 - **Home Assistant OS on a mini PC:** add it under **Quick install**, start Quick install on the machine and pick the disk.
   Then open `http://homeassistant.local`. It needs UEFI with Secure Boot off.
+- **What is in this PC?** Start **Quick install** and open the page of the machine: CPU, RAM, disks and more. You need not install anything.
 - **Ctrl+S** saves a script while you edit it.
 - **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
 - **Settings in order:** all about logs is under **Logs**, the version and new ones under **About**.

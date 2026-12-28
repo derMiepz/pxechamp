@@ -1,0 +1,10 @@
+#!/bin/sh
+# Prints the devices as lspci of pciutils does, which would bring libcrypto along, 2 MB. Its names: pci.ids.
+for d in /sys/bus/pci/devices/*; do
+	echo "${d##*/}" $(cat "$d/class" "$d/vendor" "$d/device" | sed 's/^0x//')
+done | awk '
+	NR == FNR {slot[++n] = $1; class[n] = substr($2, 1, 2) ":" substr($2, 3, 2); vendor[n] = $3; device[n] = $3 ":" $4; want[class[n]]; want[$3]; want[$3 ":" $4]; next}
+	/^C / {top = $2; next}
+	/^[0-9a-f]/ {top = $1; if (top in want) name[top] = substr($0, 7); next}
+	{id = top ":" $1; if (id in want) name[id] = substr($0, length($1) + 4)}
+	END {for (i = 1; i <= n; i++) print slot[i] " " (class[i] in name ? name[class[i]] : "Class " class[i]) ": " (vendor[i] in name ? name[vendor[i]] " " (device[i] in name ? name[device[i]] : "Device " substr(device[i], 6)) : "Device " device[i])}' - /share/misc/pci.ids

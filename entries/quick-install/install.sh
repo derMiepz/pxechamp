@@ -146,6 +146,20 @@ machine() { for i in sys_vendor product_name product_version product_family prod
 	printf %s. "$(printf %s "$(cat /sys/class/dmi/id/$i 2>/dev/null)" | hex)"
 done; }
 
+efi=/sys/firmware/efi/efivars
+efivars() { [ -d /sys/firmware/efi ] && { grep -q " $efi " /proc/mounts || mount -t efivarfs efivarfs "$efi" 2>/dev/null; }; }
+# What is in the machine, once for PXEChamp, beside everything else. The drivers of the disks need a moment
+[ -e /run/hardware ] || {
+	touch /run/hardware
+	efivars
+	{
+		sleep 5
+		wget -q -T 5 -O /run/hardware "$url/hardware"
+		wget -q -T 5 -O - --post-data "mac $mac
+$(timeout 60 sh -c 'sys=/sys; . /run/hardware; hardware')" "${url%/files/*}/client/hardware"
+	} >/dev/null 2>&1 &
+}
+
 dmesg -n 1 # nothing of the kernel in the pages
 clear
 table=$(disks)
@@ -541,8 +555,6 @@ report() {
 # UEFI: a boot entry for the new system, behind the network. Without one the firmware starts the disk by
 # the path that all systems share; then the shim makes the entry and restarts once more, and it may come
 # before the network. A variable is a file, 4 bytes of attributes and the value, which is hex here.
-efi=/sys/firmware/efi/efivars
-efivars() { [ -d /sys/firmware/efi ] && { grep -q " $efi " /proc/mounts || mount -t efivarfs efivarfs "$efi" 2>/dev/null; }; }
 var_file() { echo "$efi/$1-8be4df61-93ca-11d2-aa0d-00e098032b8c"; }
 get_var() { cat "$(var_file "$1")" 2>/dev/null | hex | cut -c 9-; }
 set_var() { # NAME VALUE

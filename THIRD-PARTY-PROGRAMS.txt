@@ -1,7 +1,7 @@
 The licence texts of the programs that PXEChamp sends to the machines that boot.
 Made by scripts/sources.sh, do not edit. THIRD-PARTY.md lists the programs. Of these files:
 
-df80e26c1d61dd336284dc65899686baa2734edebacae166b2fa2d2ab5a59bed  entries/quick-install/initrd.img
+8e85982e691d62308454d4a622e4f2a926c07a3d9faf4912e02db2e4a04897f4  entries/quick-install/initrd.img
 978d67a4493d754c8a57c2938fc5201555bc5adc72f912cff328553dea51cd07  entries/start-system/secure.img
 5ce1911a4f0e832840d2d4ca653b1c7b05161333c55b777406684d87a0d7c1eb  entries/start-system/start.efi
 50d2df8e655647ac1969cdfe41f4d1c670f4a3495bf53f12cf4ad234b7a070b9  entries/start-system/start.0
@@ -99,6 +99,45 @@ License:
 
 On Debian GNU/Linux systems, the complete text of the GNU General
 Public License can be found in `/usr/share/common-licenses/GPL-2'.
+
+================================================================================
+dmidecode.txt
+================================================================================
+
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: dmidecode
+Upstream-Contact: dmidecode-devel@nongnu.org
+Source: http://download.savannah.gnu.org/releases/demidecode/
+
+Files: *
+Copyright: 2002-2024 Jean Delvare <jdelvare@suse.de>
+           2002      Alan Cox <alan@redhat.com>
+           2010      Anton Arapov <anton@redhat.com>
+           2015      Xie XiuQi <xiexiuqi@huawei.com>
+License: GPL-2+
+
+Files: debian/*
+Copyright: 2003-2007 Petter Reinholdtsen <pere@debian.org>
+           2011-2012 Daniel Baumann <daniel.baumann@progress-technologies.net>
+           2014-2024 Jörg Frings-Fürst <debian@jff.email>
+License: GPL-2+
+
+License: GPL-2+
+ This program is free software: you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 2 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU General Public License for more details.
+ .
+ You should have received a copy of the GNU General Public License
+ along with this program. If not, see <http://www.gnu.org/licenses/>.
+ .
+ The complete text of the GNU General Public License
+ can be found in /usr/share/common-licenses/GPL-2 file.
 
 ================================================================================
 dropbear.txt
@@ -21812,6 +21851,68 @@ License: customFSFULLRWD
  WITHOUT ANY WARRANTY, to the extent permitted by law; without even
  the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
  PURPOSE.
+
+================================================================================
+pci.ids.txt
+================================================================================
+
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Contact: pci-admins@ucw.cz
+
+Files:
+ *
+Copyright:
+ Copyright © 1997-2025 Martin Mareš
+ Copyright © 2015-2025 Albert Pool
+License: GPL-2+ or BSD-3-clause
+Comment:
+ This is a compilation of factual data, and as such the copyright only covers
+ the aggregation and formatting. The upstream project does not currently list
+ the copyright years, and those have been synthesized from yearly archive.org
+ snapshots of the website, which lists the maintainers.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2 of the License, or
+ (at your option) any later version.
+ .
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ You should have received a copy of the GNU General Public License
+ along with this program.  If not, see <https://www.gnu.org/licenses/>.
+Comment:
+ On Debian systems, the complete text of the GNU General Public License
+ can be found in ‘/usr/share/common-licenses/GPL-2’.
+
+License: BSD-3-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions
+ are met:
+ .
+ 1. Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+ 2. Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+ 3. Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+ BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
 pcre2.txt

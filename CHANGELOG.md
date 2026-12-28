@@ -25,6 +25,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them, with an example to uncomment.
 - Quick install: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
+- Quick install tells what is in the machine, too: see **Hardware** on its page. Nothing needs to be installed for it.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.
