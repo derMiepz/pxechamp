@@ -5,43 +5,68 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
-- **Paste** or Ctrl+Shift+V on the **Screen** of a machine types your text
-  there. On a desktop, pick the keyboard layout that is set there.
-- **Start a broken system** now shows its menu on PCs without HTTP boot in the firmware, too.
-- **Kali Linux** is a new image: pick the graphical or the text installer.
-- **FreeDOS** is a new image for machines with BIOS: drop a flash tool for DOS on its page and run it, no USB stick needed.
-- **Firmware updates:** drop the `.zip` or `.tar.gz` of the maker on the page of the **UEFI Shell** and click **Unpack**.
-- **Your own Windows drivers:** open **Images**, **Windows drivers** and drop
-  the `.cab` of the network card that Windows does not know.
-- **Windows Unattended:** pick a Windows and **Unattended** in the boot menu, answer once in the web UI, and come back to the desktop.
-  Your own `autounattend.xml` works, too: **Images**, **Windows Unattended**.
-- The boot menu comes up faster on UEFI machines.
-- Downloads on a Raspberry Pi 4 are up to three times faster.
-- **Set up with one click:** open the link from `docker logs pxechamp` or
-  `sudo journalctl -u pxechamp` and set your password. No code to type.
-- **Run it in the background:** `sudo pxechamp serve --daemon` for the single
-  program, `sudo pxechamp stop` ends it.
-- **Upgrade in the browser:** a dot on the gear shows that a new version is
-  out. Open the settings and click **Upgrade**, or copy the command for apt,
-  dnf or Docker. You can turn the daily look at GitHub off there.
-- **Hardware tests:** the page of a machine shows the last 5, and what got
-  worse since the test before.
-- **Logs of earlier starts:** click a start in the **History** of a machine to
-  see what happened. The settings say how long logs are kept,
-  and show the log of the server.
-- **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#a-windows-pe).
-- One script for all systems: [post-install scripts](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts)
-  get variables such as `$DISTRO` and `$PKG_MANAGER`.
-- **Home Assistant OS on a mini PC:** add it under **Images**, start it on the machine and pick the disk.
-  Then open `http://homeassistant.local`. It needs UEFI with Secure Boot off.
-- **What is in this PC?** Add **Hardware scan** under **Images** and start it on the machine: CPU, RAM, disks and more, on its
-  screen and on its page.
-- **Ctrl+S** saves a script while you edit it.
-- **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
-- **Settings in order:** all about logs is under **Logs**, the version and new ones under **About**.
-- **Did your scripts run?** After Quick install the page of the machine says
-  which post-install scripts failed, and shows their output.
-- **Quick install** has its own name in the web UI now, with a lightning bolt. The page was called Install before.
+**Windows installs itself, FreeDOS needs no USB stick, and a Raspberry Pi 4 downloads up to three times faster.**
+
+### ⬆️ Update
+
+```bash
+sudo apt update && sudo apt upgrade pxechamp   # Debian, Ubuntu
+sudo dnf upgrade pxechamp                      # Fedora, AlmaLinux, Rocky Linux
+docker pull ghcr.io/wubbl0rz/pxechamp          # then start the container anew
+sudo pxechamp self-upgrade                     # the single program
+```
+
+Your images, machines and settings stay. From now on the web UI tells you about new versions: a dot on the gear, then
+**Upgrade** or the command for your installation.
+
+### 🪟 Windows Unattended
+
+Pick Windows 11, 10 or Server 2025 in the boot menu, then **Unattended**.
+
+- Answer once on the page of the machine: disk, name, user, password. Come back to the finished desktop.
+- **It erases the disk** that you pick. It asks first.
+- Your own `autounattend.xml` works, too: **Images**, **Windows Unattended**.
+- Your network card is unknown to Windows? Drop its `.cab` on **Images**, **Windows drivers**.
+
+### 💿 New images
+
+- **Home Assistant OS** on a mini PC: pick the disk, a minute later open `http://homeassistant.local`. Only UEFI, Secure Boot off.
+- **Kali Linux** with its graphical or its text installer.
+- **FreeDOS** for flash tools: drop them on its page and they are there at the prompt. Only BIOS.
+- **Hardware scan** shows CPU, RAM, disks and more, on the machine and in the web UI. It replaces **Info only** of the hardware test.
+- **FreeBSD and OPNsense as your own ISO**, up to about 2 GB.
+
+### 🖥️ Machines
+
+The page **Clients** is called **Machines** now.
+
+- **Paste** or Ctrl+Shift+V on the **Screen** types your text there.
+- **History**: click a start to see its log.
+- **Hardware tests**: the last 5, and what got worse since.
+- **Start a broken system** shows its menu on PCs without HTTP boot, too.
+
+### ⚡ Quick install
+
+- One script for all systems, with [variables](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts) such as `$DISTRO` and `$PKG_MANAGER`.
+- The page of the machine says which script failed, and why.
+
+### 🚀 Faster
+
+- A Raspberry Pi 4 downloads images up to three times faster.
+- An image is ready as soon as it is unpacked, also while others still download.
+- The boot menu comes up faster with UEFI.
+
+### 🛠️ For tinkerers
+
+- **Your own images:** three examples that explain themselves: Tiny Core, Talos Linux and your own Windows PE.
+  [Guide](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#your-own-images)
+- **UEFI Shell:** drop the `.zip` or `.tar.gz` of the maker and click **Unpack**.
+- `sudo pxechamp serve --daemon` runs the single program in the background, `sudo pxechamp stop` ends it.
+- **Set up with one click:** the log has a link, no code to type.
+
+### 🌸 And
+
+Theme **Weeb**: Pixie and her friends, in candy pink or neon. **Settings**, **Theme**.
 
 ## 0.1.0-beta.1 - 2026-12-27
 

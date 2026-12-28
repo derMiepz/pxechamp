@@ -12,7 +12,7 @@ Your own files are in `/var/lib/pxechamp/custom/`:
 
 Drop an ISO on the page **Images**, or copy it into `custom/isos/`. **Add image** also takes the link of an ISO. PXEChamp says
 whether it can start and how much RAM it needs, and puts it into the boot menu. An ISO without Linux, such as a BIOS update,
-starts like a CD. It does not start? Try more RAM, or take the system from **Add image**. **Remove** deletes the file.
+starts like a CD. It does not start? Try more RAM, or take the system from **Add image**. **Delete** deletes the file.
 
 ## Your own images
 
