@@ -7,6 +7,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.
 - An image is ready as soon as its own files are on the disk. Before, it waited for the downloads beside it, too.
 - Images that come as `.tar.xz` unpack faster.
+- The files of an ISO are written to the disk once, while it downloads: Fedora, AlmaLinux, Rocky Linux, Nobara, Parrot and others
+  are ready sooner, above all on a microSD card.
+- Downloads of AlmaLinux show how far they are, and go on after a break.
 - **Paste** on the tab **Screen**, or Ctrl+Shift+V, types a text on the machine: on a text console, on a desktop and in
   Windows Setup.
 - Start a broken system: the menu comes also when the firmware has no HTTP boot, with Secure Boot from the second try
