@@ -1,9 +1,11 @@
 <script module>
+	import HouseIcon from '@lucide/svelte/icons/house';
 	import AppWindowIcon from '@lucide/svelte/icons/app-window';
 	import ArchiveIcon from '@lucide/svelte/icons/archive-restore';
 	import FirewallIcon from '@lucide/svelte/icons/brick-wall-fire';
 	import StartIcon from '@lucide/svelte/icons/circle-play';
 	import ChartPieIcon from '@lucide/svelte/icons/chart-pie';
+	import ListIcon from '@lucide/svelte/icons/clipboard-list';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import CpuIcon from '@lucide/svelte/icons/cpu';
 	import EraserIcon from '@lucide/svelte/icons/eraser';
@@ -53,6 +55,8 @@
 		clonezilla: CopyIcon,
 		gparted: ChartPieIcon,
 		grml: TerminalIcon,
+		home: HouseIcon, // Home Assistant OS
+		hwinfo: ListIcon,
 		hwtest: CpuIcon,
 		local: HardDriveIcon,
 		memtest: MemoryIcon,

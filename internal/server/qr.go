@@ -120,7 +120,7 @@ func (app *webApp) loadingFor(mac string) ([]byte, error) {
 	if name == "" {
 		name = app.randomSplash()
 	}
-	return paint(app.splashFile(name), url, true)
+	return paint(app.splashFile(name), url, name != "Weeb") // there she sits on the roof
 }
 
 // textMode: a machine with so many columns is in text mode, as without a monitor. The smallest picture leaves 84.

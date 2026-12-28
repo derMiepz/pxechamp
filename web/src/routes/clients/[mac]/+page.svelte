@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, ago, archs, clientName, dateTime, formatTime, networkLate } from '#lib/format.js';
+	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
@@ -37,7 +37,7 @@
 
 	// every client event reloads the clients: c is a new object then, and the log comes along
 	let log = $state([]);
-	let details = $state({ boots: [], installed: null, hardware: null, hwtests: [] });
+	let details = $state({ boots: [], installed: null, hwtests: [] });
 	$effect(() => {
 		if (!c) return;
 		let old = false;
@@ -103,6 +103,9 @@
 				c.arch === 'bios' ? '' : 'network#secure-boot'
 			];
 		const { label, result, reason } = c.last;
+		if (atScreen(c) && ['loading', 'writing'].includes(c.install?.state)) return [`${installStates[c.install.state]} · ${c.install.percent} %`];
+		if (atScreen(c) && (result === 'installed' || c.install?.state === 'done'))
+			return [result ? 'Installed' : 'Started', `Some minutes after its restart, Home Assistant is at http://homeassistant.local.${networkLate(c) ? ` ${NETWORK_FIRST}` : ''}`];
 		if (result === 'loading') return ['Loading'];
 		if (result === 'loaded') return ['Loaded', "PXEChamp can't see whether it started."];
 		// while the card of Quick install shows the end, it says this
@@ -216,7 +219,7 @@
 
 	{@render lastBoot()}
 
-	{#if details.hardware}<Hardware hardware={details.hardware} {name} />{/if}
+	{#if details.hardware !== undefined}<Hardware hardware={details.hardware} {name} />{/if}
 	{#if c.hwtest}<HardwareTests tests={[c.hwtest, ...details.hwtests]} />{/if}
 
 	{#if details.boots.length || details.installed}
@@ -226,7 +229,7 @@
 				<div class="divide-y text-sm">
 					{#if details.installed}
 						{@const i = details.installed}
-						<dl>{@render row(i.system.startsWith('Windows') ? 'Unattended' : 'Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
+						<dl>{@render row(i.system === 'Home Assistant OS' ? 'Installed' : i.system.startsWith('Windows') ? 'Unattended' : 'Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
 							{#if i.scripts}{@render row('Post-install scripts', scriptsState, '', i.scripts.state === 'failed' ? 'text-destructive' : '')}{/if}</dl>
 					{/if}
 					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}

@@ -14,25 +14,32 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
   the server paints that picture as soon as a machine loads the menu.
-- **Unpack** for a ZIP on the page of the UEFI Shell: it shows first which files come out of it.
+- **Unpack** for a ZIP or a TAR on the page of the UEFI Shell: it shows first which files come out of it. **Delete all files** empties
+  the page.
+- Windows drivers: the page says how many models a driver fits.
 - The log has a link for the first setup, so nobody has to type the setup code.
 - `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
 - The web UI says when a new version of PXEChamp is out, and upgrades it
-  from the settings. With a package or a container it shows the command.
+  from the settings. With a package or a container it shows the command. **Look now** looks at once.
 - The page of a machine shows its last 5 hardware tests, and what got worse.
 - Each start of a machine keeps its log: click it in **History**. **Keep logs for** in the settings says how long.
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
-- Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them.
-- Quick install: Home Assistant OS. It only asks for the disk, and needs UEFI with Secure Boot off.
+- New image: Home Assistant OS. It only asks for the disk, at its screen, and needs UEFI with Secure Boot off.
+- The browser extension Dark Reader leaves the web UI alone, which has a dark mode of its own.
+- Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them, with an example to uncomment.
+- Quick install tells what is in the machine, too: see **Hardware** on its page. Nothing needs to be installed for it.
+- New image: Hardware scan. It shows what is in the machine, on its screen and under **Hardware** on its page, and needs only 1 GB of RAM.
+  It replaces **Info only** of the hardware test.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.
+- The settings are in order: **Logs** has all about logs, **About** the version and the look for new ones. Both save at once.
 - Quick install: the page of a machine says which post-install scripts failed, with their output.
 - Windows 11 Pro, 10 Pro and Server 2025 have two choices in the boot menu and as next boot: **Setup** and **Unattended**.
   Unattended installs Windows by itself after a click on the page of the machine. The ID of the image alone still starts the setup.
 - Images, Windows Unattended: a page for your own `autounattend.xml`.
-- The page **Install** is called **Quick install** now. Its address stays `/install`.
+- The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
   so after 2 minutes instead of 5.
 

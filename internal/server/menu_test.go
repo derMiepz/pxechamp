@@ -111,16 +111,16 @@ func TestEntries(t *testing.T) {
 	for _, e := range entries {
 		ids = append(ids, e.ID)
 	}
-	if got := strings.Join(ids, " "); got != "almalinux-10 almalinux-8 almalinux-9 alpine archlinux artix bazzite cachyos clonezilla debian-bookworm debian-forky debian-sid debian-trixie endeavouros fedora fedora-rawhide freebsd freedos gentoo gparted grml hwtest kali kde-neon local manjaro memtest mint netbootxyz netinfo nixos nobara omarchy openbsd opensuse-leap opensuse-tumbleweed opnsense oraclelinux-10 parrot proxmox proxmox-backup-server proxmox-datacenter-manager proxmox-mail-gateway quick-install rescuezilla rockylinux-10 rockylinux-8 rockylinux-9 shredos slackware start-system systemrescue systemrescue-zfs tails truenas ubuntu-desktop ubuntu-desktop-26.04 ubuntu-server ubuntu-server-22.04 ubuntu-server-24.04 ubuntu-server-26.04 uefi-shell void windows-10-pro windows-11-pro windows-server-2025 zfsbootmenu" {
+	if got := strings.Join(ids, " "); got != "almalinux-10 almalinux-8 almalinux-9 alpine archlinux artix bazzite cachyos clonezilla debian-bookworm debian-forky debian-sid debian-trixie endeavouros fedora fedora-rawhide freebsd freedos gentoo gparted grml home-assistant hwinfo hwtest kali kde-neon local manjaro memtest mint netbootxyz netinfo nixos nobara omarchy openbsd opensuse-leap opensuse-tumbleweed opnsense oraclelinux-10 parrot proxmox proxmox-backup-server proxmox-datacenter-manager proxmox-mail-gateway quick-install rescuezilla rockylinux-10 rockylinux-8 rockylinux-9 shredos slackware start-system systemrescue systemrescue-zfs tails truenas ubuntu-desktop ubuntu-desktop-26.04 ubuntu-server ubuntu-server-22.04 ubuntu-server-24.04 ubuntu-server-26.04 uefi-shell void windows-10-pro windows-11-pro windows-server-2025 zfsbootmenu" {
 		t.Errorf("entries %s", got)
 	}
 	ids = nil
 	for _, e := range menuOrder(entries) {
 		ids = append(ids, e.ID)
 	}
-	if got := strings.Join(ids, " "); got != "local quick-install almalinux-10 almalinux-9 almalinux-8 alpine archlinux artix bazzite cachyos debian-trixie debian-bookworm debian-forky debian-sid endeavouros fedora fedora-rawhide freebsd gentoo kde-neon mint manjaro nixos nobara omarchy openbsd opensuse-leap opensuse-tumbleweed opnsense oraclelinux-10 proxmox-backup-server proxmox-datacenter-manager proxmox-mail-gateway proxmox "+
+	if got := strings.Join(ids, " "); got != "local quick-install almalinux-10 almalinux-9 almalinux-8 alpine archlinux artix bazzite cachyos debian-trixie debian-bookworm debian-forky debian-sid endeavouros fedora fedora-rawhide freebsd gentoo home-assistant kde-neon mint manjaro nixos nobara omarchy openbsd opensuse-leap opensuse-tumbleweed opnsense oraclelinux-10 proxmox-backup-server proxmox-datacenter-manager proxmox-mail-gateway proxmox "+
 		"rockylinux-10 rockylinux-9 rockylinux-8 slackware truenas ubuntu-server-26.04 ubuntu-server-24.04 ubuntu-server-22.04 ubuntu-server ubuntu-desktop-26.04 ubuntu-desktop void windows-10-pro windows-11-pro windows-server-2025 "+
-		"clonezilla grml rescuezilla start-system systemrescue systemrescue-zfs kali parrot tails freedos gparted hwtest memtest netbootxyz netinfo shredos uefi-shell zfsbootmenu" {
+		"clonezilla grml rescuezilla start-system systemrescue systemrescue-zfs kali parrot tails freedos gparted hwinfo hwtest memtest netbootxyz netinfo shredos uefi-shell zfsbootmenu" {
 		t.Errorf("menu order %s", got)
 	}
 	for _, bad := range []string{
@@ -236,7 +236,7 @@ func TestOptions(t *testing.T) {
 	}
 	m := menu()
 	for _, want := range []string{
-		"\n:hwtest\nmenu Hardware test\nitem hwtest/1-min 1 min\nitem hwtest/5-min 5 min\nitem hwtest/20-min 20 min\nitem hwtest/1-h 1 h\nitem hwtest/8-h 8 h\nitem hwtest/info-only Info only\n" +
+		"\n:hwtest\nmenu Hardware test\nitem hwtest/1-min 1 min\nitem hwtest/5-min 5 min\nitem hwtest/20-min 20 min\nitem hwtest/1-h 1 h\nitem hwtest/8-h 8 h\n" +
 			"item --gap\nitem menu Back\nset back menu\nset mark hwtest\nchoose --default hwtest/20-min target || goto /now\n",
 		"\n:hwtest/8-h\nkernel --timeout 60000 http://s/files/hwtest/sysresccd/boot/x86_64/vmlinuz ",
 		" hwtest.minutes=480 hwtest.minutes=7 || goto failed\n",

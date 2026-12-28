@@ -55,15 +55,16 @@
 		</g>
 	</g>
 
-	<!-- Pixie comes in front of the moon while an image loads (qr.go) -->
+	<!-- The friends are docs/assets/weeb/draw.mjs; right of the text, between the QR code and the logo -->
 	<g class="picture" id="Weeb">
 		<rect width="1024" height="768" fill="url(#night)" />
 		<path fill="#ffffff" fill-opacity=".45" d="M0 480h2v2h-2zM216 380h2v2h-2zM336 392h2v2h-2zM552 356h2v2h-2zM832 124h2v2h-2zM724 364h4v2h-2zM696 244h2v2h-2zM824 64h2v2h-2zM940 360h2v2h-2zM588 476h2v2h-2zM380 176h2v2h-2zM340 80h2v2h-2zM436 152h2v2h-2zM568 380h2v2h-2zM60 144h2v2h-2zM520 220h4v2h-2zM928 28h2v2h-2zM352 344h2v2h-2zM524 88h2v2h-2zM288 188h2v2h-2zM340 276h2v2h-2zM236 472h2v2h-2zM880 332h2v2h-2zM528 264h2v2h-2zM960 208h2v2h-2zM256 304h2v2h-2zM336 204h2v2h-2zM896 56h2v2h-2zM80 212h4v2h-2zM80 520h2v2h-2zM644 76h2v2h-2zM604 72h2v2h-2zM904 464h2v2h-2zM924 396h2v2h-2zM12 128h4v2h-2zM0 320h2v2h-2zM756 256h2v2h-2zM244 460h2v2h-2zM380 464h4v2h-2zM500 0h2v2h-2zM648 480h4v2h-2zM920 96h2v2h-2zM576 352h2v2h-2zM228 108h2v2h-2zM52 400h2v2h-2zM728 260h4v2h-2zM112 476h4v2h-2zM700 464h4v2h-2zM900 448h2v2h-2zM972 396h2v2h-2zM252 380h2v2h-2zM408 124h2v2h-2zM904 292h2v2h-2zM632 384h2v2h-2zM740 220h4v2h-2zM316 512h2v2h-2zM644 452h2v2h-2zM204 336h4v2h-2zM508 288h2v2h-2zM964 252h4v2h-2z" />
-		<circle cx="912" cy="520" r="132" fill="#ff9ec4" fill-opacity=".12" />
-		<circle cx="912" cy="520" r="106" fill="#ffc2dc" />
-		<path fill="#ff9ec4" fill-opacity=".55" d="M856 462h24v8h8v16h-8v8h-24v-8h-8v-16h8zM936 560h32v8h8v24h-8v8h-32v-8h-8v-24h8zM946 452h16v8h8v8h-8v8h-16v-8h-8v-8h8zM868 576h16v8h8v8h-8v8h-16v-8h-8v-8h8z" />
+		<circle cx="908" cy="372" r="138" fill="#ff9ec4" fill-opacity=".12" />
+		<circle cx="908" cy="372" r="112" fill="#ffc2dc" />
+		<path fill="#ff9ec4" fill-opacity=".55" d="M844 312h24v8h8v16h-8v8h-24v-8h-8v-16h8zM948 296h32v8h8v24h-8v8h-32v-8h-8v-24h8zM900 276h16v8h8v8h-8v8h-16v-8h-8v-8h8zM976 384h16v8h8v8h-8v8h-16v-8h-8v-8h8z" />
 		<path fill="#170b2e" d="M0 712h72v56h-72zM72 704h64v64h-64zM136 648h40v120h-40zM176 704h88v64h-88zM264 664h56v104h-56zM320 640h72v128h-72zM392 704h56v64h-56zM448 640h80v128h-80zM528 640h40v128h-40zM568 704h88v64h-88zM656 672h104v96h-104zM760 664h48v104h-48zM808 712h96v56h-96zM904 728h40v40h-40zM944 688h64v80h-64zM1008 640h104v128h-104z" />
 		<path fill="#ff8fd0" fill-opacity=".28" d="M40 738h6v8h-6zM40 754h6v8h-6zM56 738h6v8h-6zM80 746h6v8h-6zM144 706h6v8h-6zM144 722h6v8h-6zM144 738h6v8h-6zM144 754h6v8h-6zM160 658h6v8h-6zM160 674h6v8h-6zM160 722h6v8h-6zM160 738h6v8h-6zM160 754h6v8h-6zM216 730h6v8h-6zM216 746h6v8h-6zM232 746h6v8h-6zM248 746h6v8h-6zM272 674h6v8h-6zM272 690h6v8h-6zM272 706h6v8h-6zM288 690h6v8h-6zM288 738h6v8h-6zM288 754h6v8h-6zM304 690h6v8h-6zM304 706h6v8h-6zM376 650h6v8h-6zM400 730h6v8h-6zM456 650h6v8h-6zM456 714h6v8h-6zM456 746h6v8h-6zM472 730h6v8h-6zM488 666h6v8h-6zM488 682h6v8h-6zM488 714h6v8h-6zM504 650h6v8h-6zM504 666h6v8h-6zM504 714h6v8h-6zM504 730h6v8h-6zM536 682h6v8h-6zM552 730h6v8h-6zM552 746h6v8h-6zM576 730h6v8h-6zM576 746h6v8h-6zM608 714h6v8h-6zM608 746h6v8h-6zM640 746h6v8h-6zM680 714h6v8h-6zM680 746h6v8h-6zM696 682h6v8h-6zM696 730h6v8h-6zM696 746h6v8h-6zM712 682h6v8h-6zM712 746h6v8h-6zM728 682h6v8h-6zM728 698h6v8h-6zM728 746h6v8h-6zM744 714h6v8h-6zM744 730h6v8h-6zM744 746h6v8h-6zM848 738h6v8h-6zM848 754h6v8h-6zM880 754h6v8h-6zM928 738h6v8h-6zM968 746h6v8h-6zM984 746h6v8h-6zM1048 650h6v8h-6zM1064 746h6v8h-6zM1080 650h6v8h-6zM1096 650h6v8h-6z" />
+		<image href="weeb.svg" x="792" y="354" width="232" height="414" />
 	</g>
 
 	<!-- web/src/lib/Logo.svelte -->

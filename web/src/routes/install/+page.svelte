@@ -3,7 +3,7 @@
 	// defaults. Kept current by the events of the store.
 	import { api } from '#lib/api.js';
 	import { data, reloadClients, run, updateNow } from '#lib/store.svelte.js';
-	import { ago, bytes, clientName, dateTime, installStates } from '#lib/format.js';
+	import { ago, atScreen, bytes, clientName, dateTime, installStates } from '#lib/format.js';
 	import { isBusy, percent, progressText } from '#lib/image.js';
 	import AddImage from '#lib/AddImage.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
@@ -25,7 +25,7 @@
 
 	const e = $derived(data.entries.find((x) => x.id === 'quick-install'));
 	const busy = $derived(e && isBusy(e));
-	const machines = $derived(data.clients.filter((c) => installStates[c.install?.state] && !c.install.unattended));
+	const machines = $derived(data.clients.filter((c) => installStates[c.install?.state] && !c.install.unattended && !atScreen(c)));
 
 	// "2 min ago" moves on, and a machine that was turned off sends no event
 	let now = $state(Date.now());

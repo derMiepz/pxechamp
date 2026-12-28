@@ -1,0 +1,13 @@
+name: Hardware scan
+category: tools
+arch: [bios, efi]
+# The small Linux of Quick install with an install.sh of its own, which asks nothing and writes to no disk.
+uses: quick-install
+shim: shimx64.efi
+screen: yes
+boot:
+  kernel: linux
+  initrd:
+    - initrd.img
+    - modules.cpio
+  cmdline: ip=dhcp BOOTIF=01-${netX/mac:hexhyp} install.url={{.URL}}

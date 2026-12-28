@@ -8,10 +8,27 @@ import (
 	"time"
 )
 
-// hardware is what is in a machine, as entries/hwtest/autorun reported it.
+// hardware is what is in a machine, as entries/quick-install/hardware read it, in the hardware test, Quick install or entries/hwinfo.
 type hardware struct {
 	At   int64
 	Rows []hardwareRow
+}
+
+// keep takes from old the rows that h cannot tell: a tool failed, or the small Linux of Quick install lacks it.
+func (h *hardware) keep(old *hardware, told map[string]bool) {
+	var rows []hardwareRow
+	for _, f := range hardwareFields {
+		from := h
+		if !told[f.label] {
+			from = old
+		}
+		for _, r := range from.Rows {
+			if r.Label == f.label {
+				rows = append(rows, r)
+			}
+		}
+	}
+	h.Rows = rows
 }
 
 type hardwareRow struct {
@@ -29,8 +46,9 @@ var hardwareFields = []struct {
 }
 
 // readHardware reads a report: lines of a name and a value. Anyone in the LAN can send one, so it takes only
-// what it knows, as short plain text. nil: it is none.
-func readHardware(body string) (mac string, h *hardware) {
+// what it knows, as short plain text. told: the labels it has something to say about, also that there is none.
+// nil: it is no report.
+func readHardware(body string) (mac string, h *hardware, told map[string]bool) {
 	values := map[string][]string{}
 	for line := range strings.Lines(body) {
 		name, v, _ := strings.Cut(strings.TrimSpace(line), " ")
@@ -38,35 +56,44 @@ func readHardware(body string) (mac string, h *hardware) {
 			mac = parseMAC(v)
 		} else if v = strings.Trim(plainText(v, 120), " ,"); v != "" {
 			values[name] = append(values[name], v)
+		} else {
+			values[name] = values[name] // there is none
 		}
 	}
-	h = &hardware{At: time.Now().Unix()}
+	h, told = &hardware{At: time.Now().Unix()}, map[string]bool{}
 	for _, f := range hardwareFields {
+		_, told[f.label] = values[f.name]
 		for _, v := range values[f.name][:min(len(values[f.name]), f.most)] {
 			h.Rows = append(h.Rows, hardwareRow{f.label, v})
 		}
 	}
-	if mac == "" || h.Rows == nil {
-		return "", nil
+	if h.Rows == nil {
+		h = nil
 	}
-	return mac, h
+	return mac, h, told
 }
 
 // handleHardware takes a report, only of a machine that is in the list.
 func (app *webApp) handleHardware(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
-	mac, h := readHardware(string(body))
-	if err != nil || h == nil {
-		http.Error(w, "no report of the hardware", http.StatusBadRequest)
-		return
-	}
+	mac, h, told := readHardware(string(body))
 	cs := app.clients
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	c := cs.byMAC[mac]
+	if err != nil || mac == "" || h == nil {
+		if c != nil {
+			cs.note(c, "LINUX", "The hardware could not be read", false)
+		}
+		http.Error(w, "no report of the hardware", http.StatusBadRequest)
+		return
+	}
 	if c == nil {
 		http.NotFound(w, r)
 		return
+	}
+	if c.Hardware != nil {
+		h.keep(c.Hardware, told)
 	}
 	if c.Hardware == nil || !slices.Equal(c.Hardware.Rows, h.Rows) || h.At-c.Hardware.At > 3600 { // spares an SD card
 		c.Hardware = h

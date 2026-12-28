@@ -26,6 +26,7 @@ func TestUpgradeAPI(t *testing.T) {
 	none("a dev build")
 	ts.want(t, c, "GET", "/api/state", "", 200, `"upgrade":null`)
 	ts.want(t, c, "POST", "/api/upgrade", "", 409, "no newer release")
+	ts.want(t, c, "POST", "/api/upgrade/look", "", 409, "test build")
 	release = "1.2.0"
 	none("the newest one")
 	release = "1.2.0-beta.1"
@@ -34,10 +35,14 @@ func TestUpgradeAPI(t *testing.T) {
 	}
 	set("false")
 	none("turned off")
+	ts.want(t, c, "POST", "/api/upgrade/look", "", 204, "") // Look now goes without the daily look
+	ts.want(t, c, "GET", "/api/state", "", 200, `"upgrade":{"version":"1.2.0"`)
+	ts.app.newer, ts.app.askedForRelease = nil, false
 	sums := files["/latest/download/SHA256SUMS"]
 	setSetting(ts.app.db, "look_for_releases", "true")
 	files["/latest/download/SHA256SUMS"] += "x"
 	none("a wrong signature")
+	ts.want(t, c, "POST", "/api/upgrade/look", "", 502, "wrong signature")
 	files["/latest/download/SHA256SUMS"] = sums
 
 	ts.app.lookForRelease()

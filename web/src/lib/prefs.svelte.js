@@ -5,8 +5,7 @@
 //   uk: 15/11/2026, 14:30, Monday | us: 11/15/2026, 2:30 PM, Sunday | iso: 2026-11-15, 14:30, Monday
 
 const KEY = 'pxechamp-prefs';
-// systemOpen: the System card on the settings page is expanded
-const defaults = { region: 'auto', systemOpen: false };
+const defaults = { region: 'auto' };
 
 // the color themes (mode-watcher sets the value as data-theme on <html>; default = '' there,
 // the colors in layout.css); light/dark = [background, primary], the swatch in the settings
@@ -24,6 +23,9 @@ export const themes = [
 	{ value: 'weeb', label: 'Weeb', light: ['#ffeaf4', '#d6297f'], dark: ['#150b2b', '#ff6ec0'] }
 ];
 
+// the theme that the settings only show while the mouse is on it, null = the chosen one
+export const peek = $state({ theme: null });
+
 // locale for Intl (null = formatted by hand), first day of the week (0 = Sunday, 1 = Monday)
 // and how the hour is written (04:00 vs 4:00 AM)
 export const regions = {
@@ -36,7 +38,7 @@ export const regions = {
 function stored() {
 	try {
 		const p = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-		return { region: regions[p.region] ? p.region : defaults.region, systemOpen: p.systemOpen === true };
+		return { region: regions[p.region] ? p.region : defaults.region };
 	} catch {
 		return { ...defaults };
 	}

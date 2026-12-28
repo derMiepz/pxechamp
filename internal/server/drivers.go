@@ -1,7 +1,6 @@
 package server
 
 import (
-	"archive/zip"
 	"bytes"
 	"cmp"
 	"errors"
@@ -49,7 +48,7 @@ const noINF = "It has no .inf file. An installer (.exe) does not work"
 
 var (
 	driversMu    sync.Mutex // one at a time gets unpacked: a cabinet is in memory
-	driverLimits = zipLimits{files: 10000, size: 1 << 30}
+	driverLimits = archiveLimits{files: 10000, size: 1 << 30}
 )
 
 func (app *webApp) registerDrivers(api *http.ServeMux) {
@@ -192,12 +191,8 @@ func driversIn(f *os.File, size int64) (n int, err error) {
 			return 0, errors.New("It is damaged")
 		}
 	case bytes.HasPrefix(start, []byte("PK")):
-		files, err := zipFiles(f, size, driverLimits)
-		if err != nil {
+		if err := eachFile(readZIP(f, size), driverLimits, func(e archived) error { names = append(names, e.name); return nil }); err != nil {
 			return 0, err
-		}
-		for _, e := range files {
-			names = append(names, e.Name)
 		}
 	default:
 		return 0, errors.New("It is neither a .cab nor a .zip")
@@ -261,8 +256,12 @@ func (d *driverDir) unpack(archive string) error {
 	if _, err := driversIn(f, st.Size()); err != nil { // it can be one that nobody uploaded
 		return err
 	}
-	if files, err := zipFiles(f, st.Size(), driverLimits); err == nil {
-		return unzip(files, driverLimits, func(e *zip.File, r io.Reader) error { return d.put(e.Name, r) })
+	start := make([]byte, 2)
+	if _, err := f.ReadAt(start, 0); err != nil {
+		return err
+	}
+	if string(start) == "PK" {
+		return unpackFiles(readZIP(f, st.Size()), driverLimits, d.put)
 	}
 	b, err := io.ReadAll(f)
 	if err != nil {

@@ -44,8 +44,7 @@
 
 	const count = (n) => `${n} ${n === 1 ? 'driver' : 'drivers'}`;
 	const classes = { net: 'Network card', 'wi-fi': 'Wi-Fi', scsiadapter: 'Disk controller', hdc: 'Disk controller', display: 'Graphics', media: 'Sound', system: 'Chipset', usb: 'USB', bluetooth: 'Bluetooth' };
-	const what = (d) => [classes[d.class.toLowerCase()] ?? d.class, d.provider, d.version, d.date, d.windows && `${d.windows} and newer`].filter(Boolean).join(' · ');
-	const more = (d) => (d.devices > 1 ? ` and ${d.devices - 1} more` : '');
+	const what = (d) => [classes[d.class.toLowerCase()] ?? d.class, d.provider, d.version, d.date, d.windows && `${d.windows} and newer`, d.devices > 1 && `fits ${d.devices} models`].filter(Boolean).join(' · ');
 </script>
 
 <svelte:head><title>Windows drivers · PXEChamp</title></svelte:head>
@@ -66,7 +65,7 @@
 					<ul class="mt-2 grid gap-2">
 						{#each p.drivers as d (d.file)}
 							<li class="grid gap-0.5 text-xs">
-								<span class="font-medium break-words">{d.name}{more(d)}</span>
+								<span class="font-medium break-words">{d.name}</span>
 								<span class="text-muted-foreground break-words">{@render facts(d)}</span>
 								{#if d.name !== d.file}<span class="text-muted-foreground font-mono break-all">{d.file}</span>{/if}
 							</li>
@@ -74,7 +73,7 @@
 					</ul>
 				</Fold>
 			{:else}
-				<Item.Title class="w-full"><span class="min-w-0 break-words">{one ? one.name + more(one) : p.name}</span></Item.Title>
+				<Item.Title class="w-full"><span class="min-w-0 break-words">{one ? one.name : p.name}</span></Item.Title>
 				<Item.Description class="line-clamp-none text-xs">
 					{#if p.problem}<span class="text-warning">{p.problem}</span>{:else if p.archive}{count(p.found)}, not unpacked{:else if one}{@render facts(one)}{:else}No .inf file{/if}{' · '}{bytes(p.size)}
 				</Item.Description>
@@ -113,7 +112,7 @@
 			{/if}
 			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}
-				<h2 class="text-muted-foreground mt-6 text-xs font-medium">From PXEChamp</h2>
+				<h2 class="text-muted-foreground mt-6 text-xs font-medium">Built-in</h2>
 				<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>
 			{/if}
 		</Card.Content>

@@ -3,7 +3,7 @@
 // THIRD-PARTY.txt has all licence texts of PXEChamp in one file, Settings links to it.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
-const packages = ['@fontsource-variable/geist', '@fontsource-variable/geist-mono', 'shadcn-svelte', 'tailwindcss', 'tw-animate-css'];
+const packages = ['@fontsource-variable/fredoka', '@fontsource-variable/geist', '@fontsource-variable/geist-mono', 'shadcn-svelte', 'tailwindcss', 'tw-animate-css'];
 
 const here = new URL('./', import.meta.url);
 const info = (dir) => JSON.parse(readFileSync(new URL('package.json', dir)));

@@ -183,7 +183,9 @@ class Quick extends Linux {
 	at = 0;
 	async start() {
 		await wait(1200);
-		if (!this.over) this.m.offerInstall();
+		if (this.over) return;
+		this.m.readHardware();
+		this.m.offerInstall();
 	}
 	box(...lines) {
 		const wide = 74, line = (s) => paint(GOLD, '│') + s + ' '.repeat(Math.max(0, wide - s.replace(/\x1b\[[\d;]*m/g, '').length)) + paint(GOLD, '│');
@@ -196,14 +198,15 @@ class Quick extends Linux {
 		const system = o.systems.find((s) => s.id === (i.answers?.image ?? o.image))?.label ?? '';
 		if (i.state === 'waiting') {
 			const d = o.disks[0];
-			const facts = { System: system, Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}`, Name: i.proposed, User: o.image.split('-')[0], Password: o.password || 'saved in the web UI', 'SSH keys': o.defaults.key_list?.length || 'none', Network: 'DHCP', 'Time zone': 'Europe/Berlin', Keyboard: 'English (US)' };
-			const rows = [...this.box(paint(WHITE, 'PXEChamp Quick install'), `${system}, IP ${this.m.ip}`), ''];
+			const home = o.systems[0].whole;
+			const facts = home ? { Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}` } : { System: system, Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}`, Name: i.proposed, User: o.image.split('-')[0], Password: o.password || 'saved in the web UI', 'SSH keys': o.defaults.key_list?.length || 'none', Network: 'DHCP', 'Time zone': 'Europe/Berlin', Keyboard: 'English (US)' };
+			const rows = [...this.box(paint(WHITE, home ? system : 'PXEChamp Quick install'), `${home ? '' : `${system}, `}IP ${this.m.ip}`), ''];
 			for (const [k, v] of Object.entries(facts)) rows.push(`  ${k.padEnd(10)} ${paint(WHITE, v)}`);
-			rows.push('', ...['Install', 'Stop'].map((l, n) => (n === this.at ? paint(GOLD, '> ' + l) : '  ' + l)), '', '  Up and Down, Enter. Or answer in the web UI.');
+			rows.push('', ...['Install', 'Stop'].map((l, n) => (n === this.at ? paint(GOLD, '> ' + l) : '  ' + l)), '', home ? '  Up and Down, Enter' : '  Up and Down, Enter. Or answer in the web UI.');
 			return text(rows, 0, rows.length - 4 + this.at);
 		}
 		if (i.state === 'done')
-			return text([...this.box(`${system} is on ${i.answers.disk}, in ${i.took} seconds.`, '', 'Let the machine boot from its disk.'), `  It restarts in ${i.left}`], 18, 5);
+			return text([...this.box(`${system} is on ${i.answers.disk}, in ${i.took} seconds.`, '', 'Let the machine boot from its disk.', ...(o.systems[0].whole ? ['Some minutes later, open http://homeassistant.local'] : [])), `  It restarts in ${i.left}`], 18, o.systems[0].whole ? 6 : 5);
 		const rows = [...this.box(paint(WHITE, `Installing ${system}`), `${i.answers.hostname}, on ${i.answers.disk}`), ''];
 		if (i.state === 'loading' || i.state === 'writing') rows.push(bar('Loading', i.state === 'writing' ? 100 : i.percent));
 		if (i.state === 'writing') rows.push(bar(`Writing to ${i.answers.disk}`, i.percent));
@@ -215,7 +218,7 @@ class Quick extends Linux {
 		if (keys === '\x1b[A') this.at = 0;
 		else if (keys === '\x1b[B') this.at = 1;
 		else if (keys === '\r' && this.at) this.m.restart();
-		else if (keys === '\r') this.m.doInstall({ image: i.offer.image, disk: i.offer.disks[0].name, hostname: i.proposed, user: i.offer.image.split('-')[0], password: i.offer.password, address: '' });
+		else if (keys === '\r') this.m.doInstall({ image: i.offer.image, disk: i.offer.disks[0].name, hostname: i.offer.systems[0].whole ? 'homeassistant' : i.proposed, user: i.offer.image.split('-')[0], password: i.offer.password, address: '' });
 	}
 	end() {
 		this.over = true;
@@ -226,7 +229,6 @@ class Quick extends Linux {
 class Hardware extends Linux {
 	start(minutes, test) {
 		this.m.readHardware();
-		if (!minutes) return (this.info = true), this.m.news(); // Info only
 		if (this.m.hwtest) this.m.hwtests = [this.m.hwtest, ...this.m.hwtests].slice(0, 4);
 		const t = (this.m.hwtest = test ?? { minutes, seconds: 0, temp: 48, hottest: 48, failures: [], warnings: [], disks: this.m.disks });
 		Object.assign(t, { state: 'running', silent: false });
@@ -251,7 +253,6 @@ class Hardware extends Linux {
 		this.report();
 	}
 	first() {
-		if (this.info) return text([' ' + paint(WHITE, 'PXEChamp hardware info'), '', ...this.m.hardware.rows.map((r) => ` ${r.label.padEnd(12)}${r.value}`), '', ' It is on the page of this machine now.']);
 		const t = this.m.hwtest, running = t.state === 'running', left = Math.max(0, t.minutes * 60 - t.seconds), clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 		const bar = (rgb, lines) => ['', ...lines, ''].map((l) => `\x1b[0;1;38;2;255;255;255;48;2;${rgb}m${('   ' + l).padEnd(COLS)}`);
 		const big = ['████   ███   ████  ████', '█   █ █   █ █     █', '████  █████  ███   ███', '█     █   █     █     █', '█     █   █ ████  ████'];
@@ -263,10 +264,27 @@ class Hardware extends Linux {
 			...t.disks.map((d) => ` ${words[d.health] ?? '    '} ${d.name.padEnd(9)} ${d.model}, ${d.values}`), '', running ? ` 14.9 of 15.6 GiB RAM, 8 CPUs, ${t.minutes} min. Ctrl-C stops.` : ` 14.9 of 15.6 GiB RAM and 8 CPUs, tested for ${clock(t.seconds)} min.`], 0, 24);
 	}
 	main(keys) {
-		if (!this.info && keys.includes('\x03') && this.m.hwtest.state === 'running') this.stop('stopped');
+		if (keys.includes('\x03') && this.m.hwtest.state === 'running') this.stop('stopped');
 	}
 	end() {
-		if (!this.info && this.m.hwtest.state === 'running') this.stop('stopped');
+		if (this.m.hwtest.state === 'running') this.stop('stopped');
+	}
+}
+
+// What is in the machine, as entries/hwinfo/install.sh shows it
+class HardwareInfo extends Linux {
+	start() {
+		this.m.readHardware();
+		this.m.news();
+	}
+	first() {
+		const { rows } = this.m.hardware;
+		return text([' ' + paint(GOLD, 'PXEChamp'), '', ...[{ label: 'Machine', value: this.m.model }, ...rows].map((r, i, all) => ` ${(r.label === all[i - 1]?.label ? '' : r.label).padEnd(13)}${r.value}`),
+			'', ' It is on the page of this machine now.', '', ` ${paint(WHITE, 'R')} restarts the machine, ${paint(WHITE, 'O')} turns it off.`]);
+	}
+	main(keys) {
+		if (/r/i.test(keys)) this.m.restart();
+		else if (/o/i.test(keys)) this.m.see(null);
 	}
 }
 
@@ -286,8 +304,9 @@ export function startSystem(m, entry, variant, changed, test) {
 		s.start?.(...args);
 		return s;
 	};
-	if (entry.id === 'quick-install') return make(Quick);
-	if (entry.id === 'hwtest') return make(Hardware, { '1-min': 1, '5-min': 5, '1-h': 60, '8-h': 480, 'info-only': 0 }[variant] ?? 20, test);
+	if (entry.id === 'hwinfo') return make(HardwareInfo);
+	if (entry.files === 'quick-install') return make(Quick);
+	if (entry.id === 'hwtest') return make(Hardware, { '1-min': 1, '5-min': 5, '1-h': 60, '8-h': 480 }[variant] ?? 20, test);
 	if (entry.id === 'mint') return make(Mint, ...(test ? [] : ['casper', 'systemd']));
 	if (/^debian-/.test(entry.id)) return make(Debian);
 	if (entry.id in prompts) return make(Booted, /^(arch|systemrescue)/.test(entry.id) ? 'arch' : 'systemd');

@@ -1,6 +1,6 @@
 # Quick install
 
-Installs Debian, Ubuntu Server, AlmaLinux or Rocky Linux in about 20 seconds, and Home Assistant OS in about a minute.
+Installs Debian, Ubuntu Server, AlmaLinux or Rocky Linux in about 20 seconds.
 
 1. Open **Quick install** in the web UI and add a system.
 2. Restart the machine and pick **Quick install** in the boot menu, or set it as the [next boot](clients.md#next-boot).
@@ -14,7 +14,8 @@ The machine needs 2 GB of RAM. AlmaLinux 10 and Rocky Linux 10 also need a CPU f
 
 ## Home Assistant OS
 
-It only asks for the disk. When the machine has restarted, open `http://homeassistant.local`.
+An image of its own: add it under **Images** and pick **Home Assistant OS** in the boot menu. It only asks for the disk, on
+the tab **Screen** or at the machine, and takes about a minute. When the machine has restarted, open `http://homeassistant.local`.
 
 It needs UEFI, and Secure Boot turned off.
 
@@ -61,6 +62,8 @@ $PKG_MANAGER install -y git
 | `PXECHAMP_URL` | `http://192.168.1.5:7930` |
 
 In a cloud-config they work in `runcmd` and `bootcmd`.
+
+A new script starts with an example. Select its lines and press Ctrl+/ to use it.
 
 Turn on **Always on** to run a script every time. The others you tick on the page of the machine.
 

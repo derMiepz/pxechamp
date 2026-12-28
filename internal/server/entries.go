@@ -76,6 +76,7 @@ type Entry struct {
 	keys          openpgp.EntityList
 	installed     string   // the version, for resolve()
 	Resolve       string   `yaml:"-"` // the source of resolve.js, empty for entries without downloads
+	system        *Option  // the only one of the entry it uses that it starts, see Option.Entry
 	plugin        bool     // of the user, see plugins.go
 	iso           *isoFile // the ISO in DATA/custom/isos that it boots, see isos.go
 	dir           fs.FS    // entries/ID/
@@ -94,6 +95,9 @@ type Option struct {
 	File string `yaml:"file"`
 	Size int64  `yaml:"size"`
 	Page string `yaml:"page"` // where the new system goes on in the browser
+	// Entry is the ID of an entry that uses this one and starts with this system alone: that one is turned on and
+	// off instead of picking the system here.
+	Entry string `yaml:"entry"`
 }
 
 // whole tells whether the system is a whole disk, which Quick install writes as it is, without questions about it.
@@ -171,6 +175,16 @@ func loadEntries(dir string) ([]*Entry, error) {
 	for _, e := range entries {
 		if e.Uses != "" && !slices.ContainsFunc(entries, func(o *Entry) bool { return o.ID == e.Uses && o.Resolve != "" }) {
 			return nil, fmt.Errorf("entry %s: uses %s, which is no entry with a resolve.js", e.ID, e.Uses)
+		}
+		for i, o := range e.Options {
+			if o.Entry == "" {
+				continue
+			}
+			alone := slices.IndexFunc(entries, func(a *Entry) bool { return a.ID == o.Entry && a.Uses == e.ID })
+			if alone < 0 || o.File == "" {
+				return nil, fmt.Errorf("entry %s: option %s: %s is no entry that uses this one, or there is no file", e.ID, o.Name, o.Entry)
+			}
+			entries[alone].system = &e.Options[i]
 		}
 	}
 	return entries, nil
@@ -292,7 +306,7 @@ func (e *Entry) load(b []byte) error {
 		return fmt.Errorf("variants needs boot and extract, without keep_download")
 	case e.KeepDownload != "" && (len(e.Extract) == 0 || e.KeepDownload != path.Base(e.KeepDownload)):
 		return fmt.Errorf("keep_download needs extract and a plain file name")
-	case e.Shim != "" && (e.Boot == nil || e.Resolve == "" && e.ownFile(e.Shim) == nil || e.Variants != "" || strings.ContainsAny(e.Shim, " \t")):
+	case e.Shim != "" && (e.Boot == nil || !e.downloads() && e.ownFile(e.Shim) == nil || e.Variants != "" || strings.ContainsAny(e.Shim, " \t")):
 		return fmt.Errorf("shim needs boot, and is in the download or beside entry.yaml, without variants and spaces")
 	case e.Cut != "" && e.KeepDownload == "":
 		return fmt.Errorf("cut needs keep_download")
@@ -431,7 +445,9 @@ func (e *Entry) whole(data string) bool {
 
 // takesArgs: it boots a Linux kernel. Extra arguments for a small Linux that installs one of its systems
 // would never reach that.
-func (e *Entry) takesArgs() bool { return e.Boot != nil && !e.Windows && !e.systems() }
+func (e *Entry) takesArgs() bool {
+	return e.Boot != nil && !e.Windows && !e.systems() && e.system == nil
+}
 
 // checkArgs is checkArgs of api.go plus what this entry refuses.
 func (e *Entry) checkArgs(args string) error {
@@ -506,17 +522,17 @@ func (e *Entry) picked(ids string) []Option {
 	})
 }
 
-// ready returns the systems of e that are picked and downloaded.
+// ready returns the systems of e that are picked and downloaded, without those with an entry of their own.
 func (e *Entry) ready(data, picked string) []Option {
 	return slices.DeleteFunc(e.picked(picked), func(o Option) bool {
 		_, err := os.Stat(filepath.Join(data, "entries", e.ID, "current", o.File))
-		return o.File == "" || err != nil
+		return o.File == "" || o.Entry != "" || err != nil
 	})
 }
 
 // wanted tells whether e needs its files: it is on, and one of its systems is picked if it has some.
 func (e *Entry) wanted(st entryState) bool {
-	return st.Enabled && (!e.systems() || slices.ContainsFunc(e.picked(st.Picked), func(o Option) bool { return o.File != "" }))
+	return st.Enabled && (!e.systems() || slices.ContainsFunc(e.picked(st.Picked), func(o Option) bool { return o.File != "" && o.Entry == "" }))
 }
 
 // choices returns the ways to start e in menu order, and the index of the default. That is -1
@@ -546,6 +562,11 @@ func (e *Entry) ours() bool { return e.Windows && e.iso == nil && !e.plugin }
 
 // files is the ID of the entry whose files e boots: its own, or those it uses.
 func (e *Entry) files() string { return cmp.Or(e.Uses, e.ID) }
+
+// missing tells whether its files are not there yet.
+func (e *Entry) missing(data string) bool {
+	return e.downloads() && installed(data, e.files()) == "" || e.system != nil && !e.has(data, e.system.File)
+}
 
 // downloads tells whether e boots files that are downloaded, its own or those it uses.
 func (e *Entry) downloads() bool { return e.Resolve != "" || e.Uses != "" }

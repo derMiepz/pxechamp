@@ -11,7 +11,7 @@ mount -t devtmpfs dev /dev
 exec </dev/console >/dev/console 2>&1
 mkdir -p /dev/pts
 mount -t devpts devpts /dev/pts
-echo "Quick install: loading the drivers"
+echo "PXEChamp: loading the drivers"
 
 modprobe -qa realtek # r8169 does not start without it, and only says so
 # the drivers of all devices, again and again: a driver finds new devices, and a keyboard is plugged in
@@ -29,10 +29,10 @@ mac=$(arg BOOTIF | cut -c 4- | tr - :)
 for i in $(seq 1000000); do
 	dev=$(grep -lix "$mac" /sys/class/net/*/address 2>/dev/null | head -n 1 | cut -d / -f 5)
 	[ -z "$dev" ] || break
-	[ $((i % 100)) != 0 ] || echo "Quick install: Linux does not find the network card $mac"
+	[ $((i % 100)) != 0 ] || echo "PXEChamp: Linux does not find the network card $mac"
 	sleep 0.2
 done
-echo "Quick install: network card $dev, asking for an address"
+echo "PXEChamp: network card $dev, asking for an address"
 ip link set lo up
 ip link set "$dev" up
 for i in $(seq 100); do # ipconfig looks only once a second whether the link is there
@@ -40,11 +40,11 @@ for i in $(seq 100); do # ipconfig looks only once a second whether the link is 
 	sleep 0.1
 done
 until ipconfig -t 20 -c dhcp -d "$dev"; do # writes /run/net-$dev.conf
-	echo "Quick install: no address from DHCP on $dev, trying again"
+	echo "PXEChamp: no address from DHCP on $dev, trying again"
 done
 url=$(arg install.url)
 until wget -q -O /install.sh "$url/install.sh"; do
-	echo "Quick install: no answer from $url, trying again"
+	echo "PXEChamp: no answer from $url, trying again"
 	sleep 3
 done
 tty=$(sed 's/.* //; s/^tty0$/tty1/' /sys/class/tty/console/active)

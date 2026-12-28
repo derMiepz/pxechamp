@@ -10,6 +10,7 @@
 	import Logo from '#lib/Logo.svelte';
 	import Login from '#lib/Login.svelte';
 	import Setup from '#lib/Setup.svelte';
+	import { peek } from '#lib/prefs.svelte.js';
 	import { data, run, needsLogin, needsSetup } from '#lib/store.svelte.js';
 	import BookTextIcon from '@lucide/svelte/icons/book-text';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
@@ -26,7 +27,7 @@
 	const mainPages = [
 		{ href: '/', label: 'Clients', icon: MonitorIcon, active: (p) => p === '/' || p.startsWith('/clients/') },
 		{ href: '/images', label: 'Images', icon: DiscIcon, active: (p) => p.startsWith('/images') },
-		{ href: '/install', label: 'Quick', more: ' install', icon: ZapIcon, active: (p) => p.startsWith('/install') }
+		{ href: '/install', label: 'Quick', title: 'Quick install', icon: ZapIcon, active: (p) => p.startsWith('/install') }
 	];
 
 	// the link of the server log, /#setup=1234-5678: its code leaves the address bar and the history at once
@@ -49,7 +50,7 @@
 
 <!-- the friends of the theme Weeb, loaded only with it -->
 {#snippet friends()}
-	{#if theme.current === 'weeb'}
+	{#if [theme.current, peek.theme].includes('weeb')}
 		{#await import('#lib/weeb/Weeb.svelte') then { default: Weeb }}<Weeb />{/await}
 	{/if}
 {/snippet}
@@ -79,18 +80,18 @@
 							</a>
 						{/if}
 					</h1>
-					<!-- plain links, not buttons: they're the site's pages. Narrow screens: icons only, a bit wider ones have no room for all of "Quick install" -->
+					<!-- plain links, not buttons: they're the site's pages. Narrow screens: icons only -->
 					<nav class="flex items-center gap-1 sm:gap-4">
 						{#each mainPages as m (m.href)}
 							{@const active = m.active(page.url.pathname)}
 							<a
 								href={m.href}
-								title={m.label + (m.more ?? '')}
+								title={m.title ?? m.label}
 								aria-current={active ? 'page' : undefined}
 								class="flex items-center gap-1.5 text-sm font-medium transition-colors max-sm:p-2 [&_svg]:size-4
 									{active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}"
 							>
-								<m.icon /> <span class="whitespace-nowrap max-sm:sr-only">{m.label}<span class="max-md:sr-only">{m.more}</span></span>
+								<m.icon /> <span class="max-sm:sr-only">{m.label}</span>
 							</a>
 						{/each}
 					</nav>

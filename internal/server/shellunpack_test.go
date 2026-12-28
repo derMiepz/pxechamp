@@ -1,8 +1,10 @@
 package server
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,4 +94,116 @@ func TestShellUnpack(t *testing.T) {
 		}
 	}
 	ts.want(t, c, "POST", path+"missing.zip/unpack", "", 404, "")
+}
+
+// makeTAR takes pairs of a name and a text.
+func makeTAR(t *testing.T, change func(*tar.Header), files ...string) string {
+	t.Helper()
+	var b bytes.Buffer
+	w := tar.NewWriter(&b)
+	for i := 0; i < len(files); i += 2 {
+		h := &tar.Header{Name: files[i], Mode: 0o644, Size: int64(len(files[i+1]))}
+		if strings.HasSuffix(h.Name, "/") {
+			h.Typeflag = tar.TypeDir
+		}
+		if change != nil {
+			change(h)
+		}
+		if err := w.WriteHeader(h); err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(files[i+1])[:h.Size])
+	}
+	w.Flush()
+	if change == nil { // else the size of the last one can be wrong
+		w.Close()
+	}
+	return b.String()
+}
+
+func gzipped(s string) string {
+	var b bytes.Buffer
+	w := gzip.NewWriter(&b)
+	w.Write([]byte(s))
+	w.Close()
+	return b.String()
+}
+
+func TestShellUnpackTAR(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	const path = "/api/uefi-shell/"
+	left := func() string {
+		list, _ := os.ReadDir(ts.app.shellDir())
+		return fmt.Sprint(list)
+	}
+	good := makeTAR(t, nil, "./bios/", "", "./bios/E7D75 AMS.1P5", "bios", "./bios/._Flash.efi", "mac", "./bios/Flash.efi", "tool", "ä.pdf", "x", "../../up.bin", "up")
+	for name, body := range map[string]string{"a.tar": good, "b.tar.gz": gzipped(good), "c.TGZ": gzipped(good)} {
+		ts.want(t, c, "POST", path+name, body, 204, "")
+		ts.want(t, c, "GET", path+name+"/unpack", "", 200, `{"files":[{"name":"E7D75_AMS.1P5","from":"bios/E7D75 AMS.1P5","size":4},{"name":"Flash.efi","from":"bios/Flash.efi","size":4},`+
+			`{"name":"up.bin","from":"../../up.bin","size":2}],"left":["ä.pdf"]}`)
+		ts.want(t, c, "POST", path+name+"/unpack", "", 204, "")
+		if b, _ := os.ReadFile(filepath.Join(ts.app.shellDir(), "E7D75_AMS.1P5")); string(b) != "bios" {
+			t.Errorf("%s: %q", name, b)
+		}
+		ts.want(t, c, "POST", path+name+"/unpack", "", 400, "Already there, delete first")
+		// an upload that runs, and a folder, stay
+		writeCustom(t, ts.app.about.Data, map[string]string{"uefi-shell/.x.bin" + partSuffix: "", "uefi-shell/sub/x": ""})
+		ts.want(t, c, "DELETE", "/api/uefi-shell", "", 204, "")
+		if got := left(); got != "[- .x.bin"+partSuffix+" d sub/]" {
+			t.Errorf("Delete all leaves %s", got)
+		}
+	}
+
+	link := func(kind byte) func(*tar.Header) {
+		return func(h *tar.Header) { h.Typeflag, h.Linkname, h.Size = kind, "/etc/passwd", 0 }
+	}
+	many := []string{}
+	for i := range shellLimits.files + 1 {
+		many = append(many, fmt.Sprint(i), "x")
+	}
+	large := []byte(makeTAR(t, nil, "a", "x"))
+	copy(large[124:], "10000000000\x00") // 1 GiB
+	sum := 0
+	copy(large[148:], "        ")
+	for _, b := range large[:512] {
+		sum += int(b)
+	}
+	copy(large[148:], fmt.Sprintf("%06o\x00 ", sum))
+	badSum := []byte(gzipped(good))
+	badSum[len(badSum)-8] ^= 1
+	before := left()
+	for name, x := range map[string]struct{ body, why string }{
+		"link.tar":    {makeTAR(t, link(tar.TypeSymlink), "a", ""), "links"},
+		"hard.tar":    {makeTAR(t, link(tar.TypeLink), "a", ""), "links"},
+		"fifo.tar":    {makeTAR(t, link(tar.TypeFifo), "a", ""), "links"},
+		"twice.tar":   {makeTAR(t, nil, "a/x", "1", "b/X", "2"), "same name in different folders"},
+		"many.tgz":    {gzipped(makeTAR(t, nil, many...)), "more than 200 files"},
+		"large.tar":   {string(large), "larger than 512 MiB"},
+		"none.tar":    {makeTAR(t, nil, "ä", "x"), "no file that the shell can take"},
+		"text.tar":    {"text", "no TAR"},
+		"text.tar.gz": {gzipped("text"), "no TAR"},
+		"cut.tar":     {good[:2000], "damaged"},
+		"cut.tgz":     {gzipped(good)[:100], "damaged"},
+		"sum.tgz":     {string(badSum), "damaged"},
+		"a.7z":        {"7z", "Only .zip, .tar, .tar.gz and .tgz"},
+	} {
+		ts.want(t, c, "POST", path+name, x.body, 204, "")
+		ts.want(t, c, "GET", path+name+"/unpack", "", 400, x.why)
+		ts.want(t, c, "POST", path+name+"/unpack", "", 400, x.why)
+		ts.want(t, c, "DELETE", path+name, "", 204, "")
+		if got := left(); got != before {
+			t.Errorf("%s leaves %s", name, got)
+		}
+	}
+}
+
+// A small gzip with folders without end.
+func TestTARBomb(t *testing.T) {
+	folder := makeTAR(t, func(*tar.Header) {}, "a/", "")
+	b := gzipped(strings.Repeat(folder, 40000)) // 20 MB
+	err := eachFile(readTAR(strings.NewReader(b), int64(len(b)), archiveLimits{files: 1, size: 10}), archiveLimits{files: 1, size: 10}, func(archived) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), "larger than") {
+		t.Error(err)
+	}
 }

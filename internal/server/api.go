@@ -71,10 +71,12 @@ type webApp struct {
 	sshFails fails
 
 	splashMu sync.Mutex // one change of the splash pictures at a time
-	shellMu  sync.Mutex // one ZIP for the UEFI Shell gets unpacked at a time
+	shellMu  sync.Mutex // one archive for the UEFI Shell gets unpacked at a time
 
 	upgradeMu sync.Mutex
 	newer     *newRelease // nil = none is known (upgrade.go)
+	// somebody clicked Look now
+	askedForRelease bool
 
 	// the PXE listeners: flagIface is --interface (it wins over the setting), startPXE starts
 	// them on an interface and returns how to stop them (tests replace it)
@@ -228,6 +230,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("DELETE /api/install/answer-files/{id}", a.protect(app.handleDeleteAnswerFile))
 	api.HandleFunc("PUT /api/settings", a.protect(app.handleSettings))
 	api.HandleFunc("POST /api/upgrade", a.protect(app.handleUpgrade))
+	api.HandleFunc("POST /api/upgrade/look", a.protect(app.handleLook))
 	api.HandleFunc("POST /api/splash", a.protect(app.handleSplashUpload))
 	api.HandleFunc("GET /api/splash/{name}", a.protect(app.handleSplashGet))
 	api.HandleFunc("PUT /api/splash/{name}", a.protect(app.handleSplash))
@@ -312,6 +315,20 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		if states[e.ID].Enabled {
 			st = states[e.files()]
 		}
+		if e.system != nil && st.Enabled { // of its own file, not of all systems
+			if f, err := os.Stat(filepath.Join(app.about.Data, "entries", e.files(), "current", e.system.File)); err == nil {
+				st.Size, st.InstalledAt = f.Size(), f.ModTime().Unix()
+			} else {
+				st.Version, st.Size, st.InstalledAt = "", 0, 0
+			}
+		}
+		if u := app.upd.entry(e.Uses); u != nil && e.system == nil { // the systems of Quick install are not its files
+			for _, o := range u.Options {
+				if f, err := os.Stat(filepath.Join(app.about.Data, "entries", u.ID, "current", o.File)); o.File != "" && err == nil {
+					st.Size = max(st.Size-f.Size(), 0)
+				}
+			}
+		}
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
@@ -334,7 +351,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		}
 		picked := e.picked(states[e.ID].Picked)
 		for _, o := range e.Options {
-			if o.File != "" {
+			if o.File != "" && o.Entry == "" {
 				s := systemJSON{ID: o.id(), Name: o.Name, File: o.File, Size: o.Size, Picked: slices.Contains(picked, o)}
 				if f, err := os.Stat(filepath.Join(app.about.Data, "entries", e.ID, "current", o.File)); err == nil {
 					s.Size, s.InstalledAt = f.Size(), unixTime(f.ModTime().Unix())
@@ -498,14 +515,16 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Picked != nil || req.Add != "" || req.Remove != "" {
 		for _, id := range slices.Concat(req.Picked, strings.Fields(req.Add), strings.Fields(req.Remove)) {
-			if !slices.ContainsFunc(e.Options, func(o Option) bool { return o.File != "" && o.id() == id }) {
+			if !slices.ContainsFunc(e.Options, func(o Option) bool { return o.File != "" && o.Entry == "" && o.id() == id }) {
 				problem(w, http.StatusBadRequest, e.Name+" has no system "+id)
 				return
 			}
 		}
 		if err := app.upd.pick(e, func(picked []string) []string {
-			if req.Picked != nil {
-				picked = req.Picked
+			if req.Picked != nil { // one with an entry of its own is not in this list
+				picked = append(slices.DeleteFunc(slices.Clone(picked), func(id string) bool {
+					return !slices.ContainsFunc(e.Options, func(o Option) bool { return o.Entry != "" && o.id() == id })
+				}), req.Picked...)
 			}
 			picked = slices.DeleteFunc(slices.Clone(picked), func(id string) bool { return id == req.Add || id == req.Remove })
 			return append(picked, strings.Fields(req.Add)...)
@@ -869,7 +888,7 @@ func (app *webApp) handleSplashGet(w http.ResponseWriter, r *http.Request) {
 	}
 	// as a machine shows it, but without the QR code: that leads to the page that asks
 	if q := r.URL.Query(); q.Has("menu") || q.Has("loading") {
-		b, err := paint(app.splashFile(name), "", q.Has("loading"))
+		b, err := paint(app.splashFile(name), "", q.Has("loading") && name != "Weeb")
 		if err != nil {
 			internal(w, err)
 			return

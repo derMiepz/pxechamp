@@ -10,6 +10,7 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Start a broken system** now shows its menu on PCs without HTTP boot in the firmware, too.
 - **Kali Linux** is a new image: pick the graphical or the text installer.
 - **FreeDOS** is a new image for machines with BIOS: start a flash tool for DOS from a USB stick.
+- **Firmware updates:** drop the `.zip` or `.tar.gz` of the maker on the page of the **UEFI Shell** and click **Unpack**.
 - **Your own Windows drivers:** open **Images**, **Windows drivers** and drop
   the `.cab` of the network card that Windows does not know.
 - **Windows Unattended:** pick a Windows and **Unattended** in the boot menu, answer once in the web UI, and come back to the desktop.
@@ -30,12 +31,13 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 - **Your own Windows PE in the boot menu:** put its `boot.wim` into a folder with a short `entry.yaml`: [custom](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#not-a-linux).
 - One script for all systems: [post-install scripts](https://github.com/wubbl0rz/pxechamp/blob/master/guide/quick-install.md#post-install-scripts)
   get variables such as `$DISTRO` and `$PKG_MANAGER`.
-- **Home Assistant OS on a mini PC:** add it under **Quick install**, start Quick install on the machine and pick the disk.
+- **Home Assistant OS on a mini PC:** add it under **Images**, start it on the machine and pick the disk.
   Then open `http://homeassistant.local`. It needs UEFI with Secure Boot off.
+- **What is in this PC?** Add **Hardware scan** under **Images** and start it on the machine: CPU, RAM, disks and more, on its
+  screen and on its page.
 - **Ctrl+S** saves a script while you edit it.
 - **Theme Weeb:** candy pink or neon, with Pixie and her friends. **Settings**, **Theme**. The splash picture Weeb is for the boot menu.
-  see what happened. The settings say how long logs are kept,
-  and show the log of the server.
+- **Settings in order:** all about logs is under **Logs**, the version and new ones under **About**.
 - **Did your scripts run?** After Quick install the page of the machine says
   which post-install scripts failed, and shows their output.
 - **Quick install** has its own name in the web UI now, with a lightning bolt. The page was called Install before.

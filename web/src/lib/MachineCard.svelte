@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
-	import { clientName } from '#lib/format.js';
+	import { atScreen, clientName, noQuick } from '#lib/format.js';
 	import { freeSpace } from '#lib/freespace.svelte.js';
 	import BootBar from '#lib/BootBar.svelte';
 	import Console from '#lib/Console.svelte';
@@ -148,7 +148,7 @@
 					<Tabs.List class={['order-1 shrink-0', !flat && 'phone:h-11!']} aria-label="What the machine does">
 						{@render trigger('screen', 'Screen', !there && !seen)}
 						{@render trigger('console', 'Console', !shell)}
-						{@render trigger('install', name || 'Quick install', !ready)}
+						{#if !noQuick(c)}{@render trigger('install', name || 'Quick install', !ready)}{/if}
 					</Tabs.List>
 					{#if room}<span class="order-1 min-w-0 flex-1 truncate font-medium max-lg:hidden">{clientName(c)}</span>{/if}
 					<BootBar {c} {onpress} {back} {flat} />
@@ -163,7 +163,7 @@
 						bind:shell
 						{c}
 						large={room}
-						restarts={step === 'done'}
+						restarts={step === 'done' || (atScreen(c) && c.install?.state === 'done')}
 						onpress={() => {
 							used();
 							onpress();

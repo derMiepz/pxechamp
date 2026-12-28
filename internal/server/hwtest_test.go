@@ -38,7 +38,7 @@ func hwtest(t *testing.T, files map[string]string, kernel, stressapptest string)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 10 * time.Second // for a program that is left over and keeps the output open
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	cmd.Env = append(os.Environ(), "HWTEST_ROOT="+root, "PATH="+bin+":"+root+"/bin:"+os.Getenv("PATH"))
+	cmd.Env = append(os.Environ(), "HWTEST_ROOT="+root, "HWTEST_HARDWARE=entries/quick-install/hardware", "PATH="+bin+":"+root+"/bin:"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)

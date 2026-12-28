@@ -6,6 +6,7 @@
 # It mounts nothing and writes to no disk: / is in RAM. Of the disks it only reads the SMART values.
 if [[ $0 == /var/autorun/* ]]; then
 	install -m 755 "$0" /usr/local/bin/hwtest
+	curl -sf --retry 20 --retry-delay 3 --retry-all-errors -o /usr/local/lib/hardware "$(grep -oP '(^|\s)ar_source=\K\S+(?=/files/)' /proc/cmdline)/files/quick-install/hardware"
 	# shellcheck disable=SC2016
 	echo '[[ $(tty) == /dev/tty1 && ! -e /run/hwtest ]] && hwtest' >>/root/.bash_profile
 	exit
@@ -17,6 +18,8 @@ bad=$'\e[1;91m' warn=$'\e[1;93m'      # colors of a value
 # where the web UI is, and what it calls this machine
 server=$(grep -oP '(^|\s)ar_source=\K\S+(?=/files/)' "$HWTEST_ROOT/proc/cmdline" 2>/dev/null)
 mac=$(grep -oP '(^|\s)hwtest\.mac=\K\S+' "$HWTEST_ROOT/proc/cmdline" 2>/dev/null)
+# shellcheck source=../quick-install/hardware
+. "${HWTEST_HARDWARE:-/usr/local/lib/hardware}" # all_disks and hardware
 
 # counts prints the error counters of the kernel: memory (EDAC) corrected and uncorrected, PCIe
 # (AER) corrected and uncorrected, slowdowns by heat. "-": this machine does not report it.
@@ -103,14 +106,6 @@ smart='
 			else "" end | pad(15)) + " "
 		+ (.power_on_time.hours | if . then "\(.) h" else "" end)
 	end'
-
-# all_disks prints the names of the disks, without a card reader that has no card.
-all_disks() {
-	local path
-	for path in "$sys"/class/block/*; do
-		[[ ${path##*/} =~ ^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)$ && $(cat "$path/size") != 0 ]] && echo "${path##*/}"
-	done
-}
 
 # read_disks reads all disks in the background, except one that still hangs from the last time.
 read_disks() {
@@ -271,52 +266,10 @@ send_reports() {
 	done
 }
 
-# hardware prints what is in the machine: lines of a name that PXEChamp knows (hardware.go) and a value.
-hardware() {
-	local dmi=$sys/class/dmi/id path disk slot secure
-	LC_ALL=C lscpu | awk -F': +' '/^ *Model name/ {name = $2} /^ *Core\(s\) per/ {cores = $2} /^ *Socket\(s\)/ {sockets = $2} /^CPU\(s\)/ {threads = $2}
-		END {printf "cpu %s, %d cores, %d threads\n", name, cores * (sockets ? sockets : 1), threads}'
-	LC_ALL=C dmidecode -t 17 | awk -F': ' '
-		function add() {
-			if (!slot) return
-			all++
-			if (size !~ /^[0-9]/) { list = list "slot " slot ": empty\n"; return }
-			sub(/iB$/, "B", size) # newer ones write GiB
-			split(size, s, " "); used++; sum += s[2] == "MB" ? s[1] / 1024 : s[2] == "TB" ? s[1] * 1024 : s[1]
-			list = list "slot " slot ": " size " " type (speed ~ /^[0-9]/ ? " " speed : "") ", " maker " " part "\n"
-		}
-		/^Memory Device/ {add(); slot = "?"; size = type = speed = maker = part = ""}
-		$1 == "\tLocator" {slot = $2} $1 == "\tSize" {size = $2} $1 == "\tType" {type = $2} $1 == "\tSpeed" {speed = $2}
-		$1 == "\tManufacturer" {maker = $2} $1 == "\tPart Number" {part = $2}
-		END {add(); if (used) printf "ram %g GB, %d of %d slots used\n%s", sum, used, all, list}'
-	for disk in $(all_disks); do
-		path=$sys/class/block/$disk
-		echo "disk $disk: $(awk '{b = $1 * 512 / 1e9; if (b >= 1000) printf "%.1f TB", b / 1000; else if (b >= 1) printf "%.0f GB", b; else printf "%.0f MB", b * 1000}' "$path/size")" \
-			"$(cat "$path/device/model")$([[ $(cat "$path/queue/rotational") == 1 ]] && echo ", hard disk")"
-	done
-	lspci | sed -nE 's/ \(rev [0-9a-f]+\)$//; s/^\S+ (VGA compatible|3D|Display) controller: /graphics /p'
-	for path in "$sys"/class/net/*; do
-		[[ -e $path/device ]] || continue
-		slot=$(basename "$(readlink -f "$path/device")")
-		echo "network ${path##*/}: $(cat "$path/address") $(lspci | sed -nE "s/ \(rev [0-9a-f]+\)$//; s/^(0000:)?${slot#0000:} [^:]+: //p")"
-	done
-	echo "board $(cat "$dmi/board_vendor") $(cat "$dmi/board_name")"
-	echo "bios $(cat "$dmi/bios_version"), $(sed -E 's|(..)/(..)/(....)|\3-\1-\2|' "$dmi/bios_date")"
-	secure=$(od -An -tu1 -j4 -N1 "$sys"/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c)
-	[[ $secure ]] && echo "secureboot $( ((secure)) && echo on || echo off)"
-	case $(cat "$sys/class/tpm/tpm0/tpm_version_major") in 2) echo "tpm 2.0" ;; 1) echo "tpm 1.2" ;; *) echo "tpm none" ;; esac
-} 2>/dev/null
-
 minutes=${1:-$(grep -oP '(^|\s)hwtest\.minutes=\K\S+' /proc/cmdline | tail -n 1)}
-[[ $minutes =~ ^(0|[1-9][0-9]{0,4})$ ]] || minutes=20
-# without what makers leave in a field that they do not fill
-info=$(hardware | sed -E 's/\b(To be filled by O\.E\.M\.|Default string|Not Specified|Unknown|None provided)//gI; s/\s+/ /g; s/ ,/,/g; s/,+/,/g; s/[ ,:]+$//')
+[[ $minutes =~ ^[1-9][0-9]{0,4}$ ]] || minutes=20
+info=$(hardware)
 send_info() { [[ $server && $mac ]] && curl -sf -m 5 --retry 20 --retry-delay 3 --retry-all-errors --data-binary "mac $mac"$'\n'"$info" "$server/client/hardware"; }
-if ((minutes == 0)); then # only the hardware, no test
-	printf '\e[H\e[2J \e[1mPXEChamp hardware info\e[0m\n\n%s\n\n' "$info"
-	if send_info; then echo " It is on the page of this machine now."; else echo " PXEChamp does not answer: hwtest 0 tries again."; fi
-	exit
-fi
 send_info </dev/null &>/dev/null &
 disown $!
 read -r total free < <(awk '/^MemTotal/ {t = $2} /^MemAvailable/ {f = $2} END {print int(t / 1024), int(f / 1024)}' /proc/meminfo)

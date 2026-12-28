@@ -47,7 +47,7 @@
 	// in Firefox 'self' is nothing in a srcdoc, so our address stands there, too.
 	import { mode, theme } from 'mode-watcher';
 
-	const page = (dark) => `<!doctype html><html style="color-scheme: ${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">
+	const page = (dark) => `<!doctype html><html style="color-scheme: ${dark ? 'dark' : 'light'}"><head><meta charset="utf-8"><meta name="darkreader-lock">
 		<meta http-equiv="Content-Security-Policy" content="default-src 'self' ${location.origin} 'unsafe-inline' data: blob:">
 		<meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"></head><body><div id="app"></div>
 		<script type="module" src="${scalarUrl}"><\/script>

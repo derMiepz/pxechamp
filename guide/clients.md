@@ -57,7 +57,7 @@ The password changes with every boot. Your SSH keys from the page **Quick instal
 What the machine started last, and what went wrong. **Loaded** means that it got all files. PXEChamp cannot see whether
 the system really came up.
 
-**Hardware** shows what is in the machine. Start the image **Hardware test** once to see it, **Info only** skips the test.
+**Hardware** shows what is in the machine. Add **Hardware scan** under **Images** and start it once to see it.
 
 **Log** helps when something fails. Logs of installers can contain passwords.
 

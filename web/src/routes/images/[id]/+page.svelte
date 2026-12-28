@@ -75,7 +75,8 @@
 	}
 
 	// another image in the menu that boots the same files: they stay, and so does their download
-	const sharing = $derived(e?.downloads && data.entries.find((o) => o.id !== e.id && o.enabled && o.files === e.files));
+	// (Home Assistant OS has one of its own among those of Quick install, which goes)
+	const sharing = $derived(e?.downloads && e.id !== 'home-assistant' && data.entries.find((o) => o.id !== e.id && o.enabled && o.status !== 'pick' && o.files === e.files));
 	const removal = $derived.by(() => {
 		if (sharing) return `Takes it out of the boot menu. Its files stay, ${sharing.name} uses them too.`;
 		if (e?.iso) return `Deletes the ISO (${bytes(e.size)}).`;

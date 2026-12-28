@@ -110,7 +110,9 @@ class Server {
 		const old = users()[0]?.version ?? '', next = this.versions[files];
 		news({ phase: 'resolving', done: 0, total: 0 });
 		await wait(1100);
+		const home = files === 'quick-install' && users().find((e) => e.id === 'home-assistant'); // the system that is an image of its own
 		const missing = files === 'quick-install' ? main.systems.filter((s) => s.picked && !s.installed_at) : [];
+		if (home && !home.installed_at) missing.push({ file: 'homeassistant.img.xz', size: home.download_size, picked: true });
 		const parts = missing.length ? missing.map((s) => ({ file: s.file, size: s.size, system: s })) : old === next ? [] : [{ size: main.download_size || main.size || images[files]?.size || sizes[files] || 6e8 + ((files.length * 7919) % 23) * 1e8 }];
 		for (const p of parts) {
 			const steps = Math.round((10 + Math.random() * 8) * 5);
@@ -125,7 +127,7 @@ class Server {
 		const e = users()[0];
 		if (!e) return;
 		const size = files === 'quick-install' ? main.systems.filter((s) => s.picked).reduce((n, s) => n + s.size, 60e6) : (parts[0]?.size ?? e.size);
-		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() });
+		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size }, u.id === 'hwinfo' && { size: images.hwinfo.size });
 		this.settle();
 		this.send('run', { id: files, name: main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
 	}
@@ -188,6 +190,7 @@ class Server {
 		if (on) {
 			const same = this.users(e.files)[0];
 			Object.assign(e, { enabled: true, status: 'ok', error: '' }, same && { version: same.version, size: same.size, installed_at: same.installed_at, checked_at: same.checked_at });
+			if (e.id === 'home-assistant') Object.assign(e, { version: '', size: 0, installed_at: null }); // the file of its own
 			if (e.downloads && !e.version) this.update([e.files]);
 		} else Object.assign(e, { enabled: false, status: 'off', version: '', size: 0, installed_at: null, checked_at: null, progress: null, error: '' });
 	}
@@ -281,7 +284,7 @@ const routes = {
 		if (!s.tokens.some((t) => t.id === +id)) throw new Problem(404, 'no such token');
 		s.tokens = s.tokens.filter((t) => t.id !== +id);
 	},
-	'GET /api/state': ({ newer, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases ? newer : null }),
+	'GET /api/state': ({ newer, asked, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases || asked ? newer : null }),
 	'GET /api/v1/images': ({ state: { images, isos, plugins } }) => ({ images, isos, plugins }),
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
@@ -394,6 +397,9 @@ const routes = {
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);
 	},
+	'POST /api/upgrade/look': (s) => {
+		s.asked = true;
+	},
 	'POST /api/upgrade': (s) => {
 		if (!s.newer || s.newer.busy) throw new Problem(409, s.newer ? 'the upgrade runs already' : 'there is no newer release');
 		s.newer = { ...s.newer, busy: true };
@@ -441,6 +447,11 @@ const routes = {
 		s.send('images', null);
 	},
 	'GET /api/uefi-shell': (s) => s.shellFiles,
+	'DELETE /api/uefi-shell': (s) => {
+		s.state.free += s.shellFiles.reduce((n, f) => n + f.size, 0);
+		s.shellFiles = [];
+		s.send('images', null);
+	},
 	'POST /api/uefi-shell/{file}': (s, { file }, { size }) => {
 		if (s.shellFiles.some((f) => f.name.toLowerCase() === file.toLowerCase())) throw new Problem(409, `${file} is there already: delete it first`);
 		s.shellFiles = [...s.shellFiles, { name: file, size, problem: '', folder: false }].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -471,7 +482,7 @@ const routes = {
 		s.send('images', null);
 	},
 	'GET /api/uefi-shell/{file}/unpack': (s, { file }) => {
-		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.zip$/i, '.CAP');
+		const { size } = s.shellFiles.find((f) => f.name === file), name = file.replace(/\.(zip|tar|tar\.gz|tgz)$/i, '.CAP');
 		if (s.shellFiles.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw new Problem(400, `Already there, delete first: ${name}`);
 		return { files: [{ name, from: name, size }], left: [] };
 	},

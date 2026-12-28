@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -38,9 +39,9 @@ func (ts *testApp) machine(t *testing.T, token string, more url.Values) string {
 	return string(b)
 }
 
-func (ts *testApp) newInstaller(t *testing.T, token string) string {
+func (ts *testApp) newInstaller(t *testing.T, token string, image ...string) string {
 	h := func(s string) string { return hex.EncodeToString([]byte(s)) }
-	return ts.machine(t, token, url.Values{"new": {"1"}, "mac": {installer1}, "address": {"10.0.0.7/24"}, "keymaps": {"us\nde"}, "zones": {"Etc/UTC\nEurope/Berlin"},
+	return ts.machine(t, token, url.Values{"new": {"1"}, "mac": {installer1}, "image": image, "address": {"10.0.0.7/24"}, "keymaps": {"us\nde"}, "zones": {"Etc/UTC\nEurope/Berlin"},
 		"machine": {h("LENOVO") + "." + h("10T8") + "." + h("ThinkCentre M720q") + "...."},
 		"disks":   {h("sda|20000000000|Samsung <b> sata|S1\n\tsda1 10G ext4 root\nsdb|5|x\nsdc|7|a|\n")}})
 }
@@ -135,14 +136,88 @@ func TestInstallFromWebUI(t *testing.T) {
 	ts.want(t, c, "PUT", path, good, 409, "started already")
 }
 
-// A whole disk: only the disk is asked for, and neither the saved password nor the scripts go out.
+// The entry that shows the hardware uses the small Linux of Quick install, with an install.sh of its own. It works
+// without a system, and nothing calls it Quick install.
+func TestHardwareEntry(t *testing.T) {
+	ts, c := newInstallApp(t)
+	current := filepath.Join(ts.app.about.Data, "entries/quick-install/current")
+	os.Rename(current, filepath.Join(filepath.Dir(current), "1"))
+	os.Symlink("1", current)
+	os.WriteFile(filepath.Join(current, "debian-13.qcow2"), make([]byte, 900), 0o644)
+	os.WriteFile(filepath.Join(current, "shimx64.efi"), nil, 0o644)
+	ts.app.db.Exec(`UPDATE entries SET version = '1', size = 1000 WHERE id = 'quick-install'`)
+	ts.next(t, mac1, "efi")
+	const next = `{"next":"hwtest/info-only"}` // as 0.1.0-beta.1 called it
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, next, 400, "is not in the menu")
+	setEnabled(ts.app.db, "hwinfo", true)
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"size":100,`) // without the system
+	ts.app.db.Exec(`UPDATE entries SET picked = '' WHERE id = 'quick-install'`)
+	states, _ := loadStates(ts.app.db)
+	if u := userOf(ts.app.upd.list(), states, "quick-install"); u == nil || u.ID != "hwinfo" {
+		t.Errorf("the files are kept for %v", u)
+	}
+	if m := ts.menu(t); !strings.Contains(m, "\nitem hwinfo ") || strings.Contains(m, "item quick-install") || !strings.Contains(m, "/files/hwinfo/shimx64.efi ||") {
+		t.Error(m)
+	}
+	for file, want := range map[string]string{"install.sh": "restarts the machine", "hardware": "all_disks"} {
+		ts.want(t, http.DefaultClient, "GET", "/files/hwinfo/"+file, "", 200, want)
+	}
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, next, 204, "")
+	if s := ts.next(t, mac1, "efi"); !strings.HasSuffix(s, "\nset target hwinfo\n") {
+		t.Error(s)
+	}
+	if _, body := ts.call(t, c, "GET", "/api/v1/machines", ""); strings.Contains(body, `"install"`) || strings.Contains(body, "Quick install") {
+		t.Error(body)
+	}
+}
+
+// A whole disk: only the disk is asked for, and neither the saved password nor the scripts go out. Home Assistant
+// OS is an image of its own: it is offered alone, and never beside the systems of Quick install.
 func TestInstallWhole(t *testing.T) {
 	ts, c := newInstallApp(t)
-	dir := filepath.Join(ts.app.about.Data, "entries/quick-install/current")
-	os.WriteFile(filepath.Join(dir, "homeassistant.img.xz"), nil, 0o644)
-	ts.app.db.Exec(`UPDATE entries SET picked = 'debian-13 home-assistant-os' WHERE id = 'quick-install'`)
+	current := filepath.Join(ts.app.about.Data, "entries/quick-install/current")
+	os.Rename(current, filepath.Join(filepath.Dir(current), "1"))
+	os.Symlink("1", current)
+	file := filepath.Join(current, "homeassistant.img.xz")
+	menu := func() string {
+		var b strings.Builder
+		states, _ := loadStates(ts.app.db)
+		if err := writeMenu(&b, net.IPv4(10, 0, 0, 1), "http://s", ts.app.upd.list(), ts.app.about.Data, menuOptions{States: states}); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
+	picked := func() string {
+		states, _ := loadStates(ts.app.db)
+		return states["quick-install"].Picked
+	}
+	ts.want(t, c, "PUT", "/api/entries/quick-install", `{"add":"home-assistant-os"}`, 400, "has no system")
+	ts.want(t, c, "PUT", "/api/entries/home-assistant", `{"enabled":true}`, 204, "")
+	if got := menu(); picked() != "debian-13 home-assistant-os" || strings.Contains(got, "Home Assistant") {
+		t.Errorf("picked %s, in the menu before its file is there", picked())
+	}
+	if got, _ := ts.app.target("home-assistant", "efi"); got.problem != "is not downloaded yet" {
+		t.Error(got.problem)
+	}
+	os.WriteFile(file, nil, 0o644)
+	if got := menu(); !strings.Contains(got, "item home-assistant Home Assistant OS\n") || !strings.Contains(got, "install.url=http://s/files/home-assistant install.image=homeassistant") {
+		t.Error(got)
+	}
+	ts.want(t, c, "PUT", "/api/entries/quick-install", `{"picked":[]}`, 204, "")
+	if got := menu(); picked() != "home-assistant-os" || strings.Contains(got, "item quick-install") || !strings.Contains(got, "item home-assistant") {
+		t.Errorf("picked %s, menu %s", picked(), got)
+	}
+	ts.want(t, c, "PUT", "/api/entries/quick-install", `{"add":"debian-13"}`, 204, "")
+	os.WriteFile(filepath.Join(filepath.Dir(file), "debian-13.qcow2"), nil, 0o644)
+	if res, err := http.Get(ts.URL + "/files/home-assistant/install.sh"); err != nil || res.StatusCode != 200 {
+		t.Errorf("the files of Quick install: %v %v", res, err)
+	}
+	if got := ts.newInstaller(t, strings.Repeat("b", 22)); strings.Contains(got, "homeassistant") || !strings.Contains(got, "system=debian-13|") {
+		t.Error(got)
+	}
+	ts.app.installs.runs = map[string]*installRun{}
 	const path = "/api/install/" + installer1
-	if got := ts.newInstaller(t, testToken); !strings.Contains(got, "system=homeassistant|Home Assistant OS\nwhole=homeassistant\n") {
+	if got := ts.newInstaller(t, testToken, "homeassistant"); !strings.Contains(got, "system=homeassistant|Home Assistant OS\nwhole=homeassistant\npage=http://homeassistant.local\n") || strings.Contains(got, "debian-13") || strings.Contains(got, "█") {
 		t.Error(got)
 	}
 	ts.want(t, c, "GET", path+"?offer=1", "", 200, `{"id":"homeassistant","label":"Home Assistant OS","whole":true}`)
@@ -156,6 +231,10 @@ func TestInstallWhole(t *testing.T) {
 	_, body := ts.call(t, c, "GET", path, "")
 	if !strings.Contains(body, `"page":"http://homeassistant.local"`) || strings.Contains(body, "password") {
 		t.Error(body)
+	}
+	ts.want(t, c, "PUT", "/api/entries/home-assistant", `{"enabled":false}`, 204, "")
+	if _, err := os.Stat(file); err == nil || picked() != "debian-13" {
+		t.Errorf("turned off: its file is there, picked %s", picked())
 	}
 }
 
