@@ -28,6 +28,12 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The page of a machine shows its last 5 hardware tests, and what got worse.
 - Each start of a machine keeps its log: click it in **History**. **Keep logs for** in the settings says how long.
 - Images of your own can be a Windows PE: `${server}/client/wimboot` is wimboot, and `boot.wim` is all that you need.
+- Images of your own: two more examples, `talos` for Talos Linux, a project on GitHub with checksums, and `winpe` for a Windows PE of
+  your own. They come to who still has the first one, too.
+- Images of your own: `http.signed` in a `resolve.js` checks signatures of OpenPGP, signify and minisign. `http.signify` stays for
+  images that have it.
+- Images of your own: the example `tinycore` explains each line, and the guide says what `resolve()` gives back. A login in an
+  address, `https://user:password@host/file`, also goes on after a redirect on the same server, and shows in no log and no error.
 - When an EFI program of an image with a `script` ends, the boot menu is back. Before, the next image in the menu started.
 - New image: Home Assistant OS. It only asks for the disk, at its screen, and needs UEFI with Secure Boot off.
 - The browser extension Dark Reader leaves the web UI alone, which has a dark mode of its own.
@@ -43,6 +49,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Windows 11 Pro, 10 Pro and Server 2025 have two choices in the boot menu and as next boot: **Setup** and **Unattended**.
   Unattended installs Windows by itself after a click on the page of the machine. The ID of the image alone still starts the setup.
 - Images, Windows Unattended: a page for your own `autounattend.xml`.
+- The page **Clients** is called **Machines** now. Its addresses and the API stay. Buttons say **Delete** instead of **Remove**.
 - The page **Install** is called **Quick install** now, in the bar only **Quick**. Its address stays `/install`.
 - When a Linux shows no screen, the page of the machine says that it may have no driver for the network card. For Debian it says
   so after 2 minutes instead of 5.

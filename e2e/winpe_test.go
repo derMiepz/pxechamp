@@ -4,6 +4,8 @@ package e2e
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,8 +15,9 @@ import (
 	"time"
 )
 
-// TestWinPE starts a Windows PE of the user as the guide says: the small one in the ISO of Windows Server 2025, with
-// a green window of its own. Then a plain EFI program, which ends and leads back to the menu.
+// TestWinPE starts a Windows PE of the user with the example: the small one in the ISO of Windows Server 2025, with a
+// green window of its own. With UEFI it is from a web server, by the resolve.js of the guide. Then a plain EFI program,
+// which ends and leads back to the menu.
 // PXECHAMP_WIM: another boot.wim. Image 1 in the ISO of Server 2019 stops with an error about SYSTEMROOT.
 func TestWinPE(t *testing.T) {
 	iso := filepath.Join(winDir, server2025, "windows.iso")
@@ -26,12 +29,16 @@ func TestWinPE(t *testing.T) {
 	data := n.path("data")
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", data).Run() })
 	bin := build(t, n.dir)
+	yaml, _ := os.ReadFile("../plugins/winpe/entry.yaml")
 	guide, _ := os.ReadFile("../guide/custom.md")
-	yaml := regexp.MustCompile("(?s)```yaml\nname: My WinPE\n(.*?)```").FindSubmatch(guide)
-	if yaml == nil {
-		t.Fatal("no example in the guide")
+	js := regexp.MustCompile("(?s)```js\n(.*?)```").FindSubmatch(guide)
+	if js == nil {
+		t.Fatal("no resolve.js in the guide")
 	}
-	plugin(t, data, "winpe", string(yaml[1]), map[string]string{"startnet.cmd": "@echo off\r\nwpeinit\r\ncolor 2F\r\ncls\r\nver\r\necho This is my own WinPE\r\nipconfig\r\n"})
+	web := httptest.NewServer(http.FileServer(http.Dir(pluginDir(data, "winpe"))))
+	defer web.Close()
+	plugin(t, data, "web", "", map[string]string{"entry.yaml": string(yaml), "resolve.js": strings.Replace(string(js[1]), "https://files.example.org/winpe/", web.URL+"/", 1)})
+	plugin(t, data, "winpe", "", map[string]string{"entry.yaml": string(yaml), "version.txt": "1\n", "startnet.cmd": "@echo off\r\nwpeinit\r\ncolor 2F\r\ncls\r\nver\r\necho This is my own WinPE\r\nipconfig\r\n"})
 	plugin(t, data, "tool", "category: tools\nsort: a\narch: [efi]\nscript: chain {{.URL}}/tool.efi || goto failed\n", nil)
 	if out, err := exec.Command("sh", "-ec", `cd "$1"
 		cp "$3" ../tool/tool.efi
@@ -39,10 +46,11 @@ func TestWinPE(t *testing.T) {
 		[ "$wim" ] || { 7z e -y "$2" sources/boot.wim; mv boot.wim iso.wim; wim=iso.wim; }
 		wimlib-imagex export "$wim" 1 boot.wim --boot
 		wimlib-imagex update boot.wim 1 --command "add startnet.cmd /Windows/System32/startnet.cmd"
-		rm -f iso.wim`, "sh", pluginDir(data, "winpe"), iso, abs("../entries/uefi-shell/shellx64.efi"), os.Getenv("PXECHAMP_WIM")).CombinedOutput(); err != nil {
+		rm -f iso.wim
+		sha256sum boot.wim > sha256sum.txt`, "sh", pluginDir(data, "winpe"), iso, abs("../entries/uefi-shell/shellx64.efi"), os.Getenv("PXECHAMP_WIM")).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	sudo(t, bin, "update", "--data", data, "winpe", "tool")
+	sudo(t, bin, "update", "--data", data, "winpe", "web", "tool")
 	logs, api := n.loggedIn(bin, data)
 	for _, arch := range []string{"bios", "uefi", "secure"} {
 		t.Run(arch, func(t *testing.T) {
@@ -76,7 +84,11 @@ func TestWinPE(t *testing.T) {
 				n.waitScreen(t, vm, 30*time.Second, splashShown)
 				t.Log(n.screendump(t, vm, vm+"-menu"))
 			}
-			next("winpe")
+			if arch == "uefi" {
+				next("web")
+			} else {
+				next("winpe")
+			}
 			start := time.Now()
 			n.waitScreen(t, vm, 300*time.Second, greenShown)
 			time.Sleep(10 * time.Second)

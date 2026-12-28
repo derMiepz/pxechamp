@@ -1,5 +1,5 @@
 <script>
-	// Clients, the start page: the machines that booted from the network, what they booted,
+	// Machines, the start page: the machines that booted from the network, what they booted,
 	// and what each boots next time. Kept current by the client events of the store.
 	import { data, reloadClients } from '#lib/store.svelte.js';
 	import { ago, clientName, matches, nextProblem } from '#lib/format.js';
@@ -40,12 +40,12 @@
 	const warnings = { broken: 'Boot failed', skipped: 'Skipped' };
 </script>
 
-<svelte:head><title>Clients · PXEChamp</title></svelte:head>
+<svelte:head><title>Machines · PXEChamp</title></svelte:head>
 
 {#if data.loaded}
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Clients</Card.Title>
+			<Card.Title>Machines</Card.Title>
 		</Card.Header>
 		<Card.Content>
 			{#if data.clients.length > MANY}
@@ -59,7 +59,7 @@
 						<Table.Header class="max-sm:hidden">
 							<Table.Row class="hover:bg-transparent">
 								<!-- below lg just wide enough for a MAC and an IP in one line -->
-								<Table.Head class="w-56 lg:w-auto">Client</Table.Head>
+								<Table.Head class="w-56 lg:w-auto">Machine</Table.Head>
 								<Table.Head class="w-40 max-lg:hidden">Address</Table.Head>
 								<Table.Head>Last boot</Table.Head>
 								<Table.Head class="w-52 md:w-64 lg:w-72">Next boot</Table.Head>
@@ -130,7 +130,7 @@
 				<Empty.Root>
 					<Empty.Header>
 						<Empty.Media variant="icon"><MonitorIcon /></Empty.Media>
-						<Empty.Title>No clients yet</Empty.Title>
+						<Empty.Title>No machines yet</Empty.Title>
 						<Empty.Description>Boot a machine from the network.</Empty.Description>
 					</Empty.Header>
 				</Empty.Root>

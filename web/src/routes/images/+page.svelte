@@ -32,15 +32,15 @@
 			const same = data.entries.find((e) => e.id === i.same);
 			const e = { id: i.id, name: i.name, own: 'iso', same: i.same, category: same?.category ?? 'tools' };
 			const stop = () => run(() => api.del(`/isos/${encodeURIComponent(i.file)}`));
-			if (i.state === 'failed') return { ...e, reason: i.text, action: { label: 'Remove', run: stop } };
-			const ask = { label: 'Remove', run: () => ((iso = i), (removing = true)) };
+			if (i.state === 'failed') return { ...e, reason: i.text, action: { label: 'Delete', run: stop } };
+			const ask = { label: 'Delete', run: () => ((iso = i), (removing = true)) };
 			if (i.state === 'problem') return { ...e, reason: `${i.text}${same && !same.enabled ? ` Take ${same.name} from Add image.` : ''} · ${bytes(i.size)}`, action: ask };
 			const phase = { loading: 'downloading', copying: 'copying', checking: 'resolving' }[i.state];
 			return { ...e, status: 'updating', progress: { phase, done: i.size, total: i.state === 'checking' ? 0 : i.total }, action: i.state === 'loading' ? { label: 'Cancel', run: stop } : ask };
 		})
 	]);
 	let iso = $state(null), removing = $state(false);
-	const remove = () => run(() => api.del(`/isos/${encodeURIComponent(iso.file)}`), `${iso.name} removed`);
+	const remove = () => run(() => api.del(`/isos/${encodeURIComponent(iso.file)}`), `${iso.name} deleted`);
 
 	const more = $derived(images.filter((e) => !e.enabled).length);
 
@@ -83,7 +83,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	<ConfirmDialog bind:open={removing} title="Remove {iso?.name}?" confirm="Remove" onconfirm={remove}>Deletes the ISO ({bytes(iso?.size ?? 0)}).</ConfirmDialog>
+	<ConfirmDialog bind:open={removing} title="Delete {iso?.name}?" onconfirm={remove}>Deletes the ISO ({bytes(iso?.size ?? 0)}).</ConfirmDialog>
 	<AddImage entries={images} faults={data.plugins} bind:open={adding} onadd={add} onfiles={addISOs} onlink={addLink} />
 	<FileDrop text="Drop the ISO here" onfiles={(files) => ((adding = false), addISOs(files))} />
 {/if}

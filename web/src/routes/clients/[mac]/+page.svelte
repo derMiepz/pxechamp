@@ -85,7 +85,7 @@
 		run(async () => {
 			await api.del(`/clients/${c.mac}`);
 			await goto('/');
-		}, `${name} removed`);
+		}, `${name} deleted`);
 
 	const count = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 	// how the last boot went: [result, what that means, color]
@@ -174,10 +174,10 @@
 {/snippet}
 
 {#if c && data.loaded}
-	<ConfirmDialog bind:open={removing} title="Remove {name}?" confirm="Remove" keep="Cancel" onconfirm={remove}>
+	<ConfirmDialog bind:open={removing} title="Delete {name}?" keep="Cancel" onconfirm={remove}>
 		What PXEChamp knows about it is deleted. When it boots from the network again, it is back as a new machine.
 	</ConfirmDialog>
-	<BackLink href="/">Clients</BackLink>
+	<BackLink href="/">Machines</BackLink>
 
 	<Card.Root>
 		<Card.Header>
@@ -185,7 +185,7 @@
 				<EditText id="name {c.mac}" label="Name" value={c.name} empty={clientName({ ...c, name: '' })} max={64} save={(name) => put({ name })} class="text-xl leading-snug font-medium md:text-xl" />
 			</Card.Title>
 			<Card.Action>
-				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Remove {name}" title="Remove" onclick={() => (removing = true)}><TrashIcon /></Button>
+				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete {name}" title="Delete" onclick={() => (removing = true)}><TrashIcon /></Button>
 			</Card.Action>
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
@@ -246,12 +246,12 @@
 	{#if c.needs_key && data.secureBootKey}
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Enroll the key of PXEChamp</Card.Title>
+				<Card.Title>Enroll the Secure Boot key of PXEChamp</Card.Title>
 				<Card.Description>Optional. Then the boot menu of this machine shows in the browser, too.</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<ol class="list-decimal space-y-1.5 pl-5 text-sm">
-					<li>In the boot menu pick “Enroll the key of PXEChamp”, below the tools, and press e.</li>
+					<li>In the boot menu pick “Enroll the Secure Boot key of PXEChamp”, below the tools, and press e.</li>
 					<li>In the blue screen press any key within 10 seconds.</li>
 					<li>Enroll key from disk, iPXE, pxechamp.cer</li>
 					<li>View key 0: compare the fingerprint. If it differs, turn the machine off.<br /><Fingerprint /></li>
@@ -264,8 +264,8 @@
 	<Empty.Root>
 		<Empty.Header>
 			<Empty.Media variant="icon"><MonitorIcon /></Empty.Media>
-			<Empty.Title>Client not found</Empty.Title>
+			<Empty.Title>Machine not found</Empty.Title>
 		</Empty.Header>
-		<Empty.Content><Button variant="outline" href="/"><ArrowLeftIcon /> Clients</Button></Empty.Content>
+		<Empty.Content><Button variant="outline" href="/"><ArrowLeftIcon /> Machines</Button></Empty.Content>
 	</Empty.Root>
 {/if}

@@ -368,9 +368,9 @@
 	<!-- as on the page of an image -->
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Remove image</Card.Title>
+			<Card.Title>Delete image</Card.Title>
 			<Card.Description>Takes it out of the boot menu and deletes its files ({bytes(52 * MB)}).</Card.Description>
-			<Card.Action><Button variant="destructive" onclick={() => (removing = true)}><TrashIcon /> Remove</Button></Card.Action>
+			<Card.Action><Button variant="destructive" onclick={() => (removing = true)}><TrashIcon /> Delete</Button></Card.Action>
 		</Card.Header>
 	</Card.Root>
 
@@ -414,7 +414,7 @@
 		</Card.Header>
 		<Card.Content class="divide-y">
 			{@render row('t-time', 'Update time', 'Every day, all images that are on.', timeControl)}
-			{@render row('', 'Next boot', 'As in the clients table: plain text until something is set.', nextControl)}
+			{@render row('', 'Next boot', 'As in the table of the machines: plain text until something is set.', nextControl)}
 			{@render row('t-timeout', 'Menu timeout', 'Seconds, 0 = wait forever.', timeoutControl)}
 			{@render row('t-auto', 'Update automatically', 'A switch in a row.', switchControl)}
 			{@render row('', 'Date & time', 'Toggle group.', toggleControl)}
@@ -438,7 +438,7 @@
 	{/snippet}
 	{@render section('Empty state', '', empty)}
 
-	<ConfirmDialog bind:open={removing} title="Remove Debian Trixie?" confirm="Remove" onconfirm={() => {}}>
+	<ConfirmDialog bind:open={removing} title="Delete Debian Trixie?" onconfirm={() => {}}>
 		Takes it out of the boot menu and deletes its files ({bytes(52 * MB)}).
 	</ConfirmDialog>
 	<AddImage {entries} bind:open={adding} onadd={(e) => Object.assign(e, { enabled: true, status: 'pending' })} />

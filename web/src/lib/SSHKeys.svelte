@@ -1,5 +1,5 @@
 <script>
-	// The SSH keys of every Quick install. Adding and removing save at once.
+	// The SSH keys of every Quick install. Adding and deleting save at once.
 	import { api } from '#lib/api.js';
 	import { run } from '#lib/store.svelte.js';
 	import AddKey from '#lib/AddKey.svelte';
@@ -24,7 +24,7 @@
 		reload();
 	}
 	const remove = async () => {
-		await run(() => api.del(`/install/keys/${encodeURIComponent(removing.fingerprint)}`), 'SSH key removed');
+		await run(() => api.del(`/install/keys/${encodeURIComponent(removing.fingerprint)}`), 'SSH key deleted');
 		await reload();
 	};
 </script>
@@ -47,7 +47,7 @@
 							<Table.Head>Name</Table.Head>
 							<Table.Head class="w-32">Type</Table.Head>
 							<Table.Head class="w-[45%]">Fingerprint</Table.Head>
-							<Table.Head class="w-12"><span class="sr-only">Remove</span></Table.Head>
+							<Table.Head class="w-12"><span class="sr-only">Delete</span></Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body class="max-sm:block">
@@ -63,8 +63,8 @@
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										aria-label="Remove {k.name}"
-										title="Remove"
+										aria-label="Delete {k.name}"
+										title="Delete"
 										onclick={() => {
 											removing = k;
 											asking = true;
@@ -89,6 +89,6 @@
 </Card.Root>
 
 <AddKey bind:open={adding} onadd={add} />
-<ConfirmDialog bind:open={asking} title="Remove {removing?.name}?" confirm="Remove" onconfirm={remove}>
+<ConfirmDialog bind:open={asking} title="Delete {removing?.name}?" onconfirm={remove}>
 	New systems no longer get it, installed ones keep it.
 </ConfirmDialog>

@@ -1,0 +1,13 @@
+# An example for a Windows PE of your own. Put your boot.wim beside this file, then add the image.
+# https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#a-windows-pe
+name: My WinPE
+category: tools # install, rescue, security or tools
+tags: [windows]
+arch: [bios, efi]
+note: needs your boot.wim in the folder image-plugins/winpe
+secure_boot: true # wimboot is signed by Microsoft
+# Commands for iPXE. wimboot comes from PXEChamp, a BCD is not needed.
+script: |
+  kernel ${server}/client/wimboot || goto failed
+  initrd {{.URL}}/boot.wim boot.wim || goto failed
+  boot || goto failed

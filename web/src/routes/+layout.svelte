@@ -25,7 +25,7 @@
 
 	// the main pages as links next to the logo, docs and settings as buttons on the right
 	const mainPages = [
-		{ href: '/', label: 'Clients', icon: MonitorIcon, active: (p) => p === '/' || p.startsWith('/clients/') },
+		{ href: '/', label: 'Machines', icon: MonitorIcon, active: (p) => p === '/' || p.startsWith('/clients/') },
 		{ href: '/images', label: 'Images', icon: DiscIcon, active: (p) => p.startsWith('/images') },
 		{ href: '/install', label: 'Quick', title: 'Quick install', icon: ZapIcon, active: (p) => p.startsWith('/install') }
 	];

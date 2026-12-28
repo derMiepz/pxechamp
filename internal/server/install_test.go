@@ -472,7 +472,7 @@ func TestInstallScripts(t *testing.T) {
 	} {
 		save("POST", path, x[0], x[1], x[2], 422, x[3])
 	}
-	save("PUT", path+"/gone", "x", "script", "#!/bin/sh\nx", 422, "removed")
+	save("PUT", path+"/gone", "x", "script", "#!/bin/sh\nx", 422, "deleted")
 	save("POST", path, "second", "script", "#!/usr/bin/env python3\nx", 204, "")
 	d, _ := loadInstallDefaults(ts.app.db)
 	second := path + "/" + d.Scripts[1].ID

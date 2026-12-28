@@ -15,7 +15,7 @@ import (
 
 // commands are the commands in the order of the overview; usage is their --help.
 var commands = []struct{ name, summary, usage string }{
-	{"serve", "serve PXE clients and the web UI until stopped", serveUsage},
+	{"serve", "serve the machines and the web UI until stopped", serveUsage},
 	{"stop", "stop the server", stopUsage},
 	{"update", "update entries once", updateUsage},
 	{"check", "find the newest version of entries", checkUsage},

@@ -1,5 +1,5 @@
 <script>
-	// "← Clients" at the top of a subpage: the browser's back when we came from the list (keeps the
+	// "← Machines" at the top of a subpage: the browser's back when we came from the list (keeps the
 	// scroll position), else a plain link.
 	import { afterNavigate } from '$app/navigation';
 	import { Button } from '#lib/components/ui/button/index.js';
