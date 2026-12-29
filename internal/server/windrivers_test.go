@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -40,7 +41,7 @@ func (c *fakeCatalog) RoundTrip(r *http.Request) (*http.Response, error) {
 			io.WriteString(rec, "</tr>")
 		}
 		row('a', "Windows 11 Client,  version 24H2 and later,  Upgrade &amp; Servicing Drivers", "10.79.50.1003")
-		row('b', "Windows 11 Client,  version 24H2 and later,  Upgrade &amp; Servicing Drivers", c.version)
+		row('b', "Windows 11 Client,  version 24H2 and later,  Upgrade &amp; Servicing Drivers, Windows - Server, version 24H2 and later, Upgrade &amp; Servicing Drivers, Windows Server 2016 and Later Servicing Drivers", c.version)
 		row('c', "Windows 11 Client,  version 22H2 and later,  Upgrade &amp; Servicing Drivers", "9999.1")
 	case r.URL.Path == "/DownloadDialog.aspx":
 		if !strings.Contains(r.FormValue("updateIDs"), `"updateID":"`+strings.Repeat("b", 36)+`"`) {
@@ -110,7 +111,7 @@ func TestPackDrivers(t *testing.T) {
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte(text), 0o644)
 	}
-	if files, err := cab.Files(packDrivers(data)); err != nil || len(files) != 0 || hasDrivers(data) {
+	if files, err := cab.Files(packDrivers(data, 26100)); err != nil || len(files) != 0 {
 		t.Errorf("without drivers: %v %v", files, err)
 	}
 	utf16 := "\xff\xfe"
@@ -122,15 +123,69 @@ func TestPackDrivers(t *testing.T) {
 	put("a/net.pdb", "large")
 	put("b/deep/net.inf", netINF)
 	put("b/deep/net.sys", "b")
-	put("disk/disk.inf", strings.Replace(netINF, "Net", "SCSIAdapter", 1))
+	put("chip/chip.inf", strings.Replace(netINF, "Net", "System", 1))
 	put("arm/net.inf", strings.Replace(netINF, "amd64", "arm64", 1))
-	files, err := cab.Files(packDrivers(data))
+	files, err := cab.Files(packDrivers(data, 26100))
 	got := map[string]string{}
 	for _, f := range files {
 		got[f.Name] = string(f.Data)
 	}
-	if err != nil || len(got) != 4 || got[`1\net.sys`] != "a" || got[`2\net.sys`] != "b" || got[`1\NET.INF`] != utf16 || !hasDrivers(data) {
+	if err != nil || len(got) != 4 || got[`1\net.sys`] != "a" || got[`2\net.sys`] != "b" || got[`1\NET.INF`] != utf16 {
 		t.Errorf("packed %v, %v", got, err)
+	}
+}
+
+// TestPickDrivers: of several drivers for one card each Windows gets the one made for it.
+func TestPickDrivers(t *testing.T) {
+	data := t.TempDir()
+	put := func(dir, system, ids, tested string) {
+		p := filepath.Join(data, driversDir, dir)
+		os.MkdirAll(p, 0o755)
+		os.WriteFile(filepath.Join(p, "a.inf"), []byte("[Version]\nClass = Net\nCatalogFile = A.cat\n[Manufacturer]\n%R%=R, "+system+"\n[R."+system+"]\n%D% = I, "+ids+"\n"), 0o644)
+		os.WriteFile(filepath.Join(p, "a.cat"), []byte(strings.Join(strings.Split(tested, ""), "\x00")), 0o644)
+	}
+	check := func(build int, want string) {
+		t.Helper()
+		var got []string
+		for _, p := range pickDrivers(data, build) {
+			rel, _ := filepath.Rel(filepath.Join(data, driversDir), filepath.Dir(p))
+			got = append(got, rel)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%d gets %v, want %s", build, got, want)
+		}
+	}
+	const card, other = `PCI\VEN_1&DEV_1`, `PCI\VEN_1&DEV_2`
+	put("microsoft/new_1", "NTamd64.10.0...16299", card+`&REV_01, `+card, "Server_v100_X64_24H20")
+	put("microsoft/old_1", "NTamd64.10.0", card, "Server_v100_X64_RS1")
+	put("microsoft/one_1", "NTamd64.10.0", other, "_v100_X64_24H2,_v100_X64_25H2") // the only one for its card
+	check(26100, "microsoft/new_1 microsoft/one_1")
+	check(0, "microsoft/new_1 microsoft/one_1")
+	check(19045, "microsoft/old_1 microsoft/one_1")
+	put("too new", "NTamd64.10.0...28000", card, "")
+	check(26100, "microsoft/new_1 microsoft/one_1")
+	os.RemoveAll(filepath.Join(data, driversDir, "too new"))
+
+	// those of the user come before ours, but not one for another Windows
+	put("virtio/w11", "NTamd64.10.0...16299", card, "")
+	check(26100, "microsoft/one_1 virtio/w11")
+	check(19045, "microsoft/old_1 microsoft/one_1")
+	put("virtio/2k25", "NTamd64.10.0...16299", card, "")
+	put("virtio/w10", "NTamd64.10.0", card, "")
+	check(26100, "microsoft/one_1 virtio/2k25")
+	check(22631, "microsoft/one_1 virtio/w11")
+	check(19045, "microsoft/one_1 virtio/w10")
+	os.RemoveAll(filepath.Join(data, driversDir, "virtio"))
+	put("unsigned", "NTamd64.10.0", card, "")
+	os.Remove(filepath.Join(data, driversDir, "unsigned", "a.cat"))
+	check(26100, "microsoft/new_1 microsoft/one_1 unsigned")
+	os.RemoveAll(filepath.Join(data, driversDir, "unsigned"))
+	put("server", "NTamd64.10.0.3", card, "") // nobody knows whether it is one
+	check(26100, "microsoft/new_1 microsoft/one_1 server")
+
+	files, _ := fs.Glob(withDrivers{os.DirFS(t.TempDir()), data, 19045}, "drivers/*/*/a.*")
+	if s := strings.Join(files, " "); s != "drivers/microsoft/new_1/a.cat drivers/microsoft/old_1/a.cat drivers/microsoft/old_1/a.inf drivers/microsoft/one_1/a.cat drivers/microsoft/one_1/a.inf" {
+		t.Errorf("on the share of Windows 10: %s", s)
 	}
 }
 

@@ -20,17 +20,32 @@ import (
 )
 
 // Drivers that Windows does not have, in DATA/drivers: folders of the user, and in microsoft/ what
-// PXEChamp downloads from the Update Catalog of Microsoft. WinPE gets those of network cards in
+// PXEChamp downloads from the Update Catalog of Microsoft. WinPE gets those of network cards and disks in
 // drivers.cab, as it has no network before, and setup.exe all of them from the share.
+// Each Windows gets only the ones made for it.
 const (
 	driversDir = "drivers"
 	driversCab = "drivers.cab"
 )
 
-// catalogDrivers are the drivers to download: a name for the folder, and the card.
-var catalogDrivers = []struct{ name, card string }{
-	{"rtl8127", `PCI\VEN_10EC&DEV_8127&REV_05`},
-	{"rtl8127ap", `PCI\VEN_10EC&DEV_8127&REV_04`}, // with remote management, a driver of its own
+// Products as the catalog names them. The drivers for a server are for the Windows of a PC of the same age, too.
+const (
+	windows11    = "Windows 11 Client, version 24H2 and later, Upgrade"
+	server2025Up = "Windows - Server, version 24H2 and later, Upgrade"
+	server2016Up = "Windows Server 2016 and Later Servicing Drivers"
+)
+
+// catalogDrivers are the drivers to download: a name for the folder, the card, and the products of the update.
+var catalogDrivers = []struct{ name, card, products string }{
+	{"rtl8127", `PCI\VEN_10EC&DEV_8127&REV_05`, windows11},
+	{"rtl8127ap", `PCI\VEN_10EC&DEV_8127&REV_04`, windows11}, // with remote management, a driver of its own
+	// VirtIO in virtual machines, from Red Hat
+	{"netkvm", `PCI\VEN_1AF4&DEV_1041`, server2025Up},
+	{"netkvm-old", `PCI\VEN_1AF4&DEV_1041`, server2016Up},
+	{"vioscsi", `PCI\VEN_1AF4&DEV_1048`, server2025Up},
+	{"vioscsi-old", `PCI\VEN_1AF4&DEV_1048`, server2016Up},
+	{"viostor", `PCI\VEN_1AF4&DEV_1042`, server2025Up},
+	{"viostor-old", `PCI\VEN_1AF4&DEV_1042`, server2016Up},
 }
 
 var (
@@ -62,7 +77,7 @@ func updateDrivers(ctx context.Context, data string, logf func(string)) {
 	ctx, cancel := context.WithTimeout(ctx, 2*hookTimeout)
 	defer cancel()
 	for _, d := range catalogDrivers {
-		if version, err := updateDriver(ctx, data, d.name, d.card); err != nil {
+		if version, err := updateDriver(ctx, data, d.name, d.card, d.products); err != nil {
 			logf("the driver " + d.name + " of the Microsoft Update Catalog: " + err.Error())
 		} else if version != "" {
 			logf("the driver " + d.name + " " + version + " is new")
@@ -71,15 +86,15 @@ func updateDrivers(ctx context.Context, data string, logf func(string)) {
 }
 
 // updateDriver returns the version when it is a new one.
-func updateDriver(ctx context.Context, data, name, card string) (string, error) {
+func updateDriver(ctx context.Context, data, name, card, products string) (string, error) {
 	h := hostAPI{ctx: ctx}
 	page, err := h.get(updateCatalog+"/Search.aspx?q="+url.QueryEscape(card), "")
 	if err != nil {
 		return "", err
 	}
-	id, version := newestDriver(page)
+	id, version := newestDriver(page, products)
 	if id == "" {
-		return "", errors.New("the search finds none for Windows 11")
+		return "", errors.New("the search finds none for " + products)
 	}
 	dir := filepath.Join(catalogDir(data), name+"_"+version)
 	if _, err := os.Stat(dir); err == nil {
@@ -120,7 +135,7 @@ func updateDriver(ctx context.Context, data, name, card string) (string, error) 
 		}
 	}
 	if len(driverFolders(tmp)) == 0 {
-		return "", fmt.Errorf("%s has no driver of a network card", u[1])
+		return "", fmt.Errorf("%s has no driver of a network card or a disk", u[1])
 	}
 	if err := moveTree(tmp, dir); err != nil {
 		return "", err
@@ -131,15 +146,14 @@ func updateDriver(ctx context.Context, data, name, card string) (string, error) 
 	return version, nil
 }
 
-// newestDriver returns the id and the version of the newest driver for Windows 11 24H2 and later
-// in a page of results.
-func newestDriver(page string) (id, version string) {
+// newestDriver returns the id and the version of the newest driver for the products in a page of results.
+func newestDriver(page, products string) (id, version string) {
 	for _, row := range catalogRow.FindAllStringSubmatch(page, -1) {
 		cells := map[string]string{}
 		for _, c := range catalogCell.FindAllStringSubmatch(row[0], -1) {
 			cells[c[1]] = strings.Join(strings.Fields(c[2]), " ")
 		}
-		if v := cells["5"]; strings.Contains(cells["2"], "Windows 11 Client, version 24H2 and later, Upgrade") &&
+		if v := cells["5"]; strings.Contains(cells["2"], products) &&
 			versionRE.MatchString(v) && (version == "" || semverCompare(v, version) > 0) {
 			id, version = row[1], v
 		}
@@ -147,10 +161,62 @@ func newestDriver(page string) (id, version string) {
 	return id, version
 }
 
-// driverFolders returns the folders below dir with a driver of a network card for x86_64.
+// pickDrivers returns the .inf files that a build of Windows gets, 0 = the newest. Of several for the same card that is
+// the one made for this Windows, one of the user before ours, and then the one for the newest Windows.
+func pickDrivers(data string, build int) (picked []string) {
+	type driver struct {
+		file string
+		ids  []string
+		rank int
+	}
+	if build == 0 {
+		build = 1 << 20
+	}
+	var all []driver
+	best := map[string]int{} // by hardware ID
+	filepath.WalkDir(filepath.Join(data, driversDir), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() || !isINF(p) {
+			return nil
+		}
+		i := readINF(p)
+		if len(i.models) > 0 && !slices.ContainsFunc(i.models, func(m infModels) bool { return m.build <= build }) {
+			return nil
+		}
+		one := driver{p, i.ids(build), i.build}
+		if i.build <= build {
+			one.rank += 2 << 20
+		}
+		if !strings.HasPrefix(p, catalogDir(data)+string(filepath.Separator)) {
+			one.rank += 1 << 20
+		}
+		if i.problem(folderFiles(filepath.Dir(p))) == "" {
+			for _, id := range one.ids {
+				best[id] = max(best[id], one.rank)
+			}
+		}
+		all = append(all, one)
+		return nil
+	})
+	first := func(rank int, id string) bool { // a driver for PCI\VEN_1&DEV_1 is one for PCI\VEN_1&DEV_1&REV_1, too
+		for ok := true; ok; id, ok = id[:max(strings.LastIndex(id, "&"), 0)], strings.Contains(id, "&") {
+			if best[id] > rank {
+				return false
+			}
+		}
+		return true
+	}
+	for _, d := range all {
+		if len(d.ids) == 0 || slices.ContainsFunc(d.ids, func(id string) bool { return first(d.rank, id) }) {
+			picked = append(picked, d.file)
+		}
+	}
+	return picked
+}
+
+// driverFolders returns the folders below dir with a driver for x86_64 that WinPE needs.
 func driverFolders(dir string) (dirs []string) {
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() && isINF(p) && !slices.Contains(dirs, filepath.Dir(p)) && readINF(p).network() {
+		if err == nil && d.Type().IsRegular() && isINF(p) && !slices.Contains(dirs, filepath.Dir(p)) && readINF(p).inWinPE() {
 			dirs = append(dirs, filepath.Dir(p))
 		}
 		return nil
@@ -181,10 +247,17 @@ func driverFiles(dir string) (files []string) {
 
 // packDrivers returns drivers.cab. Each driver has a folder of its own in there: wimboot puts all
 // its files into one, where two drivers could have files of the same name.
-func packDrivers(data string) []byte {
+func packDrivers(data string, build int) []byte {
 	var files []cab.File
+	picked := pickDrivers(data, build)
 	for i, dir := range driverFolders(filepath.Join(data, driversDir)) {
+		if !slices.ContainsFunc(picked, func(p string) bool { return filepath.Dir(p) == dir }) {
+			continue
+		}
 		for _, name := range driverFiles(dir) {
+			if isINF(name) && !slices.Contains(picked, filepath.Join(dir, name)) {
+				continue
+			}
 			b, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil {
 				slog.Warn("windows driver left out", "err", err)
@@ -195,9 +268,6 @@ func packDrivers(data string) []byte {
 	}
 	return cab.Pack(files)
 }
-
-// hasDrivers tells whether there is any driver for setup.exe.
-func hasDrivers(data string) bool { return hasINF(filepath.Join(data, driversDir)) }
 
 func hasINF(dir string) (found bool) {
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -210,18 +280,39 @@ func hasINF(dir string) (found bool) {
 	return found
 }
 
-// withDrivers is a medium with DATA/drivers as its folder drivers.
+// withDrivers is a medium with DATA/drivers as its folder drivers. The .inf files that are not for its Windows are not in the list.
 type withDrivers struct {
 	fs.FS
-	data string
+	data  string
+	build int
 }
 
 func (w withDrivers) Open(name string) (fs.File, error) {
-	if name == driversDir || strings.HasPrefix(name, driversDir+"/") {
-		if rest := strings.TrimPrefix(strings.TrimPrefix(name, driversDir), "/"); rest != "" {
-			return os.OpenInRoot(filepath.Join(w.data, driversDir), filepath.FromSlash(rest))
-		}
-		return os.Open(filepath.Join(w.data, driversDir))
+	rest, ok := strings.CutPrefix(name+"/", driversDir+"/")
+	if !ok {
+		return w.FS.Open(name)
 	}
-	return w.FS.Open(name)
+	dir := filepath.Join(w.data, driversDir)
+	f, err := os.OpenInRoot(dir, filepath.Join(".", filepath.FromSlash(rest)))
+	if err != nil {
+		return nil, err
+	}
+	return driverFile{f, filepath.Join(dir, filepath.FromSlash(rest)), w}, nil
+}
+
+type driverFile struct {
+	*os.File
+	path   string
+	medium withDrivers
+}
+
+func (f driverFile) ReadDir(n int) ([]fs.DirEntry, error) {
+	list, err := f.File.ReadDir(n)
+	if slices.ContainsFunc(list, func(d fs.DirEntry) bool { return isINF(d.Name()) }) {
+		picked := pickDrivers(f.medium.data, f.medium.build)
+		list = slices.DeleteFunc(list, func(d fs.DirEntry) bool {
+			return isINF(d.Name()) && !slices.Contains(picked, filepath.Join(f.path, d.Name()))
+		})
+	}
+	return list, err
 }

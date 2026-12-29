@@ -127,7 +127,7 @@ func TestWindowsISOShare(t *testing.T) {
 	ts.want(t, http.DefaultClient, "GET", "/files/"+server2025+"/winpeshl.ini", "", 200, "/InstallDrivers")
 	for version, old := range map[string]bool{"19045.3803": true, "26300.1": false} { // of our own entries
 		install(t, ts.app.about.Data, "windows-10-pro", version)
-		if got := ts.app.oldWindows(ts.app.upd.entry("windows-10-pro")); got != old {
+		if got := oldWindows(ts.app.windowsBuild(ts.app.upd.entry("windows-10-pro"))); got != old {
 			t.Errorf("%s: old is %v", version, got)
 		}
 	}

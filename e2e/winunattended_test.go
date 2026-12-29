@@ -19,11 +19,15 @@ func TestWindowsUnattended(t *testing.T) {
 	for _, c := range []struct {
 		name, version, image, user string
 		uefi, drivers              bool
+		virtio                     string // the disk, as Proxmox makes it, with a VirtIO network card
 	}{
-		{"win11", win11, "Windows 11 Pro", "champ", true, true},
-		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
-		{"win10", win10, "Windows 10 Pro", "champ", true, false},
-		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
+		{"win11", win11, "Windows 11 Pro", "champ", true, true, ""},
+		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"win10", win10, "Windows 10 Pro", "champ", true, false, ""},
+		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false, ""},
+		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, "virtio-scsi-pci -device scsi-hd,drive=d0,bootindex=2"},
+		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "virtio-blk-pci,drive=d0,bootindex=2"},
+		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, "virtio-scsi-pci -device scsi-hd,drive=d0,bootindex=2"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			n, logs := newWindows(t, c.version)
@@ -37,7 +41,14 @@ func TestWindowsUnattended(t *testing.T) {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
 			id, _, _ := strings.Cut(c.version, "/")
-			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, hardware(t)...)...)
+			args, nic := hardware(t), "e1000e"
+			if c.virtio != "" {
+				if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winCatalog)); err != nil {
+					t.Fatal(err)
+				}
+				args, nic = append(args[:len(args)-1], strings.Fields(c.virtio)...), "virtio-net-pci"
+			}
+			vm, ip := n.clientHW(t, c.uefi, 4096, nic, append([]string{"-cpu", "host", "-smp", "4"}, args...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
 			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`/unattended"}`)

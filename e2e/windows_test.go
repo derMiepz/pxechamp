@@ -229,6 +229,9 @@ func TestWindows11(t *testing.T) {
 // winDrivers has a folder with the VirtIO drivers of network card and disk for Windows 11, from virtio-win.iso.
 const winDrivers = "/var/tmp/pxechamp-drivers"
 
+// winCatalog has what PXEChamp downloads from the Microsoft Update Catalog with a Windows.
+const winCatalog = winDir + "/../drivers"
+
 // TestWindowsDrivers is TestWindows11 with a card that Windows has no driver for, but the page for drivers.
 func TestWindowsDrivers(t *testing.T) {
 	if _, err := os.Stat(winDrivers); err != nil {
