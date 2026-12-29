@@ -2,7 +2,7 @@
 	// The answers for every Windows Unattended, saved once.
 	import { api } from '#lib/api.js';
 	import { focusError, plain, submit } from '#lib/form.js';
-	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
+	import { guessKeymap, keymapItems, windowsKeymaps } from '#lib/keymaps.js';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -52,7 +52,7 @@
 				</Field.Field>
 				<Field.Field data-invalid={!!errors.keymap}>
 					<Field.Title>Keyboard layout</Field.Title>
-					<SearchSelect items={keymapItems()} value={form.keymap || guessKeymap()} onpick={(k) => (form.keymap = k)} aria-label="Keyboard layout" aria-invalid={!!errors.keymap} />
+					<SearchSelect items={keymapItems(windowsKeymaps)} value={form.keymap || guessKeymap()} onpick={(k) => (form.keymap = k)} aria-label="Keyboard layout" aria-invalid={!!errors.keymap} />
 					{#if errors.keymap}<Field.Error>{errors.keymap}</Field.Error>{/if}
 				</Field.Field>
 				<div class="flex flex-wrap items-center gap-2">

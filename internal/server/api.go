@@ -280,10 +280,13 @@ type entryJSON struct {
 	DownloadSize int64          `json:"download_size,omitempty"` // bytes of a big download, about
 	Note         string         `json:"note,omitempty"`          // to know before turning it on
 	Login        string         `json:"login,omitempty"`
-	Problem      string         `json:"problem,omitempty"` // on and downloaded, but not in the menu
-	Warning      string         `json:"warning,omitempty"` // in the menu, but not right for every machine
-	SecureBoot   bool           `json:"secure_boot"`       // starts with Secure Boot on
-	Screen       string         `json:"screen"`            // yes, graphical or no: the web UI can show its screen
+	Terms        string         `json:"terms,omitempty"`     // the address of licence terms that nobody has accepted yet
+	Languages    []string       `json:"languages,omitempty"` // to pick one of
+	Language     string         `json:"language,omitempty"`  // the picked one
+	Problem      string         `json:"problem,omitempty"`   // on and downloaded, but not in the menu
+	Warning      string         `json:"warning,omitempty"`   // in the menu, but not right for every machine
+	SecureBoot   bool           `json:"secure_boot"`         // starts with Secure Boot on
+	Screen       string         `json:"screen"`              // yes, graphical or no: the web UI can show its screen
 }
 
 type systemJSON struct {
@@ -333,6 +336,9 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
+		if j.Languages, j.Language = e.Languages, states[e.ID].language(e); !accepted(app.db, e) {
+			j.Terms = e.Terms
+		}
 		if !st.Enabled && e.system == nil && installed(app.about.Data, e.files()) != "" { // another image has loaded them
 			j.DownloadSize = 0
 		}
@@ -497,9 +503,36 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 		Picked  []string `json:"picked"` // the systems to download, all of them
 		Add     string   `json:"add"`    // or one more, or one less: two clicks at once lose none
 		Remove  string   `json:"remove"`
+
+		Language string `json:"language"` // of a Windows
+		Terms    string `json:"terms"`    // the address of the licence terms that somebody accepts with this
 	}
 	if e == nil || !readJSON(w, r, &req) {
 		return
+	}
+	if req.Enabled != nil && *req.Enabled && !accepted(app.db, e) {
+		if req.Terms != e.Terms {
+			problem(w, http.StatusConflict, e.Name+" needs a yes to its licence terms first: "+e.Terms)
+			return
+		}
+		if err := accept(app.db, e); err != nil {
+			internal(w, err)
+			return
+		}
+	}
+	if req.Language != "" {
+		if !slices.Contains(e.Languages, req.Language) {
+			problem(w, http.StatusBadRequest, e.Name+" is not there in the language "+req.Language)
+			return
+		}
+		states, err := loadStates(app.db)
+		if err == nil && states[e.ID].language(e) != req.Language {
+			err = app.upd.speak(e, req.Language)
+		}
+		if err != nil {
+			internal(w, err)
+			return
+		}
 	}
 	if req.Args != nil {
 		if !e.takesArgs() {

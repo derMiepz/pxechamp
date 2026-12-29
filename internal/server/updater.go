@@ -198,6 +198,27 @@ func (u *updater) pick(e *Entry, change func(picked []string) []string) error {
 	return nil
 }
 
+// speak changes the language of a Windows. When it is on, it is downloaded again, also in place of a download
+// that runs already; the old one stays until then.
+func (u *updater) speak(e *Entry, language string) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if _, err := u.db.Exec(`UPDATE entries SET picked = ? WHERE id = ?`, language, e.ID); err != nil {
+		return err
+	}
+	if j := u.running[e.ID]; j != nil {
+		j.cancel()
+	}
+	if states, err := loadStates(u.db); err != nil {
+		return err
+	} else if states[e.ID].Enabled && !slices.Contains(u.queue, e.ID) {
+		u.queue = append(u.queue, e.ID)
+	}
+	u.wakeUp()
+	u.ev.send("images", nil)
+	return nil
+}
+
 // enqueueNoShim queues the images from before `shim` in entry.yaml: they are downloaded again.
 func (u *updater) enqueueNoShim() {
 	states, _ := loadStates(u.db)
@@ -460,7 +481,7 @@ func runUpdate(ctx context.Context, db *sql.DB, data string, e *Entry, prog prog
 		return Result{}, err
 	}
 	picked := *e
-	picked.Options = e.picked(states[e.ID].Picked)
+	picked.Options, picked.language = e.picked(states[e.ID].Picked), states[e.ID].language(e)
 	res, uerr := updateEntry(ctx, data, &picked, prog)
 	if uerr != nil && ctx.Err() != nil { // resolve.js hides the reason in an error of its own
 		uerr = errors.New("stopped: the image was deleted")

@@ -7,6 +7,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import AddWindows from '#lib/AddWindows.svelte';
 	import Logo from '#lib/Logo.svelte';
 	import Login from '#lib/Login.svelte';
 	import Setup from '#lib/Setup.svelte';
@@ -124,5 +125,6 @@
 			{@render friends()}
 			{@render children()}
 		</main>
+		<AddWindows />
 	{/if}
 </Tooltip.Provider>

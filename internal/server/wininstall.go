@@ -32,13 +32,16 @@ const (
 
 // winInstall is what the answer file needs of the medium and the machine.
 type winInstall struct {
-	Server   bool `json:"server"`
+	Server   bool   `json:"server"`
+	Keymap   string `json:"keymap,omitempty"` // of its language, when that is not English
 	language string
 	uefi     bool
 	url      string // of PXEChamp, as the machine reaches it
 }
 
-// winKeyboards are the layouts of the small Linux of Quick install in Windows: the language, and the layout.
+// winKeyboards: the language for formats, and the layout as Windows has it by default for that language
+// (learn.microsoft.com, "Default input profiles"). Where the letters are not Latin ones, the US layout comes first: the
+// user and the password need it.
 var winKeyboards = map[string][2]string{
 	"us": {"en-US", "0409:00000409"}, "gb": {"en-GB", "0809:00000809"}, "de": {"de-DE", "0407:00000407"}, "ch": {"de-CH", "0807:00000807"},
 	"fr": {"fr-FR", "040c:0000040c"}, "be": {"fr-BE", "080c:0000080c"}, "es": {"es-ES", "0c0a:0000040a"}, "latam": {"es-MX", "080a:0000080a"},
@@ -46,6 +49,14 @@ var winKeyboards = map[string][2]string{
 	"dk": {"da-DK", "0406:00000406"}, "no": {"nb-NO", "0414:00000414"}, "se": {"sv-SE", "041d:0000041d"}, "fi": {"fi-FI", "040b:0000040b"},
 	"pl": {"pl-PL", "0415:00000415"}, "cz": {"cs-CZ", "0405:00000405"}, "sk": {"sk-SK", "041b:0000041b"}, "hu": {"hu-HU", "040e:0000040e"},
 	"si": {"sl-SI", "0424:00000424"}, "hr": {"hr-HR", "041a:0000041a"}, "ro": {"ro-RO", "0418:00010418"}, "tr": {"tr-TR", "041f:0000041f"},
+	"ee": {"et-EE", "0425:00000425"}, "lt": {"lt-LT", "0427:00010427"}, "lv": {"lv-LV", "0426:00020426"}, "rs": {"sr-Latn-RS", "241a:0000081a"},
+	"ca": {"fr-CA", "0c0c:00001009"}, "bg": {"bg-BG", "0409:00000409;0402:00030402"}, "gr": {"el-GR", "0409:00000409;0408:00000408"},
+	"ru": {"ru-RU", "0409:00000409;0419:00000419"}, "ua": {"uk-UA", "0409:00000409;0422:00020422"}, "il": {"he-IL", "0409:00000409;040d:0002040d"},
+	"sa": {"ar-SA", "0409:00000409;0401:00000401"}, "th": {"th-TH", "0409:00000409;041e:0000041e"},
+	"jp": {"ja-JP", "0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}"},
+	"kr": {"ko-KR", "0412:{A028AE76-01B1-46C2-99C4-ACD9858AE02F}{B5FE1F02-D5F2-4445-9C03-C568F23C99A1}"},
+	"cn": {"zh-CN", "0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}{FA550B04-5AD7-411F-A5AC-CA038EC515D7}"},
+	"tw": {"zh-TW", "0404:{B115690A-EA02-48D5-A231-E3578D2FDF80}{B2F9C502-1742-11D4-9790-0080C882687E}"},
 }
 
 // winZones are the time zones by their usual name.
@@ -93,6 +104,11 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
 		if o.Image == "" && (label == e.Name || i.Type == "Server") { // with a desktop
 			o.Image = i.Name
+		}
+	}
+	for k, v := range winKeyboards {
+		if k != "us" && strings.EqualFold(v[0], win.language) {
+			win.Keymap = k
 		}
 	}
 	if len(o.Systems) == 0 {

@@ -15,7 +15,7 @@ function microsoft(url) {
   return url;
 }
 
-function resolve() {
+function resolve(picked, installed, language) {
   const answer = http.json(service, {
     Products: "PN=Windows.Products.Cab.amd64&V=26100.0.0.0",
     DeviceAttributes: Object.entries(device).map(d => d.join("=")).join(";"),
@@ -27,11 +27,11 @@ function resolve() {
 
   for (const [file] of catalogue.matchAll(/<File [^]*?<\/File>/g)) {
     const get = tag => file.match("<" + tag + ">([^<]*)</" + tag + ">")?.[1];
-    if (get("LanguageCode") !== "en-us" || get("Edition") !== "Professional" || get("Architecture") !== "x64") continue;
+    if (get("LanguageCode") !== language || get("Edition") !== "Professional" || get("Architecture") !== "x64") continue;
     const build = get("FileName").match(/^\d+\.\d+/);
     const sha256 = get("Sha256");
     if (!build || !sha256) throw new Error("the catalogue has no build or checksum for " + get("FileName"));
-    return {version: build[0], url: microsoft(get("FilePath")), name: "install.esd", sha256: sha256};
+    return {version: build[0] + (language === "en-us" ? "" : "-" + language), url: microsoft(get("FilePath")), name: "install.esd", sha256: sha256};
   }
-  throw new Error("the catalogue has no Windows 11 Pro in English");
+  throw new Error("the catalogue has no Windows 11 Pro in " + language);
 }

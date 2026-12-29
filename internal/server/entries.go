@@ -69,8 +69,11 @@ type Entry struct {
 	CustomFiles bool `yaml:"custom_files"`
 	// ForbiddenArgs are parts of extra kernel arguments that this entry refuses, in lower case.
 	ForbiddenArgs []string `yaml:"forbidden_args"`
-	Size          int64    `yaml:"size"`  // of a big download in bytes, about; shown before it is turned on
-	Note          string   `yaml:"note"`  // shown before it is turned on
+	Size          int64    `yaml:"size"`      // of a big download in bytes, about; shown before it is turned on
+	Note          string   `yaml:"note"`      // shown before it is turned on
+	Terms         string   `yaml:"terms"`     // the address of licence terms, to accept before it is turned on
+	Languages     []string `yaml:"languages"` // to pick one of, resolve() gets it. en-us when nobody has
+	language      string   // the picked one
 	Login         string   `yaml:"login"` // of the system that starts, for the page of the machine
 	Keys          []string `yaml:"keys"`  // files with OpenPGP keys of the maker, in entries/ID/ or entries/: for http.signed and sigUrl
 	keys          openpgp.EntityList

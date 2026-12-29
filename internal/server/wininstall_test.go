@@ -7,11 +7,13 @@ import (
 	"html"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -138,6 +140,38 @@ func TestUnattended(t *testing.T) {
 	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
+}
+
+// TestWindowsLanguage: a Windows is added with a yes to its licence terms, once, and in one of its languages.
+func TestWindowsLanguage(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	const id = "windows-10-pro"
+	e := ts.app.upd.entry(id)
+	path := "/api/entries/" + id
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"terms":"`+e.Terms)
+	ts.want(t, c, "PUT", path, `{"enabled":true}`, 409, "licence terms")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":"https://example.org"}`, 409, "licence terms")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":"`+e.Terms+`"}`, 400, "not there in the language")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":"`+e.Terms+`"}`, 204, "")
+	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Contains(list, e.Terms) || !strings.Contains(list, `"language":"fr-fr"`) {
+		t.Errorf("images: %s", list)
+	}
+	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")
+	ts.want(t, c, "PUT", path, `{"enabled":true}`, 204, "")
+	if other := ts.app.upd.entry(server2025); accepted(ts.app.db, other) {
+		t.Error("the terms of another product are accepted, too")
+	}
+	for _, e := range ts.app.upd.list() {
+		if e.Windows && (e.Terms == "" || !slices.Contains(e.Languages, "en-us")) {
+			t.Errorf("%s: terms %q, languages %q", e.ID, e.Terms, e.Languages)
+		}
+		for _, l := range e.Languages { // each has formats and a keyboard
+			if !slices.ContainsFunc(slices.Collect(maps.Values(winKeyboards)), func(k [2]string) bool { return strings.EqualFold(k[0], l) }) {
+				t.Errorf("%s: no keyboard for %s", e.ID, l)
+			}
+		}
+	}
 }
 
 func must(f fs.File, err error) fs.File {

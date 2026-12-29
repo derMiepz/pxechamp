@@ -95,7 +95,7 @@
 			gateway: o.gateway,
 			dns: o.dns || o.gateway,
 			timezone: browserZone(o.zones),
-			keymap: o.defaults.keymap || guessKeymap(o.keymaps),
+			keymap: o.defaults.keymap || o.windows?.keymap || guessKeymap(o.keymaps),
 			...form // started again, or other disks: what was typed stays
 		};
 		// the random password is a new one after each start of the installer

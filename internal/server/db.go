@@ -1,11 +1,13 @@
 package server
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -129,8 +131,28 @@ type entryState struct {
 	CheckedAt   int64  `json:"-"`
 	Error       string `json:"error"`
 	Args        string `json:"args"` // extra kernel arguments
-	Picked      string `json:"-"`    // IDs of the systems to download, see Entry.picked
+	Picked      string `json:"-"`    // IDs of the systems to download, see Entry.picked; of a Windows its language
 	Name        string `json:"-"`    // of an ISO, when somebody gave it another one
+}
+
+// language is that of the files of e, "" = it has none to pick.
+func (st entryState) language(e *Entry) string {
+	if len(e.Languages) == 0 {
+		return ""
+	}
+	return cmp.Or(st.Picked, "en-us")
+}
+
+// accepted tells whether somebody has accepted the licence terms of e, if it has any. Another image with the same terms counts.
+func accepted(db *sql.DB, e *Entry) bool {
+	return e.Terms == "" || slices.Contains(strings.Fields(settingOr(db, "terms", "")), e.Terms)
+}
+
+func accept(db *sql.DB, e *Entry) error {
+	if accepted(db, e) {
+		return nil
+	}
+	return setSetting(db, "terms", strings.TrimSpace(settingOr(db, "terms", "")+" "+e.Terms))
 }
 
 // syncEntries adds rows for new entries and makes the versions match the files on disk
