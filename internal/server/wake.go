@@ -12,8 +12,9 @@ import (
 // Turning on a machine from the web UI (Wake-on-LAN). Its wish stays until the boot menu takes it.
 
 const (
-	quiet      = 5 * time.Minute // without a word for longer, a machine is most likely off
-	wakeCounts = time.Hour       // what a machine does later has nothing to do with it
+	quiet      = 5 * time.Minute  // without a word for longer, a machine is most likely off
+	lost       = 30 * time.Second // for one whose Linux showed its screen: that tells every second that it is there
+	wakeCounts = time.Hour        // what a machine does later has nothing to do with it
 )
 
 // wakeJSON: the machine was turned on here.
@@ -117,5 +118,9 @@ func (cs *clients) cameBy(c *client, how string) {
 func (c *client) off(o *console, install *installNow) bool {
 	installing := install != nil && install.State != "done" && install.State != "failed"
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
-	return o == nil && !installing && !asks && time.Since(time.Unix(c.LastSeen, 0)) > quiet && time.Since(c.since) > quiet
+	wait := quiet
+	if p := c.pass; p != nil && p.HostKey != "" && !p.Windows && c.restart == "" && c.LastResult != "installed" {
+		wait = lost // one that starts again, or its network, may take longer: turning it on does no harm then
+	}
+	return o == nil && !installing && !asks && time.Since(time.Unix(c.LastSeen, 0)) > wait && time.Since(c.since) > wait
 }

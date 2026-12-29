@@ -21,6 +21,31 @@ func TestMagicPacket(t *testing.T) {
 	}
 }
 
+// A Linux that showed its screen counts as off soon after that has ended, all others after 5 minutes.
+func TestOff(t *testing.T) {
+	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
+	linux, windows := &pass{HostKey: "x"}, &pass{HostKey: "x", Windows: true}
+	for _, c := range []struct {
+		what   string
+		client client
+		off    bool
+	}{
+		{"a Linux, just gone", client{pass: linux, since: ago(20 * time.Second)}, false},
+		{"a Linux, gone", client{pass: linux, since: ago(40 * time.Second)}, true},
+		{"it reboots", client{pass: linux, since: ago(40 * time.Second), restart: "network"}, false},
+		{"it was installed", client{pass: linux, since: ago(40 * time.Second), LastResult: "installed"}, false},
+		{"Windows Setup", client{pass: windows, since: ago(40 * time.Second)}, false},
+		{"it never came", client{pass: &pass{}, since: ago(40 * time.Second)}, false},
+		{"no screen", client{since: ago(40 * time.Second)}, false},
+		{"no screen, long ago", client{since: ago(6 * time.Minute)}, true},
+	} {
+		c.client.LastSeen = c.client.since.Unix()
+		if got := c.client.off(nil, nil); got != c.off {
+			t.Errorf("%s: off %v", c.what, got)
+		}
+	}
+}
+
 func TestWake(t *testing.T) {
 	ts := withTool(t)
 	c, path := ts.loggedIn(t), "/api/v1/machines/"+mac1
