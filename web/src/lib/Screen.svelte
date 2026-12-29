@@ -328,10 +328,10 @@
 					<Popover.Root bind:open={more}>
 						<Popover.Trigger>
 							{#snippet child({ props })}
-								<Button {...props} variant="outline" size="sm" class={['phone:h-12 side:w-full side:text-sm phone:text-base touch-manipulation max-sm:w-full', !files && 'side:col-span-2']}><KeyboardIcon class="phone:hidden size-3.5" /> Keys</Button>
+								<Button {...props} variant="outline" size="sm" class={['phone:h-12 side:w-full side:text-sm phone:text-base touch-manipulation max-sm:w-full side:col-span-2', row]}><KeyboardIcon class="phone:hidden size-3.5" /> Keys</Button>
 							{/snippet}
 						</Popover.Trigger>
-						<Popover.Content side="top" align="start" class="grid w-80 max-w-[calc(100vw-1rem)] grid-cols-2 gap-2" onCloseAutoFocus={(ev) => large && (ev.preventDefault(), focus())}>
+						<Popover.Content side="top" align="start" collisionPadding={8} class="grid w-72 grid-cols-2 gap-2" onCloseAutoFocus={(ev) => large && (ev.preventDefault(), focus())}>
 							{#each kept as [label, ...codes] (label)}
 								<Button variant="outline" size="sm" class="phone:h-12 touch-manipulation" onclick={() => (onpress(), picture?.tap(...codes), (more = false))}>{label}</Button>
 							{/each}
