@@ -1,7 +1,5 @@
 # pxechamp completion
 
-For the single program: a package brings it along.
-
 ## Usage
 
 ```text
