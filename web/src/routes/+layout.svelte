@@ -30,6 +30,11 @@
 		{ href: '/install', label: 'Quick', title: 'Quick install', icon: ZapIcon, active: (p) => p.startsWith('/install') }
 	];
 
+	const extras = {
+		weeb: () => import('#lib/weeb/Weeb.svelte'),
+		win98: () => import('#lib/win98/Win98.svelte')
+	};
+
 	// the link of the server log, /#setup=1234-5678: its code leaves the address bar and the history at once
 	let setupCode = $state('');
 	function takeCode() {
@@ -48,11 +53,11 @@
 <!-- the link in a tab that is open already loads nothing anew -->
 <svelte:window onhashchange={takeCode} />
 
-<!-- the friends of the theme Weeb, loaded only with it -->
+<!-- what a theme has besides its colors, loaded only with it -->
 {#snippet friends()}
-	{#if [theme.current, peek.theme].includes('weeb')}
-		{#await import('#lib/weeb/Weeb.svelte') then { default: Weeb }}<Weeb />{/await}
-	{/if}
+	{#each new Set([theme.current, peek.theme].filter((t) => extras[t])) as t (t)}
+		{#await extras[t]() then { default: Extra }}<Extra />{/await}
+	{/each}
 {/snippet}
 
 <ModeWatcher />

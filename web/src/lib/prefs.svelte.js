@@ -21,6 +21,7 @@ export const themes = [
 	{ value: 'zed', label: 'Zed', light: ['#fafafa', '#5c78e2'], dark: ['#282c33', '#74ade8'] },
 	{ value: 'ayu', label: 'Zed (Ayu)', light: ['#fcfcfc', '#3b9ee5'], dark: ['#242835', '#72cffe'] },
 	{ value: 'monokai', label: 'Monokai', light: ['#f3f1e8', '#4a7300'], dark: ['#1e1f1a', '#a6e22e'] },
+	{ value: 'win98', label: 'Windows 98', light: ['#c0c0c0', '#000080'], dark: ['#2d2d30', '#8ab4f8'] },
 	{ value: 'weeb', label: 'Weeb', light: ['#ffeaf4', '#d6297f'], dark: ['#150b2b', '#ff6ec0'] }
 ];
 

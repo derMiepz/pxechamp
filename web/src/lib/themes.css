@@ -31,6 +31,7 @@
 	  Zed           zed assets/themes/one/one.json "One Light" / "One Dark"
 	  Zed (Ayu)     zed assets/themes/ayu/ayu.json "Ayu Mirage" / "Ayu Light"
 	  Monokai       the colors of Wimer Hazenberg's scheme as editors have them; its light half is ours
+	  Windows 98    our own, after its gray, teal and navy
 	  Weeb          our own: candy (light), Tokyo at night (dark). Its shapes and friends are in weeb/
 */
 
@@ -678,4 +679,63 @@
 	--chart-3: #e6db74;
 	--chart-4: #f92672;
 	--chart-5: #ae81ff;
+}
+
+/* --- Windows 98: gray windows with edges on a teal desktop / the same at night. The edges and title bars are in win98/ --- */
+:root[data-theme='win98'] {
+	--radius: 0rem;
+	--background: #c0c0c0;
+	--foreground: #000000;
+	--card: #c0c0c0;
+	--card-foreground: #000000;
+	--popover: #c0c0c0;
+	--popover-foreground: #000000;
+	--primary: #000080;
+	--primary-foreground: #ffffff;
+	--secondary: #d4d0c8;
+	--secondary-foreground: #000000;
+	--muted: #ffffff4d;
+	--muted-foreground: #3c3c3c;
+	--accent: #000080;
+	--accent-foreground: #ffffff;
+	--destructive: #8b0000;
+	--warning: #5e3c00;
+	--link: #0000a8;
+	--success: #004d00;
+	--border: #808080;
+	--input: #808080;
+	--ring: #000080;
+	--chart-1: #000080;
+	--chart-2: #006000;
+	--chart-3: #808000;
+	--chart-4: #a00000;
+	--chart-5: #800080;
+}
+:root[data-theme='win98'].dark {
+	--background: #2d2d30;
+	--foreground: #f0f0f0;
+	--card: #2d2d30;
+	--card-foreground: #f0f0f0;
+	--popover: #2d2d30;
+	--popover-foreground: #f0f0f0;
+	--primary: #8ab4f8;
+	--primary-foreground: #000000;
+	--secondary: #3d3d42;
+	--secondary-foreground: #f0f0f0;
+	--muted: #ffffff14;
+	--muted-foreground: #bdbdbd;
+	--accent: #1c4fa0;
+	--accent-foreground: #ffffff;
+	--destructive: #ff9a9a;
+	--warning: #ffcf70;
+	--link: #9cc4ff;
+	--success: #86e086;
+	--border: #5c5c62;
+	--input: #6a6a70;
+	--ring: #8ab4f8;
+	--chart-1: #8ab4f8;
+	--chart-2: #86e086;
+	--chart-3: #e8d860;
+	--chart-4: #ff8080;
+	--chart-5: #d09cf0;
 }
