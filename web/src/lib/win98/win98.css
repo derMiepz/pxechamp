@@ -88,6 +88,10 @@
 	& :is([data-slot='select-item'], [data-slot='combobox-item'], [data-slot='command-item']):is([data-highlighted], [data-selected]) {
 		--foreground: #ffffff;
 		--muted-foreground: #e4ecff;
+		background: var(--accent);
+	}
+	& [data-slot='command'] {
+		background: none;
 	}
 
 	& :is([data-slot='button'], [data-slot='dialog-close']):not(.text-link, [data-slot='card-title'] *) {
@@ -124,7 +128,7 @@
 		padding: 0;
 	}
 
-	& :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger'], .border-input[data-slot='popover-trigger'], [data-slot='combobox-input-group'], [data-slot='checkbox'], [data-slot='radio-group-item'], [data-slot='switch'], [data-slot='progress'], [data-slot='table-container']) {
+	& :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger'], .border-input[data-slot='popover-trigger'], [data-slot='combobox-input-group'], [data-slot='input-group'], [data-slot='checkbox'], [data-slot='radio-group-item'], [data-slot='switch'], [data-slot='progress'], [data-slot='table-container']) {
 		--foreground: var(--text);
 		border-color: transparent;
 		background-color: var(--field) !important;

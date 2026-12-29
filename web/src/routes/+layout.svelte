@@ -7,6 +7,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Commands from '#lib/Commands.svelte';
 	import Logo from '#lib/Logo.svelte';
 	import Login from '#lib/Login.svelte';
 	import Setup from '#lib/Setup.svelte';
@@ -15,6 +16,7 @@
 	import BookTextIcon from '@lucide/svelte/icons/book-text';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
+	import SearchIcon from '@lucide/svelte/icons/search';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import ZapIcon from '@lucide/svelte/icons/zap';
 
@@ -22,6 +24,15 @@
 	const docs = $derived(page.url.pathname.startsWith('/docs'));
 	const settings = $derived(page.url.pathname.startsWith('/settings'));
 	const settingsTitle = $derived(data.upgrade ? `Settings, PXEChamp ${data.upgrade.version} is out` : 'Settings');
+
+	let commands = $state(false);
+	function onkeydown(ev) {
+		// the screen and the console of a machine have taken it already
+		if (ev.defaultPrevented || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'k') return;
+		if (!commands && document.querySelector('[role=dialog], [role=alertdialog]')) return; // a question comes first
+		ev.preventDefault();
+		commands = !commands;
+	}
 
 	// the main pages as links next to the logo, docs and settings as buttons on the right
 	const mainPages = [
@@ -58,7 +69,7 @@
 </script>
 
 <!-- the link in a tab that is open already loads nothing anew -->
-<svelte:window onhashchange={takeCode} />
+<svelte:window onhashchange={takeCode} onkeydown={(ev) => data.auth?.authenticated && onkeydown(ev)} />
 
 <svelte:head>{#if ownTheme}<link rel="stylesheet" href={ownTheme} />{/if}</svelte:head>
 
@@ -78,6 +89,7 @@
 	{:else if needsLogin()}
 		<main class="p-6"><Login>{@render friends()}</Login></main>
 	{:else if data.auth}
+		<Commands bind:open={commands} />
 		<!-- the same width on every page, so the header stays put -->
 		<main class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
 			<header class="flex items-center justify-between gap-2">
@@ -111,6 +123,7 @@
 					</nav>
 				</div>
 				<div class="flex gap-2">
+					<Button variant="ghost" size="icon" title="Search (Ctrl+K)" aria-label="Search" onclick={() => (commands = true)}><SearchIcon /></Button>
 					<Button
 						variant={docs ? 'secondary' : 'ghost'}
 						href="/docs"

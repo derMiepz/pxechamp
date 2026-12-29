@@ -5,6 +5,8 @@ The first time, open the link from the log and set a password. To read the log: 
 
 After that the web UI is at `http://SERVER:7930/`.
 
+Ctrl+K or the magnifying glass finds pages, machines, images and settings. It also picks the next boot of a machine and turns it on.
+
 ## Images
 
 Click **Add image** and pick what you want in the boot menu. PXEChamp downloads it and looks for updates every day.

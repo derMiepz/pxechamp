@@ -1,4 +1,8 @@
 <script module>
+	import { data, run, setNextBoot } from '#lib/store.svelte.js';
+	import { clientName, nextProblem } from '#lib/format.js';
+	import NextBootToast from '#lib/NextBootToast.svelte';
+
 	const MENU = ' menu'; // no id has a space
 	// what can boot, made once for all rows
 	const targets = $derived.by(() => {
@@ -14,21 +18,10 @@
 			...images.flatMap((e) => items(e, e.advanced ?? [], true))
 		];
 	});
-</script>
 
-<script>
-	// What a client boots next time, once: the field of the clients table and of the client's page.
-	import { data, run, setNextBoot } from '#lib/store.svelte.js';
-	import { clientName, nextProblem } from '#lib/format.js';
-	import NextBootToast from '#lib/NextBootToast.svelte';
-	import SearchSelect from '#lib/SearchSelect.svelte';
-
-	// quiet: with a mouse no box until it is used, and a triangle for its problem, for the table. onclose: see SearchSelect.svelte
-	let { c, quiet = false, onclose } = $props();
-	const label = $derived(`${clientName(c)} (${c.mac})`); // tells which machine it is
-
+	const labelOf = (c) => `${clientName(c)} (${c.mac})`; // tells which machine it is
 	// what the menu of this machine lists, and its next boot, should that not be there now
-	const items = $derived.by(() => {
+	export function choices(c) {
 		const list = targets.filter((t) => !c.arch || !t.arch?.length || t.arch.includes(c.arch));
 		if (c.next && !list.some((t) => t.value === c.next.id)) {
 			const { id: value, label, variant } = c.next;
@@ -37,21 +30,32 @@
 			list.splice(last < 0 ? list.length : last + 1, 0, { value, label, variant, category: e.category, tags: e.tags, advanced: list[last]?.advanced });
 		}
 		return list;
-	});
-	function setNext(id) {
-		if (id === (c.next?.id ?? MENU)) return;
-		const { label: image, variant } = items.find((t) => t.value === id);
-		const next = id === MENU ? null : { id, label: image, variant };
-		run(() => setNextBoot(c.mac, next), NextBootToast, { componentProps: { machine: label, image, variant } });
 	}
+	export const chosen = (c) => c.next?.id ?? MENU;
+	export function setNext(c, id) {
+		if (id === chosen(c)) return;
+		const { label: image, variant } = choices(c).find((t) => t.value === id);
+		const next = id === MENU ? null : { id, label: image, variant };
+		run(() => setNextBoot(c.mac, next), NextBootToast, { componentProps: { machine: labelOf(c), image, variant } });
+	}
+</script>
+
+<script>
+	// What a client boots next time, once: the field of the clients table and of the client's page.
+	import SearchSelect from '#lib/SearchSelect.svelte';
+
+	// quiet: with a mouse no box until it is used, and a triangle for its problem, for the table. onclose: see SearchSelect.svelte
+	let { c, quiet = false, onclose } = $props();
+	const label = $derived(labelOf(c));
+	const items = $derived(choices(c));
 </script>
 
 <SearchSelect
 	{items}
 	{onclose}
-	value={c.next?.id ?? MENU}
-	onpick={setNext}
-	onclear={c.next && (() => setNext(MENU))}
+	value={chosen(c)}
+	onpick={(id) => setNext(c, id)}
+	onclear={c.next && (() => setNext(c, MENU))}
 	clearLabel="Take back the next boot of {label}"
 	{quiet}
 	warning={quiet ? nextProblem(c) : ''}
