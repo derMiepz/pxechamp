@@ -2,11 +2,14 @@
 
 Your own files are in `/var/lib/pxechamp/custom/`.
 
+- **Your own ISO:** drop the file, and it is in the boot menu. It stays as it is.
+- **Image plugin:** a folder that says what to start, for your own kernel or Windows PE. It can also download new versions by itself.
+
 ## Your own ISO
 
 Drop an ISO on the page **Images**, or copy it into `custom/isos/`. **Add image** also takes the link of an ISO.
 
-## Your own images
+## Image plugins
 
 Your own kernel in the boot menu:
 
