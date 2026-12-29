@@ -12,6 +12,14 @@ The machine must boot from the [network first](machines.md).
 
 Did it fail? **Last boot** tells you why.
 
+## Install without questions
+
+**Install** installs a system without anybody at the machine. Pick the system and the disk, click **Next**, then
+**Erase and install**. This erases the disk. The machine starts at once or at its next boot, within 24 hours, and only once.
+**Take back** stops it, and so does any key at the machine in the first seconds.
+
+PXEChamp must know the disks: start **Hardware scan** there once. If anything has changed since, the machine asks as usual.
+
 ## Turn on
 
 **Turn on** starts a machine that is off, with the image you picked. Picked nothing? The boot menu

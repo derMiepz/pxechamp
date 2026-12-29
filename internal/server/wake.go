@@ -67,6 +67,9 @@ func sendWake(ifname string, macs ...string) error {
 
 // handleWake turns a machine on.
 func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
+	if app.planNeedsLogin(w, r) {
+		return
+	}
 	cs := app.clients
 	cs.mu.Lock()
 	c := cs.find(parseMAC(r.PathValue("mac")))
@@ -109,6 +112,9 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 func (cs *clients) cameBy(c *client, how string) {
 	if time.Since(c.woken) < wakeCounts && c.came != how && c.came != "network" {
 		c.came = how
+		if how == "disk" && c.plan != nil { // somebody may work on it now
+			cs.stopPlan(c, "the machine started from its disk")
+		}
 		cs.seen(c.MAC, "")
 	}
 }

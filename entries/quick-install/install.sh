@@ -94,7 +94,7 @@ disks() {
 			lsblk -dno SERIAL "/dev/$d"
 			cat "/sys/block/$d/serial" 2>/dev/null # VirtIO
 			tail -c +5 "/sys/block/$d/device/vpd_pg80" 2>/dev/null # of SATA and SAS, lsblk has that of NVMe
-		} | clean)
+		} | tr -cd '\n\040-\176' | awk 'NF {print; exit}' | clean) # with udev lsblk has it, too
 		echo "$d|$(bytes "$d")|$(lsblk -dno MODEL,TRAN "/dev/$d" | clean)|$serial"
 	done
 }
@@ -281,6 +281,7 @@ side() {
 	case $state in
 	open) set -- "The web UI has the questions now," "answer them there." "" ;;
 	conflict) set -- "Two installers say that they are" "this machine, so the web UI" "answers neither of them." ;;
+	auto) set -- "Nobody has to answer: somebody" "did that in the web UI." "" ;;
 	keyboard) set -- "Somebody goes on here, so the" "web UI starts nothing any more." "" ;;
 	*) set -- "Or scan the code to go on with" "your phone: all of this, and" "how far it is." ;;
 	esac
@@ -427,8 +428,10 @@ fetch() {
 fetched() { [ "$(cat /run/image 2>/dev/null)" = "$image" ]; } # or tried: while somebody reads the overview, once is enough
 
 look
-note='' mine='' web=
+note='' mine='' web='' said=''
 state=waiting
+stops="Installs by itself in a moment. Any key stops it."
+[ -z "$(get "$saved" auto)" ] || state=auto said=$stops note=$stops
 draw
 drain
 while :; do
@@ -437,8 +440,10 @@ while :; do
 		[ "$new" = "$table" ] && web=$(server "") || web=$(server "disks=$(offer "$new")")
 		before=$state state=$(get "$web" state | head -n 1)
 		[ "$state" != start ] || break # its disk is one of the old table, which the page has shown
-		[ "$new" = "$table" ] || {
-			table=$new
+		text=$(get "$web" note)
+		[ "$state" != auto ] || text=$stops
+		[ "$new" = "$table" ] && [ "$text" = "$said" ] || {
+			table=$new said=$text note=$text
 			look
 			paint
 		}
@@ -447,6 +452,14 @@ while :; do
 		[ "$state" = "$before" ] || side
 		continue
 	fi
+	[ "$state" != auto ] || { # whoever stands here comes first
+		claim || break
+		sleep 1
+		drain
+		said='' note="Stopped. Nothing was erased."
+		draw
+		continue
+	}
 	case $k in
 	"$esc")
 		read -r -s -n 1 -t 1 _ && read -r -s -n 1 -t 1 k
@@ -477,10 +490,12 @@ while :; do
 	draw
 done
 
+auto=
 wait= # for somebody who has read the password: it is on this screen and nowhere else
 if [ "$web" ]; then
 	one() { get "$web" "$1" | head -n 1; }
 	keymap=$(one keymap) image=$(one image) disk=$(one disk) hostname=$(one hostname) user=$(one user) hash=$(one hash) keys=$(get_keys "$web")
+	auto=$(one auto) # nobody is here
 	address=$(one address) gateway=$(one gateway) dns=$(one dns) timezone=$(one timezone) scripts=$(get_scripts "$web")
 	wrong="The answers from the web UI do not look right. Nothing was erased."
 	fits "$image" '[a-z0-9.-]+' && fits "$disk" '[a-z0-9]+' && fits "$hostname" "$ok_name" || fail "$wrong"
@@ -728,6 +743,7 @@ else need=$(qemu-img info --output=json /image/file | sed -n 's/.*"virtual-size"
 # write, when it is still the disk that was picked
 [ "$(disks | grep "^$disk|")" = "$line" ] && [ "$(has "$disk")" = "$held" ] || fail "$disk is not the disk that you picked any more. Nothing was erased."
 [ "$picked" ] || [ "$(disks | wc -l)" = 1 ] || fail "There is another disk now, so pick the one to install on. Nothing was erased."
+[ -z "$auto" ] || [ "$(disks)" = "$table" ] || fail "The machine has other disks now. Nothing was erased."
 gone=$(parts == | guids) hint=
 # shellcheck disable=SC2046
 wipefs -af $(lsblk -nrpo NAME "/dev/$disk" | sed 1d) "/dev/$disk" >/dev/null 2>/run/write.log || fail "$disk is in use. $(cat /run/write.log)"

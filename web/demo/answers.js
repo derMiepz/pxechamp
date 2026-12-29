@@ -381,7 +381,7 @@ const routes = {
 	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
 		const m = s.machine(mac), t = next ? s.target(next) : null;
 		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
-		if (next !== undefined) m.next = next;
+		if (next !== undefined) (m.next = next), (m.plan = undefined);
 		if (name !== undefined) m.name = name.trim().slice(0, 64);
 		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
 		m.news();
@@ -407,6 +407,26 @@ const routes = {
 	'POST /api/v1/machines/{mac}/wake': (s, { mac }) => {
 		if (s.machine(mac).view) throw new Problem(409, 'the machine is on');
 		s.machine(mac).turnOn();
+	},
+	'GET /api/install/plans': (s) => ({
+		systems: s.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: y.name })),
+		last: '', keymaps: s.keymaps, zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
+		machines: Object.fromEntries(s.machines.map((m) => [m.mac, { at: ago(1440), disks: m.planDisks().map((d) => ({ key: d.serial, text: `${Math.round(d.size / 1e9)} GB ${d.model.replace(/ sata$/, '')} ${d.serial}`, has: d.has })) }]))
+	}),
+	'POST /api/install/plans': (s, p, { confirm, next, image, machines, user, timezone, keymap, scripts }) => {
+		const names = machines.map((m) => m.hostname), errors = {};
+		for (const [i, { mac, hostname, disk }] of machines.entries()) {
+			errors[`hostname ${mac}`] = !HOST.test(hostname) ? 'the name of the machine takes only letters, digits and -' : names.indexOf(hostname) < i && 'another machine gets this name';
+			errors[`disk ${mac}`] = !disk && 'pick a disk';
+		}
+		refuse({ user: badUser(user), ...errors });
+		if (!confirm) return;
+		for (const { mac, hostname, disk } of machines) {
+			const m = s.machine(mac), d = m.planDisks().find((d) => d.serial === disk);
+			m.next = next;
+			m.plan = { system: s.entry('quick-install').systems.find((y) => y.file === `${image}.qcow2`).name, hostname, disk: `${Math.round(d.size / 1e9)} GB ${d.model}`, until: new Date(Date.now() + 86400_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
+			m.news();
+		}
 	},
 	'GET /api/install/{mac}': (s, { mac }, body, query) => {
 		const i = s.machine(mac).install, a = i?.answers;

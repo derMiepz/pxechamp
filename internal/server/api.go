@@ -217,6 +217,8 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("POST /api/v1/machines/{mac}/now", a.protect(app.handleBootNow))
 	api.HandleFunc("POST /api/v1/machines/{mac}/restart", a.protect(app.handleRestart))
 	api.HandleFunc("POST /api/v1/machines/{mac}/wake", a.protect(app.handleWake))
+	api.HandleFunc("GET /api/install/plans", a.protect(app.handlePlanOffer))
+	api.HandleFunc("POST /api/install/plans", a.protect(app.handlePlan))
 	api.HandleFunc("GET /api/install/{mac}", a.protect(app.handleInstallStatus))
 	api.HandleFunc("PUT /api/install/{mac}", a.protect(app.handleInstallAnswers))
 	api.HandleFunc("GET /api/install/defaults", a.protect(app.handleInstallDefaults))

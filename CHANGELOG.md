@@ -4,6 +4,10 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- **Install** on the page of a machine installs it without a question there, with Quick install or Windows Unattended. You answer
+  beforehand and see which disk gets erased. It counts for 24 hours and for one start.
+- The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
+
 ## 0.1.0-beta.2 - 2026-12-29
 
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.

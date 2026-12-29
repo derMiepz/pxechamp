@@ -59,6 +59,7 @@ export const installStates = {
 	starting: 'Booting',
 	conflict: 'Two installers say that they are this machine',
 	waiting: 'Waiting for answers',
+	auto: 'Installs itself in a moment',
 	answered: 'Waiting for the machine',
 	started: 'Starting',
 	loading: 'Loading the image',

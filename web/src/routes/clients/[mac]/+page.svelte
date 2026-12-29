@@ -2,7 +2,7 @@
 	// One client: the machine, how its last boot went in plain words, and its next boot.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
+	import { data, load, reloadClients, run, setNextBoot } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
 	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -20,6 +20,7 @@
 	import LogLines from '#lib/LogLines.svelte';
 	import MachineCard from '#lib/MachineCard.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
+	import ZeroTouch from '#lib/ZeroTouch.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -80,7 +81,7 @@
 		await load().catch(() => {}); // it is saved
 	};
 
-	let removing = $state(false);
+	let removing = $state(false), installing = $state(false);
 	const remove = () =>
 		run(async () => {
 			await api.del(`/clients/${c.mac}`);
@@ -177,6 +178,7 @@
 	<ConfirmDialog bind:open={removing} title="Delete {name}?" keep="Cancel" onconfirm={remove}>
 		What PXEChamp knows about it is deleted. When it boots from the network again, it is back as a new machine.
 	</ConfirmDialog>
+	<ZeroTouch bind:open={installing} machines={[c]} ondone={act} />
 	<BackLink href="/">Machines</BackLink>
 
 	<Card.Root>
@@ -184,9 +186,18 @@
 			<Card.Title class="min-w-0">
 				<EditText id="name {c.mac}" label="Name" value={c.name} empty={clientName({ ...c, name: '' })} max={64} save={(name) => put({ name })} class="text-xl leading-snug font-medium md:text-xl" />
 			</Card.Title>
-			<Card.Action>
+			<Card.Action class="flex items-center gap-1">
+				<Button variant="outline" size="sm" class="phone:h-11" onclick={() => (installing = true)}>Install</Button>
 				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete {name}" title="Delete" onclick={() => (removing = true)}><TrashIcon /></Button>
 			</Card.Action>
+			{#if c.plan}
+				<Card.Description>
+					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
+					<Button variant="link" size="sm" class="phone:h-11 h-auto px-0 underline" onclick={() => run(() => setNextBoot(c.mac, null), `${name} installs nothing`)}>Take back</Button>
+				</Card.Description>
+			{:else if c.stopped}
+				<Card.Description class="text-destructive break-words">Did not install itself: {c.stopped}.</Card.Description>
+			{/if}
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
 			{#if scriptsFailed}<Card.Description><a href="#history" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsState}</a></Card.Description>{/if}

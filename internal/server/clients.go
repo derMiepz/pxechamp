@@ -72,6 +72,11 @@ type client struct {
 	ahead  chan []byte // gets that picture, painted before the machine asks for it (paintAhead)
 
 	needsKey bool // Secure Boot is on there and our key is not enrolled
+
+	plan    *plan     // it may install itself, once (zerotouch.go)
+	stopped string    // why it did not
+	said    machineID // what its firmware told the menu last
+	menuAt  time.Time // when that was
 }
 
 // clients holds the machines in memory. To spare an SD card, the database gets those that changed in batches
@@ -142,8 +147,12 @@ func (cs *clients) flush(macs ...string) error {
 			pass, _ = json.Marshal(c.pass)
 		}
 		more, _ := json.Marshal(c.profile)
+		next := c.Next
+		if c.plan != nil { // a restart forgets both
+			next = ""
+		}
 		if _, err := tx.Exec(`INSERT OR REPLACE INTO clients (mac, hostname, ip, arch, model, serial, last_seen, next, last_entry, last_at, last_result, last_reason, hwtest, pass, profile)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.MAC, c.Hostname, c.IP, c.Arch, c.Model, c.Serial, c.LastSeen, c.Next, c.LastEntry, c.LastAt, c.LastResult, c.LastReason, string(test), string(pass), string(more)); err != nil {
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.MAC, c.Hostname, c.IP, c.Arch, c.Model, c.Serial, c.LastSeen, next, c.LastEntry, c.LastAt, c.LastResult, c.LastReason, string(test), string(pass), string(more)); err != nil {
 			return err
 		}
 	}
@@ -361,7 +370,10 @@ func (cs *clients) installed(mac string, os installedOS, late bool) {
 	defer cs.mu.Unlock()
 	if c := cs.byMAC[mac]; c != nil {
 		os.At = time.Now().Unix()
-		c.Installed = &os
+		c.Installed, c.stopped = &os, ""
+		if c.plan != nil {
+			cs.stopPlan(c, "somebody has installed it meanwhile")
+		}
 		if c.quickInstall() { // Windows has started from its disk since then
 			c.LastResult, c.LastReason = "installed", ""
 			if late {
@@ -486,8 +498,8 @@ func (app *webApp) handleNext(w http.ResponseWriter, r *http.Request) {
 	arch := map[string]string{"pcbios": "bios", "efi": "efi"}[q.Get("platform")]
 	if !q.Has("now") {
 		app.installs.restarted(parseMAC(q.Get("mac")))
+		app.clients.sawMachine(q.Get("mac"), q.Get("smbios"))
 	}
-	app.clients.sawMachine(q.Get("mac"), q.Get("smbios"))
 	w.Header().Set("Cache-Control", "no-store")
 	io.WriteString(w, "#!ipxe\n")
 	if id := app.startID(app.takeNext(q.Get("mac"), arch, remoteIP(r), q.Has("now"), q.Get("secure") == "signed")); id == waitMenu {
@@ -506,12 +518,14 @@ func (app *webApp) handleNext(w http.ResponseWriter, r *http.Request) {
 // sawMachine notes the model of a machine. A foreign iPXE may not tell it: then the known one stays.
 func (cs *clients) sawMachine(mac, smbios string) {
 	model, serial, id := readMachine(smbios)
-	if model == "" && serial == "" {
-		return
-	}
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
-	if c := cs.seen(mac, ""); c != nil {
+	c := cs.seen(mac, "")
+	if c == nil {
+		return
+	}
+	c.said, c.menuAt = machineID{model, serial, id}, time.Now()
+	if model != "" || serial != "" {
 		cs.identify(c, id)
 		c.Model, c.Serial = model, serial
 	}
@@ -523,7 +537,11 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	c := cs.seen(mac, arch)
-	if c == nil || now && c.Next == "" {
+	if c == nil {
+		return ""
+	}
+	cs.checkPlan(c)
+	if now && c.Next == "" {
 		return ""
 	}
 	c.IP, c.loading, c.failed = ip, nil, false
@@ -563,6 +581,13 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 		*c = old
 		return ""
 	}
+	if c.plan != nil {
+		if t.problem != "" {
+			c.plan, c.stopped = nil, t.image()+" "+t.problem
+		} else {
+			c.plan.boot = c.LastAt
+		}
+	}
 	slog.Info("next boot", "mac", c.MAC, "name", cmp.Or(c.Name, c.Hostname), "image", id, "skipped", t.problem)
 	if t.problem != "" {
 		cs.note(c, "MENU", "Next boot skipped: "+t.label+" "+t.problem, true)
@@ -583,6 +608,9 @@ func (app *webApp) handlePicked(w http.ResponseWriter, r *http.Request) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	if c := cs.seen(r.URL.Query().Get("mac"), ""); c != nil {
+		if c.plan != nil {
+			cs.stopPlan(c, "somebody has started something else there")
+		}
 		c.IP = remoteIP(r)
 		cs.uses(c, c.IP)
 		cs.note(c, "MENU", "Menu choice: "+t.label, false)
@@ -647,6 +675,8 @@ type clientJSON struct {
 	MACs     []string    `json:"macs"` // of its other network cards
 	Off      bool        `json:"off"`  // most likely
 	Wake     *wakeJSON   `json:"wake,omitempty"`
+	Plan     *planJSON   `json:"plan,omitempty"`    // it installs itself at its next boot
+	Stopped  string      `json:"stopped,omitempty"` // why it did not
 }
 
 // awaitJSON: what the machine booted last shows its screen, or will. Since is when it began to be away.
@@ -686,7 +716,8 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 	cs.findMakers()
 	list := []clientJSON{}
 	for _, c := range cs.byMAC {
-		j := clientJSON{c.MAC, c.Hostname, c.IP, c.Arch, *c.maker, c.Model, c.Serial, unixTime(c.LastSeen), nil, nil, app.consoles.menu(c.MAC), c.needsKey, app.installs.now(c.MAC), c.hwTest.shown(), nil, c.found, c.Name, c.Notes, append([]string{}, c.MACs...), false, nil}
+		cs.expirePlan(c)
+		j := clientJSON{c.MAC, c.Hostname, c.IP, c.Arch, *c.maker, c.Model, c.Serial, unixTime(c.LastSeen), nil, nil, app.consoles.menu(c.MAC), c.needsKey, app.installs.now(c.MAC), c.hwTest.shown(), nil, c.found, c.Name, c.Notes, append([]string{}, c.MACs...), false, nil, c.plan.shown(), c.stopped}
 		if p := c.pass; p != nil && !c.failed && (p.Sent || c.LastResult == "loading") {
 			since := c.since.Unix()
 			if c.since.IsZero() { // PXEChamp was restarted
@@ -754,7 +785,7 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 	}
 	old := *c
 	if req.Next != nil {
-		c.Next = *req.Next
+		c.Next, c.plan, c.stopped = *req.Next, nil, ""
 	}
 	if req.Name != nil {
 		c.Name = plainText(*req.Name, 64)
@@ -813,6 +844,9 @@ func (cs *clients) takeBackIf(why func(id string) string) {
 			continue
 		}
 		if text := why(id); text != "" {
+			if c.plan != nil {
+				c.plan, c.stopped = nil, text
+			}
 			c.Next = ""
 			cs.note(c, "MENU", "Next boot taken back: "+text, false)
 			macs = append(macs, c.MAC)

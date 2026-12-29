@@ -171,7 +171,7 @@
 	const linked = $derived(page.url.hash === '#quick-install');
 
 	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));
-	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
+	const steps = { waiting: 'overview', auto: 'run', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
 	$effect(() => {
 		step = shown === 'starting' && late ? 'late' : shown === 'none' && status ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
 	});

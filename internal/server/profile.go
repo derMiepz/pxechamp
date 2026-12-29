@@ -20,6 +20,7 @@ type profile struct {
 	Boots     []bootedImage `json:",omitempty"` // before the last one, the newest first
 	Installed *installedOS  `json:",omitempty"` // by Quick install
 	Hardware  *hardware     `json:",omitempty"`
+	Disks     *knownDisks   `json:",omitempty"`
 	Tests     []*hwTest     `json:",omitempty"` // before the last one (client.hwTest), the newest first
 }
 
@@ -117,6 +118,9 @@ func (cs *clients) find(mac string) *client {
 // that asks for the MAC of this boot finds it. A card that moved to another machine takes no history along.
 func (cs *clients) identify(c *client, id string) {
 	if c.ID != "" && c.ID != id {
+		if c.plan != nil {
+			cs.stopPlan(c, "another machine has its MAC address now")
+		}
 		if n := len(c.MACs); n > 0 { // the machine from before stays, with its other card
 			old := *c
 			old.MAC, old.MACs, old.maker, old.pass, old.log = c.MACs[n-1], c.MACs[:n-1], nil, nil, nil
@@ -126,7 +130,7 @@ func (cs *clients) identify(c *client, id string) {
 				cs.changed(old.MAC)
 			}
 			cs.moveLogs(c.MAC, old.MAC, c.logAt)
-			c.Next, c.Name, c.Notes = "", "", ""
+			c.Next, c.Name, c.Notes, c.stopped = "", "", "", ""
 		} else {
 			cs.moveLogs(c.MAC, "", c.logAt)
 		}
@@ -162,6 +166,12 @@ func (cs *clients) absorb(c, o *client) {
 	}
 	c.MACs = slices.DeleteFunc(macs, func(m string) bool { return m == c.MAC })
 	c.MACs = c.MACs[max(len(c.MACs)-maxMACs, 0):]
+	for _, m := range []*client{c, o} {
+		if m.plan != nil { // whose it is, is not certain any more
+			cs.stopPlan(m, "the machine booted from another network card")
+		}
+	}
+	c.stopped = cmp.Or(c.stopped, o.stopped)
 	c.Hostname, c.Next = cmp.Or(c.Hostname, o.Hostname), cmp.Or(c.Next, o.Next)
 	if o.LastAt > c.LastAt {
 		c.LastEntry, c.LastAt, c.LastResult, c.LastReason = o.LastEntry, o.LastAt, o.LastResult, o.LastReason

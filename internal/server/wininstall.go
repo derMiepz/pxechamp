@@ -71,6 +71,15 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if e == nil {
 		return errors.New("this machine has not started Windows Unattended")
 	}
+	if err := app.winSystems(e, o); err != nil {
+		return err
+	}
+	o.MAC, o.Windows.uefi, o.Windows.url = mac, r.PostFormValue("firmware") == "uefi", app.net.Load().base
+	return nil
+}
+
+// winSystems offers the editions of a Windows.
+func (app *webApp) winSystems(e *Entry, o *installOffer) error {
 	m, err := app.share.medium(e.shareName(app.about.Data))
 	if err != nil {
 		return err
@@ -79,8 +88,8 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if err != nil {
 		return err
 	}
-	win := &winInstall{uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
-	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
+	win := &winInstall{}
+	o.Windows, o.Image, o.Systems = win, "", nil
 	for _, i := range w.Images {
 		if i.Type != "Client" && !strings.HasPrefix(i.Type, "Server") {
 			continue

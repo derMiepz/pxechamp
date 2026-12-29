@@ -34,6 +34,13 @@ read_hardware() {
 		path=$sys/class/block/$disk
 		echo "disk $disk: $(awk '{b = $1 * 512 / 1e9; if (b >= 1000) printf "%.1f TB", b / 1000; else if (b >= 1) printf "%.0f GB", b; else printf "%.0f MB", b * 1000}' "$path/size")" \
 			"$(cat "$path/device/model")$([ "$(cat "$path/queue/rotational")" != 1 ] || echo ", hard disk")"
+		# the same as disks in install.sh, to find it again
+		serial=$({ lsblk -dno SERIAL "/dev/$disk"; cat "$path/serial"; tail -c +5 "$path/device/vpd_pg80"; } | tr -cd '\n\040-\173\175\176' | awk 'NF {print; exit}')
+		echo "diskid $disk|$(awk '{printf "%.0f", $1 * 512}' "$path/size")|$(lsblk -dno MODEL,TRAN "/dev/$disk" | tr '\n|' '  ')|$serial"
+		lsblk -nrpo NAME,SIZE "/dev/$disk" | while read -r p size; do
+			type=$(blkid -p -o value -s TYPE "$p") label=$(blkid -p -o value -s LABEL "$p")
+			[ "$p$type" = "/dev/$disk" ] || echo "diskhas ${p#/dev/} $size $type $label"
+		done | head -n 20
 	done
 	pci=$(lspci | sed -E 's/ \(rev [0-9a-f]+\)$//; s/^0000://')
 	[ -z "$pci" ] || echo "$pci" | grep -E '^[^ ]+ (VGA compatible|3D|Display) controller: ' | sed 's/^[^ ]* [^:]*: /graphics /' | grep . || echo graphics
