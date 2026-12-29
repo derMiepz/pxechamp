@@ -1,7 +1,5 @@
 # pxechamp stop
 
-Stop the server.
-
 ## Usage
 
 ```text

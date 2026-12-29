@@ -1,7 +1,5 @@
 # pxechamp update
 
-Update entries once.
-
 ## Usage
 
 ```text

@@ -1,7 +1,5 @@
 # pxechamp serve
 
-Serve the machines and the web UI until stopped.
-
 ## Usage
 
 ```text
@@ -34,4 +32,4 @@ To have it start by itself, install the package.
 The first time, open the link from the log to set the password of the [web UI](web.md).
 
 Installed from a package it runs by itself. Its options are in
-`/etc/default/pxechamp`, its log shows `sudo journalctl -u pxechamp`.
+`/etc/default/pxechamp`. To read the log: `sudo journalctl -u pxechamp`.

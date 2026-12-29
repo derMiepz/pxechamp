@@ -1,7 +1,5 @@
 # pxechamp help
 
-Show the overview, or the whole guide.
-
 ## Usage
 
 ```text

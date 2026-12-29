@@ -1,7 +1,5 @@
 # pxechamp passwd
 
-Set the admin password of the web UI.
-
 ## Usage
 
 ```text
