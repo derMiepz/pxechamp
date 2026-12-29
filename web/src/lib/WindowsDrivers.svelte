@@ -3,8 +3,9 @@
 	import { api } from '#lib/api.js';
 	import { data, run } from '#lib/store.svelte.js';
 	import { bytes } from '#lib/format.js';
-	import { addFiles, addFolder, cancelUpload, drivers, loadDrivers, uploads } from '#lib/drivers.svelte.js';
+	import { addDropped, addFiles, addFolder, cancelUpload, drivers, loadDrivers, uploads } from '#lib/drivers.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+	import FileDrop from '#lib/FileDrop.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import UploadRow from '#lib/UploadRow.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -83,6 +84,7 @@
 {/snippet}
 
 {#if data.loaded && drivers.packs}
+	<FileDrop text="Drop the drivers here" onfiles={addDropped} dialogs={false} />
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Drivers</Card.Title>
@@ -101,7 +103,7 @@
 					{#each yours.filter((p) => !uploads.some((u) => u.name === p.name)) as p (p.name)}{@render row(p)}{/each}
 				</Item.Group>
 			{:else}
-				<p class="text-muted-foreground text-sm">Add a .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
+				<p class="text-muted-foreground text-sm">Add or drop a .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
 			{/if}
 			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}

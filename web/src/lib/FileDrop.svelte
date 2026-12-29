@@ -1,9 +1,10 @@
 <script>
 	// Files dropped anywhere on the page. text: what stands over it meanwhile
 	// onfiles(files, entries): entries as the browser has them for folders
-	let { text, onfiles } = $props();
+	// dialogs = false: what is dropped on a dialog is for the dialog
+	let { text, onfiles, dialogs = true } = $props();
 	let over = $state(0); // the leave of one element comes after the enter of the next
-	const hasFiles = (ev) => ev.dataTransfer?.types.includes('Files');
+	const hasFiles = (ev) => ev.dataTransfer?.types.includes('Files') && (dialogs || !ev.target.closest?.('[role=dialog]'));
 	function drop(ev) {
 		if (!hasFiles(ev)) return;
 		ev.preventDefault();

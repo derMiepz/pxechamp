@@ -1,4 +1,5 @@
 // The drivers for Windows, for their page.
+import { toast } from 'svelte-sonner';
 import { api } from '#lib/api.js';
 import { uploader } from '#lib/uploads.svelte.js';
 
@@ -48,4 +49,28 @@ export function addFiles(files) {
 // from the picker for a folder
 export function addFolder(files) {
 	if (files.length) add([folder(files[0].webkitRelativePath.split('/')[0], files.map((f) => [f.webkitRelativePath.split('/').slice(1).join('/'), f]))]);
+}
+
+// what somebody drops: files, and folders with all that is in them
+export async function addDropped(files, entries) {
+	addFiles(files.filter((_, i) => !entries[i]?.isDirectory));
+	for (const entry of entries.filter((e) => e?.isDirectory)) {
+		try {
+			const found = await filesIn(entry);
+			if (found.length) add([folder(entry.name, found)]);
+			else toast.error(`${entry.name} is empty`);
+		} catch {
+			toast.error(`${entry.name} can't be read`);
+		}
+	}
+}
+async function filesIn(dir, path = '') {
+	const reader = dir.createReader(), found = [];
+	for (let part; (part = await new Promise((ok, fail) => reader.readEntries(ok, fail))).length; ) { // at most 100 at once
+		for (const e of part) {
+			if (e.isDirectory) found.push(...(await filesIn(e, `${path}${e.name}/`)));
+			else found.push([path + e.name, await new Promise((ok, fail) => e.file(ok, fail))]);
+		}
+	}
+	return found;
 }
