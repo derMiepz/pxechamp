@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"io/fs"
@@ -132,6 +133,22 @@ func TestPackDrivers(t *testing.T) {
 	}
 	if err != nil || len(got) != 4 || got[`1\net.sys`] != "a" || got[`2\net.sys`] != "b" || got[`1\NET.INF`] != utf16 {
 		t.Errorf("packed %v, %v", got, err)
+	}
+}
+
+// TestOldWindowsDrivers: a setup before 24H2 knows no /InstallDrivers, its answer file names what is in drivers.cab.
+func TestOldWindowsDrivers(t *testing.T) {
+	const paths = `<Path>X:\drivers</Path>`
+	for build, old := range map[int]bool{19045: true, 20348: true, 26100: false, 0: false} {
+		files, err := cab.Files(packDrivers(t.TempDir(), build))
+		if err != nil || (len(files) == 1 && files[0].Name == "drivers.xml" && strings.Contains(string(files[0].Data), paths)) != old {
+			t.Errorf("%d: %d files, %v", build, len(files), err)
+		}
+		a := &installAnswers{Keymap: "us", Timezone: "UTC", Disk: "Disk 0"}
+		s, err := a.answerFile(&winInstall{old: oldWindows(build)}, "")
+		if err != nil || strings.Contains(s, paths) != old || xml.Unmarshal([]byte(s), new(struct{})) != nil {
+			t.Errorf("%d: %v\n%s", build, err, s)
+		}
 	}
 }
 

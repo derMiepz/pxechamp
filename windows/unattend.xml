@@ -44,6 +44,15 @@
 			</UserData>
 		</component>
 	</settings>
+{{- if .Drivers}}
+	<settings pass="offlineServicing">
+		<component name="Microsoft-Windows-PnpCustomizationsNonWinPE" {{template "attributes"}}>
+			<DriverPaths>
+				<PathAndCredentials wcm:action="add" wcm:keyValue="1"><Path>X:\drivers</Path></PathAndCredentials>
+			</DriverPaths>
+		</component>
+	</settings>
+{{- end}}
 	<settings pass="specialize">
 		<component name="Microsoft-Windows-Shell-Setup" {{template "attributes"}}>
 			<ComputerName>{{x .Hostname}}</ComputerName>

@@ -88,7 +88,7 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Drivers</Card.Title>
-			<Card.Description>For all Windows images and ISOs. Of several drivers for one card, each Windows gets the one made for it. Before Windows 11 24H2 and Server 2025 only drivers of network cards work, and only during the setup.</Card.Description>
+			<Card.Description>For all Windows images and ISOs. Of several drivers for one card, each Windows gets the one made for it. Before Windows 11 24H2 and Server 2025 only drivers of network cards and disks work.</Card.Description>
 			<Card.Action class="flex gap-2">
 				<Button variant="outline" class="max-sm:hidden" onclick={() => folderInput.click()}><FolderIcon /> Add folder</Button>
 				<Button class="max-sm:h-11" onclick={() => input.click()}><PlusIcon /> Add files</Button>

@@ -131,7 +131,7 @@ func TestWindowsISOShare(t *testing.T) {
 			t.Errorf("%s: old is %v", version, got)
 		}
 	}
-	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, `\\127.0.0.1\`+e.shareName("")+"\\setup.exe\r\n") {
+	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, `\\127.0.0.1\`+e.shareName("")+"\\setup.exe, /unattend:X:\\drivers\\drivers.xml\r\n") {
 		t.Errorf("setup of Windows 10, which knows no /InstallDrivers: %s", ini)
 	}
 

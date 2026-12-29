@@ -21,7 +21,7 @@ import (
 
 // Drivers that Windows does not have, in DATA/drivers: folders of the user, and in microsoft/ what
 // PXEChamp downloads from the Update Catalog of Microsoft. WinPE gets those of network cards and disks in
-// drivers.cab, as it has no network before, and setup.exe all of them from the share.
+// drivers.cab, as it has no network before, and setup.exe all of them from the share, an older one those of the cabinet.
 // Each Windows gets only the ones made for it.
 const (
 	driversDir = "drivers"
@@ -265,6 +265,9 @@ func packDrivers(data string, build int) []byte {
 			}
 			files = append(files, cab.File{Name: fmt.Sprintf(`%d\%s`, i+1, strings.ReplaceAll(name, "/", `\`)), Data: b})
 		}
+	}
+	if oldWindows(build) { // its setup.exe knows no /InstallDrivers, but this file
+		files = append(files, cab.File{Name: "drivers.xml", Data: embedded("windows/drivers.xml")})
 	}
 	return cab.Pack(files)
 }

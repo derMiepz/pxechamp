@@ -367,7 +367,7 @@ func (w windowsFS) Open(name string) (fs.File, error) {
 		b.Write(packDrivers(w.app.about.Data, w.build))
 	case "winpeshl.ini", "pxechamp.cmd":
 		var text strings.Builder
-		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "Page": w.app.webURL(), "Drivers": !oldWindows(w.build) && len(pickDrivers(w.app.about.Data, w.build)) > 0, "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
+		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "Page": w.app.webURL(), "Drivers": len(pickDrivers(w.app.about.Data, w.build)) > 0, "Old": oldWindows(w.build), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
 			"Port": settingOr(w.app.db, "windows_port", "445"), "Password": w.app.share.password}); err != nil {
 			return nil, err
 		}
