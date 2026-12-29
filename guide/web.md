@@ -1,6 +1,6 @@
 # Web UI
 
-The first time, open the link from the log and set a password. The log shows `docker logs pxechamp` or
+The first time, open the link from the log and set a password. To read the log: `docker logs pxechamp` or
 `sudo journalctl -u pxechamp`.
 
 After that the web UI is at `http://SERVER:7930/`.
