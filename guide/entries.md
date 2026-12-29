@@ -57,10 +57,8 @@ the first FAT or Windows partition it finds.
 
 ## Hardware test
 
-Tests CPU and RAM under full load and reads the health of the disks. Your disks stay as they are. At the end it says PASS or
-FAIL. If the machine freezes or restarts, it has failed. The page of the machine shows the last 5 under **Hardware tests**.
-
-Run it again with `hwtest 60`, for 60 minutes. Memtest86+ tests the RAM more thoroughly.
+Does the hardware scan, then tests CPU and RAM under full load and checks the disks. Nothing on them is changed. If the machine
+freezes or restarts, it has failed. Memtest86+ tests the RAM more thoroughly.
 
 ## Options
 
