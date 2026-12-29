@@ -11,6 +11,8 @@ Forgot your password? Run `sudo pxechamp passwd`.
 
 Click **Add image** and pick what you want in the boot menu. PXEChamp downloads it and looks for updates every day.
 
+A yellow triangle means that something went wrong. Point at it to see what. After a failed update the old version stays.
+
 ## API
 
 Under **Docs**, **Tokens** you make a token for scripts. Without HTTPS it is sent unencrypted. A new password does not end tokens, delete them there.

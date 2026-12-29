@@ -8,18 +8,21 @@
 | Ubuntu Server | 3 GB | 24.04: 4.5 GB |
 | Ubuntu Desktop, Manjaro, Proxmox, TrueNAS, Tails | 8 GB | |
 | Linux Mint, Bazzite | 5 GB | |
-| KDE neon, EndeavourOS, Void Linux | 6 GB | |
+| KDE neon, EndeavourOS | 6 GB | |
+| Void Linux | 6 GB | install with `sudo void-installer` |
 | Artix Linux | 6 GB | only with UEFI |
 | Fedora, AlmaLinux, Rocky Linux, Oracle Linux | 4 GB | |
 | openSUSE Leap | 4 GB | a CPU from about 2009 |
 | Gentoo, SystemRescue, [Windows](windows.md) | 4 GB | |
-| openSUSE Tumbleweed, NixOS, OpenBSD, Kali Linux, GParted Live, Grml, [Quick install](quick-install.md) | 2 GB | |
+| openSUSE Tumbleweed, OpenBSD, Kali Linux, GParted Live, Grml, [Quick install](quick-install.md) | 2 GB | |
+| NixOS | 2 GB | install with `nixos-install` |
 | FreeBSD | 2 GB | do not pick the disk `md0` |
-| Slackware | 2 GB | in `setup`, pick an FTP/HTTP server like `mirrors.slackware.com` |
+| Slackware | 2 GB | make partitions with `cgdisk`, install with `setup` from an FTP/HTTP server like `mirrors.slackware.com` |
 | Home Assistant OS | 2 GB | only UEFI, Secure Boot off. Asks only for the disk, then open `http://homeassistant.local` |
-| Arch Linux, OPNsense | 3 GB | |
+| Arch Linux | 3 GB | install with `archinstall` |
+| OPNsense | 3 GB | |
 | Rescuezilla | 2.5 GB | |
-| Alpine Linux | 1 GB | |
+| Alpine Linux | 1 GB | install with `setup-alpine` |
 | Nobara | 12 GB | |
 | Omarchy | 10 GB | |
 | Parrot Security | 10 GB, better 12 | |
