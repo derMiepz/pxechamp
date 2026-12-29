@@ -14,8 +14,8 @@ Did you install a system? Check the boot order again, installers like to put the
 ## Virtual machines
 
 - UEFI: add a random number device, or it will not boot from the network. In Proxmox: Hardware, Add, VirtIO RNG.
-- Put the network first: `qm set VMID --boot 'order=net0;scsi0'`.
-- For images that need Secure Boot off, untick "Pre-Enroll keys" when you add the EFI disk.
+- Put the network first in the boot order. In Proxmox, for example: `qm set VMID --boot 'order=net0;scsi0'`.
+- Some images need Secure Boot off. In Proxmox: untick "Pre-Enroll keys" when you add the EFI disk.
 - Kernel panic at the start? Set the CPU type to `host`.
 
 ## No menu
