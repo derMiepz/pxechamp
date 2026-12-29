@@ -20,6 +20,7 @@ const (
 	answersURL = "http://10.99.0.2:7930/files/night/answers"
 	proxyURL   = "http://10.99.0.1:3128"
 	nightPass  = "night-night-42"
+	debianArgs = "auto=true priority=critical hostname=night domain=test netcfg/no_default_route=true netcfg/get_nameservers=10.99.0.1 url="
 	// for the installers that run commands in the new system; %s is the key
 	letIn = "mkdir -p /root/.ssh; echo '%s' >/root/.ssh/authorized_keys; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys; touch /etc/night"
 )
@@ -31,8 +32,10 @@ func answersFor(image, key string) (a answers, ok bool) {
 	case "fedora", "almalinux", "rockylinux":
 		return answers{args: "inst.ks=" + answersURL, file: kickstart(image, in)}, true
 	case "debian":
-		return answers{args: "auto=true priority=critical hostname=night domain=test netcfg/no_default_route=true netcfg/get_nameservers=10.99.0.1 url=" + answersURL,
-			file: preseed(in)}, true
+		return answers{args: debianArgs + answersURL, file: preseed(in)}, true
+	case "kali": // as Debian, from its own mirrors. SSH is off there at first
+		file := regexp.MustCompile(`(?m)^d-i mirror/(country|http/hostname|http/directory) .*\n`).ReplaceAllString(preseed(in+"; systemctl enable ssh"), "")
+		return answers{args: debianArgs + answersURL, file: strings.Replace(file, "multiselect standard, ssh-server", "multiselect\nd-i pkgsel/include string openssh-server\nd-i passwd/root-login boolean true", 1)}, true
 	case "ubuntu":
 		return answers{args: "autoinstall cloud-config-url=" + answersURL, file: autoinstall(key)}, true
 	case "opensuse":
