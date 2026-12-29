@@ -43,7 +43,7 @@ set own ?own=1
 {{.TextColours}}
 console --x 1024 --y 768 && goto graphics ||
 iseq ${version:hex} {{.Version}} && goto start ||
-iseq ${platform} efi && chain tftp://{{.IP}}/snponly.efi || chain tftp://{{.IP}}/undionly.kpxe
+iseq ${platform} efi && chain tftp://{{.IP}}/snponly.efi || chain tftp://{{.IP}}/undionly.kpxe && iseq ${platform} pcbios && goto ended ||
 
 :graphics
 {{.GraphicsColours}}
@@ -100,6 +100,13 @@ clear mark ||
 isset ${adv} && goto /page/${target} ||
 chain --autofree --timeout 10000 ${server}/client/picked?mac=${netX/mac}&entry=${target} ||
 goto ${target} || goto local
+
+# only the iPXE of a network card with BIOS comes here, when ours has ended. Ours has stopped the card, and an
+# exit from here makes the other iPXE hang (it goes on with a card that is gone): so this starts the disk
+:ended
+sanboot --no-describe --drive 0x80 || sanboot --no-describe --drive 0x81 ||
+echo No disk to start from.
+exit 1
 {{range .Sections}}
 {{.}}{{end}}
 :failed

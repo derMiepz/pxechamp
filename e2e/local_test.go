@@ -5,8 +5,10 @@ package e2e
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -44,6 +46,51 @@ func TestLocalBoot(t *testing.T) {
 			})
 		}
 	})
+}
+
+// TestLocalBootCard: with BIOS, the iPXE of a network card without the command console, like that of QEMU itself and
+// of Fedora, loads ours. When ours ends the disk has to boot: after the countdown, and after an image that did not
+// start. The card of Debian shows our menu itself; PXECHAMP_E2E_ROM is the file of another one for e1000e.
+func TestLocalBootCard(t *testing.T) {
+	n := newTestnet(t)
+	data := n.path("data")
+	t.Cleanup(func() { sudo(t, "rm", "-rf", data) })
+	brokenPlugin(t, data)
+	logs, api := n.loggedIn(build(t, n.dir), data)
+	api(t, "PUT", "/entries/broken", `{"enabled":true}`)
+	if err := os.WriteFile(n.path("mbr"), mbr(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	nic := "e1000e"
+	if rom := os.Getenv("PXECHAMP_E2E_ROM"); rom != "" {
+		nic += ",romfile=" + rom
+	}
+	ours := func(l string) bool { return strings.Contains(l, "msg=tftp file=undionly.kpxe ") }
+	for _, first := range []string{"countdown", "failed"} {
+		t.Run(first, func(t *testing.T) {
+			out, sent := n.path(first+".debug"), logs.count(ours)
+			vm, ip := n.clientHW(t, false, 512, nic,
+				"-drive", "if=none,id=disk,format=raw,readonly=on,file="+n.path("mbr"), "-device", "virtio-blk-pci,drive=disk,bootindex=2",
+				"-debugcon", "file:"+out, "-global", "isa-debugcon.iobase=0xe9")
+			logs.wait(t, "menu", 120*time.Second, fetched(ip, "/client/next", "200"))
+			if logs.count(ours) == sent {
+				t.Skip("the iPXE of this card shows our menu itself")
+			}
+			if first == "failed" {
+				api(t, "PUT", fmt.Sprintf("/v1/machines/52:54:00:99:00:%02x", macs.Load()), `{"next":"broken"}`)
+				n.monitor(t, vm, "system_reset")
+				logs.wait(t, "failed", 120*time.Second, fetched(ip, "/client/failed", "200"))
+				time.Sleep(2 * time.Second)
+				n.sendkeys(t, vm, "ret") // back to the menu
+			}
+			for start := time.Now(); time.Since(start) < 60*time.Second; time.Sleep(time.Second) {
+				if b, _ := os.ReadFile(out); string(b) == "disk" {
+					return
+				}
+			}
+			t.Errorf("the disk did not boot: %s", n.screendump(t, vm, vm))
+		})
+	}
 }
 
 // say is x86 code that writes "disk" to port 0xe9 and halts; it runs in 16 and 64 bit mode.
