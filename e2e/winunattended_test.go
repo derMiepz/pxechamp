@@ -105,8 +105,9 @@ func TestWindowsUnattended(t *testing.T) {
 	}
 }
 
-// oldCPU is one of 2012, which Windows 11 does not support but can run on.
-const oldCPU = "IvyBridge,vendor=GenuineIntel"
+// oldCPU says that it is an AMD FX of 2012, which Windows 11 does not support. For a host with an AMD CPU: WinPE hangs when the
+// maker is another one.
+const oldCPU = "host,family=21,model=2,stepping=0"
 
 // noTPM turns on the switch for PCs without TPM 2.0.
 func (n *testnet) noTPM(t *testing.T) {
