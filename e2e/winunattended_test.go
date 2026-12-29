@@ -23,6 +23,8 @@ func TestWindowsUnattended(t *testing.T) {
 		{"win11", win11, "Windows 11 Pro", "champ", true, true},
 		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
 		{"win10", win10, "Windows 10 Pro", "champ", true, false},
+		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false},
+		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false},
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -32,12 +34,15 @@ func TestWindowsUnattended(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			hardware, disk := n.sataDisk, "disk.img"
-			if c.version == win11 {
+			hardware, disk, cpu := n.sataDisk, "disk.img", "host"
+			if c.name == "win11-old-pc" {
+				cpu = oldCPU
+				n.noTPM(t)
+			} else if strings.HasPrefix(c.version, win11) {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
 			id, _, _ := strings.Cut(c.version, "/")
-			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, hardware(t)...)...)
+			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", cpu, "-smp", "4"}, hardware(t)...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
 			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`/unattended"}`)
@@ -86,6 +91,26 @@ func TestWindowsUnattended(t *testing.T) {
 				t.Error("the password is still on the disk")
 			}
 		})
+	}
+}
+
+// oldCPU is one of 2012, which Windows 11 does not support but can run on.
+const oldCPU = "IvyBridge,vendor=GenuineIntel"
+
+// noTPM turns on the switch for PCs without TPM 2.0.
+func (n *testnet) noTPM(t *testing.T) {
+	n.api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`)
+}
+
+// TestWindows11OldPC: without the switch, the setup stops on a PC without TPM 2.0 and Secure Boot and with an old CPU. That it
+// installs with it is win11-old-pc of TestWindowsUnattended.
+func TestWindows11OldPC(t *testing.T) {
+	n, logs := newWindows(t, win11)
+	vm, _ := n.windowsSetup(t, logs, win11, true, append(n.sataDisk(t), "-cpu", oldCPU)...)
+	n.toImages(t, vm, "tab", "ret")
+	n.click(t, vm, "5-stopped", "alt-n") // look at it: "This PC doesn't currently meet Windows 11 system requirements"
+	if listShown(n.screendump(t, vm, vm)) == nil {
+		t.Error("the list of images is still there")
 	}
 }
 

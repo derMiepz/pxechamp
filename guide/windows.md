@@ -11,6 +11,8 @@ Two languages at the same time, another edition or Windows? Drop its [ISO](custo
 and newer, for 64 bits.
 
 - Windows 10 and 11: pick "I don't have a product key", then **Pro**.
+- Windows 11 on a PC without TPM 2.0: turn on the switch on the page **Images**, **Windows**. Microsoft does not support it, and
+  such a PC may not get all updates.
 - The machine restarts during the setup. Do not touch the boot menu then, it goes on by itself.
 
 ## Windows Unattended

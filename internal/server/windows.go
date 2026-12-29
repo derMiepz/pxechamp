@@ -270,6 +270,12 @@ func (s *winShare) problem() error {
 	return s.err
 }
 
+// isWindows11 tells whether the Windows entry e is a Windows 11: its setup checks the PC.
+func (e *Entry) isWindows11() bool {
+	const id = "windows-11-pro"
+	return e.ID == id || e.iso != nil && e.iso.info.Same == id
+}
+
 // oldWindows tells whether the Windows entry e is one before win24H2.
 func (app *webApp) oldWindows(e *Entry) bool {
 	if e.iso != nil {
@@ -348,6 +354,7 @@ type windowsFS struct {
 	app *webApp
 	id  string
 	old bool // before 24H2
+	w11 bool // Windows 11
 }
 
 func (w windowsFS) Open(name string) (fs.File, error) {
@@ -360,7 +367,7 @@ func (w windowsFS) Open(name string) (fs.File, error) {
 		b.Write(packDrivers(w.app.about.Data))
 	case "winpeshl.ini", "pxechamp.cmd":
 		var text strings.Builder
-		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "Page": w.app.webURL(), "Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
+		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "NoTPM": w.w11 && noTPM(w.app.db), "Page": w.app.webURL(), "Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
 			"Port": settingOr(w.app.db, "windows_port", "445"), "Password": w.app.share.password}); err != nil {
 			return nil, err
 		}

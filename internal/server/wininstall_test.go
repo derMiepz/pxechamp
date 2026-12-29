@@ -174,6 +174,25 @@ func TestWindowsLanguage(t *testing.T) {
 	}
 }
 
+// The switch for PCs without TPM 2.0 is off by itself, and only for Windows 11.
+func TestWindowsNoTPM(t *testing.T) {
+	ts := newTestApp(t)
+	script := func(w11 bool) string {
+		b, _ := io.ReadAll(must(windowsFS{app: ts.app, w11: w11}.Open("pxechamp.cmd")))
+		return string(b)
+	}
+	if strings.Contains(script(true), "LabConfig") {
+		t.Error("it is on")
+	}
+	ts.want(t, ts.loggedIn(t), "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`, 204, "")
+	if !strings.Contains(script(true), "\r\nfor %%i in (TPM SecureBoot CPU) do reg add HKLM\\SYSTEM\\Setup\\LabConfig /v Bypass%%iCheck /t REG_DWORD /d 1 /f >nul\r\n") || strings.Contains(script(false), "LabConfig") {
+		t.Errorf("pxechamp.cmd: %s", script(true))
+	}
+	if !ts.app.upd.entry("windows-11-pro").isWindows11() || ts.app.upd.entry(server2025).isWindows11() {
+		t.Error("isWindows11")
+	}
+}
+
 func must(f fs.File, err error) fs.File {
 	if err != nil {
 		panic(err)

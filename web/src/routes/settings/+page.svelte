@@ -115,7 +115,7 @@
 	async function saveServer(e) {
 		e.preventDefault();
 		savingServer = true;
-		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), interface: form.interface === 'auto' ? '' : form.interface };
+		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, windows_no_tpm: saved.windows_no_tpm, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), interface: form.interface === 'auto' ? '' : form.interface };
 		const errors = await submit(() => api.put('/settings', body));
 		webError = errors?.web_address ?? '';
 		if (webError) focusError(e.target);

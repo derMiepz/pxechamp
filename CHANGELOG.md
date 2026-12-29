@@ -5,6 +5,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 ## Unreleased
 
 - Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
+- Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
 - The licence terms of Microsoft are asked for once, when you add a Windows.
 
 ## 0.1.0-beta.2 - 2026-12-29

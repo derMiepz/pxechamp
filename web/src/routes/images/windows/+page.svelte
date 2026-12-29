@@ -7,6 +7,7 @@
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import WindowsDefaults from '#lib/WindowsDefaults.svelte';
 	import WindowsDrivers from '#lib/WindowsDrivers.svelte';
+	import WindowsNoTPM from '#lib/WindowsNoTPM.svelte';
 
 	let defaults = $state(null);
 	const reload = async () => (defaults = await api.get('/install/defaults').catch(() => defaults));
@@ -27,6 +28,7 @@
 		</ol>
 	</div>
 	<WindowsDefaults saved={defaults.windows} {reload} />
+	<WindowsNoTPM />
 	<WindowsDrivers />
 	<AnswerFiles files={defaults.answer_files} {reload} />
 {/if}

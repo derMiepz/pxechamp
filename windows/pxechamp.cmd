@@ -2,6 +2,10 @@
 rem Runs in WinPE before setup: network and share. When it ends, winpeshl.ini starts setup from
 rem the share. Without a share it stays open.
 cd /d %SYSTEMROOT%\System32
+{{- if .NoTPM}}
+rem A PC without TPM 2.0 is mostly too old for the other two, too. Setup goes on checking memory and disk.
+for %%i in (TPM SecureBoot CPU) do reg add HKLM\SYSTEM\Setup\LabConfig /v Bypass%%iCheck /t REG_DWORD /d 1 /f >nul
+{{- end}}
 md X:\drivers
 expand drivers.cab -F:* X:\drivers >nul
 for /r X:\drivers %%i in (*.inf) do drvload "%%i"
