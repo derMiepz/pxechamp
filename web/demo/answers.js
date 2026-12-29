@@ -191,6 +191,7 @@ class Server {
 			const same = this.users(e.files)[0];
 			Object.assign(e, { enabled: true, status: 'ok', error: '' }, same && { version: same.version, size: same.size, installed_at: same.installed_at, checked_at: same.checked_at });
 			if (e.id === 'home-assistant') Object.assign(e, { version: '', size: 0, installed_at: null }); // the file of its own
+			if (e.id === 'hwinfo' && same) e.size = images.hwinfo.size; // without the systems
 			if (e.downloads && !e.version) this.update([e.files]);
 		} else Object.assign(e, { enabled: false, status: 'off', version: '', size: 0, installed_at: null, checked_at: null, progress: null, error: '' });
 	}

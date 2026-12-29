@@ -1,5 +1,5 @@
 <script>
-	// What has a page of its own, the last part of the page Images. All but FreeDOS is always in the boot menu.
+	// What has a page of its own, the last part of the page Images. FreeDOS and Hardware scan have to be added, the others are always there.
 	import { data } from '#lib/store.svelte.js';
 	import { drivers, loadDrivers } from '#lib/drivers.svelte.js';
 	import { isBusy, progressText } from '#lib/image.js';
@@ -8,7 +8,7 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 
-	const pages = { 'quick-install': '/install', 'uefi-shell': '/images/uefi-shell' };
+	const pages = { 'quick-install': '/install', 'uefi-shell': '/images/uefi-shell', freedos: '/images/freedos-files', hwinfo: '/images/hwinfo' };
 	$effect(() => {
 		if (!data.entries) return;
 		shell.load().catch(() => {});
@@ -21,9 +21,10 @@
 		if (e.id === 'uefi-shell') return count(shell.files?.length, 'file');
 		if (!e.enabled) return 'Not added';
 		if (isBusy(e)) return progressText(e).split(' · ')[0]; // there is no room for the bytes on a phone
-		return !e.version && e.status === 'failed' ? 'Download failed' : count(dos.files?.length, 'file');
+		if (!e.version && e.status === 'failed') return 'Download failed';
+		return e.id === 'freedos' ? count(dos.files?.length, 'file') : '';
 	}
-	const freedos = $derived(data.entries.find((e) => e.id === 'freedos'));
+	const rows = $derived(Object.keys(pages).map((id) => data.entries.find((e) => e.id === id)).filter(Boolean));
 </script>
 
 {#snippet row(href, e, fact)}
@@ -44,7 +45,6 @@
 <h2 class="text-muted-foreground mt-6 text-xs font-medium">Built-in</h2>
 <!-- -mx-2: the lines and the hover of a row are wider than its text, as in the table -->
 <Item.Group class="-mx-2 w-auto gap-0">
-	{#each data.entries.filter((e) => pages[e.id]) as e (e.id)}{@render row(pages[e.id], e, fact(e))}{/each}
-	{#if freedos}{@render row('/images/freedos-files', freedos, fact(freedos))}{/if}
+	{#each rows as e (e.id)}{@render row(pages[e.id], e, fact(e))}{/each}
 	{@render row('/images/windows', { id: 'windows', name: 'Windows' }, count(drivers.packs?.filter((p) => !p.own).length, 'folder'))}
 </Item.Group>

@@ -1,10 +1,10 @@
 <script>
-	// One image that is in the menu: its facts, Update now, the kernel arguments and Delete.
+	// One image: its facts, Update now, the kernel arguments and Delete, or Add while it is not in the menu.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
-	import { asked, data, run, updateNow } from '#lib/store.svelte.js';
+	import { addImage, asked, data, run, updateNow } from '#lib/store.svelte.js';
 	import { ago, bytes, dateTime } from '#lib/format.js';
 	import { isBusy, percent, progressText } from '#lib/image.js';
 	import BackLink from '#lib/BackLink.svelte';
@@ -18,6 +18,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 
@@ -25,6 +26,7 @@
 	// while Delete runs it is off already: the page stays until the list shows
 	let removing = $state(false);
 	const e = $derived(entry && !entry.always && (entry.enabled || removing) ? entry : null);
+	const off = $derived(entry && !entry.always && !e ? entry : null);
 
 	// "2 min ago" moves on
 	let now = $state(Date.now());
@@ -96,7 +98,16 @@
 	}
 </script>
 
-<svelte:head><title>{e ? `${e.name} · ` : ''}PXEChamp</title></svelte:head>
+<svelte:head><title>{e || off ? `${entry.name} · ` : ''}PXEChamp</title></svelte:head>
+
+{#snippet heading(e)}
+	<Card.Title class="flex min-w-0 items-center gap-2 text-xl">
+		<EntryIcon {e} class="text-muted-foreground size-6 shrink-0" /> <span class="min-w-0 break-words">{e.name} <OwnBadge {e} /></span>
+	</Card.Title>
+	<Card.Description>
+		{#if e.category}<span class="capitalize">{e.category}</span>{/if}{e.category && e.tags?.length ? ' · ' : ''}{(e.tags ?? []).join(' · ')}
+	</Card.Description>
+{/snippet}
 
 <!-- label left, value right (stacked on narrow screens), as on the page of a client -->
 {#snippet row(label, value, note, color = '')}
@@ -118,12 +129,7 @@
 
 	<Card.Root>
 		<Card.Header>
-			<Card.Title class="flex min-w-0 items-center gap-2 text-xl">
-				<EntryIcon {e} class="text-muted-foreground size-6 shrink-0" /> <span class="min-w-0 break-words">{e.name} <OwnBadge {e} /></span>
-			</Card.Title>
-			<Card.Description>
-				{#if e.category}<span class="capitalize">{e.category}</span>{/if}{e.category && e.tags?.length ? ' · ' : ''}{(e.tags ?? []).join(' · ')}
-			</Card.Description>
+			{@render heading(e)}
 			{#if e.downloads}
 				<Card.Action><Button loading={isBusy(e)} onclick={() => updateNow(e)}><RefreshIcon /> Update now</Button></Card.Action>
 			{/if}
@@ -193,6 +199,16 @@
 	</Card.Root>
 
 	<ConfirmDialog bind:open={removing} title="Delete {e.name}?" onconfirm={remove}>{question}</ConfirmDialog>
+{:else if off}
+	<BackLink href="/images">Images</BackLink>
+
+	<Card.Root>
+		<Card.Header>{@render heading(off)}</Card.Header>
+		<Card.Content class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+			<Button variant="outline" class="max-sm:h-11" onclick={() => addImage(off)}><PlusIcon /> Add {off.name}</Button>
+			<span class="text-muted-foreground">{['Not in the boot menu yet', off.download_size && `${bytes(off.download_size)} download`, off.note].filter(Boolean).join(' · ')}</span>
+		</Card.Content>
+	</Card.Root>
 {:else if data.loaded}
 	<Empty.Root>
 		<Empty.Header>
