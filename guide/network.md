@@ -28,13 +28,7 @@ Microsoft certificate of 2023. Turn off Secure Boot there.
 ## Enroll the Secure Boot key
 
 With Secure Boot on, the web UI cannot show the boot menu until the machine knows the Secure Boot key of PXEChamp.
-You do this once, at the machine:
-
-1. Open the page of the machine in the web UI. You need the fingerprint there.
-2. Pick "Enroll the Secure Boot key of PXEChamp" in the boot menu and press `e`.
-3. Press any key when the blue screen comes. You have 10 seconds.
-4. Pick "Enroll key from disk", "iPXE", `pxechamp.cer`.
-5. Pick "View key 0" and compare the fingerprint. Is it different? Turn the machine off, somebody sent you a wrong Secure Boot key.
-6. Pick "Continue", "Yes", "Reboot".
+You do this once, at the machine. Its page in the web UI shows the steps and the fingerprint. Is it different at the machine? Turn
+the machine off, somebody sent you a wrong Secure Boot key.
 
 Whoever has `secureboot.pem` from the data directory can start anything on these machines.

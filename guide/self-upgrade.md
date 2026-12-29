@@ -1,7 +1,5 @@
 # pxechamp self-upgrade
 
-Replace this program by the newest release.
-
 ## Usage
 
 ```text

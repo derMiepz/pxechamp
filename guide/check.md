@@ -1,7 +1,5 @@
 # pxechamp check
 
-Find the newest version of images, and faults in your own.
-
 ## Usage
 
 ```text

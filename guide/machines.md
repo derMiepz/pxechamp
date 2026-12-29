@@ -6,7 +6,7 @@
 
 Turn on Wake-on-LAN and turn off ErP too, then you can [turn it on](clients.md#turn-on) from the web UI.
 
-Leave Secure Boot on if you like. A few [images](entries.md) need it off.
+Leave Secure Boot on if you like. Some [images](entries.md) need it off.
 
 Did you install a system? Check the boot order again, installers like to put themselves first.
 
@@ -19,10 +19,9 @@ Did you install a system? Check the boot order again, installers like to put the
 
 ## No menu
 
-If the machine is not under Machines, check these:
+If the machine is not under Machines:
 
-- Is network boot on, and the network first?
-- Is the machine in the same network as PXEChamp, not in another VLAN?
+- Is it in the same network as PXEChamp, not in another VLAN?
 - Is there another PXE server? Turn it off.
 
 If it is there but the menu does not come:
