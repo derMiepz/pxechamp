@@ -70,7 +70,7 @@
 
 <div class="side:order-2 side:ml-auto side:basis-0 side:grow order-3 flex min-w-0 basis-full justify-end gap-2 md:order-2 md:ml-auto md:basis-auto">
 	<div class={['min-w-0 flex-1 md:w-60 md:flex-none', flat ? '[&_[data-slot=combobox-input-group]]:h-9' : 'phone:[&_[data-slot=combobox-input-group]]:h-11']}><NextBoot {c} onclose={back} /></div>
-	{#if can}<Button class={['touch-manipulation', flat ? 'h-9' : 'phone:h-11']} variant={c.next ? 'default' : 'outline'} loading={rebooting || starting || c.found?.state === 'reboots'} onclick={() => (grub ? reboot() : linux ? (asking = true) : start())}>Reboot</Button>
+	{#if can}<Button class={['touch-manipulation', flat ? 'h-9' : 'phone:h-11']} variant={c.next ? 'default' : 'outline'} loading={rebooting || starting || c.found?.state === 'reboots'} onclick={() => (grub ? reboot() : linux ? (asking = true) : start())}>{linux || grub ? 'Reboot' : 'Start'}</Button>
 	{:else if c.off || waking}<Button class={['touch-manipulation', flat ? 'h-9' : 'phone:h-11']} variant={c.next ? 'default' : 'outline'} loading={waking} onclick={turnOn}>Turn on</Button>{/if}
 </div>
 {#if c.next?.problem}
