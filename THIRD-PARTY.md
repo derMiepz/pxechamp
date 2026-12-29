@@ -107,7 +107,25 @@ and is not in the UI.
 
 The font Mask Dots (`mask-dots.otf`, a dot for hidden passwords), the logo of
 PXEChamp, the splash pictures and Pixie on the loading screen are ours; the pictures show
-text in Geist. The logos of six systems belong to their projects: `web/README.md` has their sources and rules.
+text in Geist.
+
+### Logos of the images
+
+They belong to their projects, which have nothing to do with PXEChamp. The pictures are from
+[Simple Icons](https://github.com/simple-icons/simple-icons/tree/16.41.0), in one colour. All other icons are from Lucide.
+
+| Logo | Owner and terms |
+|---|---|
+| Debian | Copyright (c) 1999 Software in the Public Interest, Inc., [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| openSUSE | the openSUSE project, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), a trademark of SUSE LLC |
+| EndeavourOS | the EndeavourOS project, GPL version 3 |
+| Tails | the Tails project, GPL version 3 or later |
+| Parrot Security | Parrot Security, GPL version 3 or later |
+| Omarchy | the Omarchy project, MIT licence |
+| CachyOS | the CachyOS project, GPL version 2 or later according to Wikimedia Commons |
+| Linux Mint | the Linux Mint project, which allows to show it for Linux Mint |
+
+`web/README.md` in the source has the links to the rules of each project.
 
 ## Data
 
