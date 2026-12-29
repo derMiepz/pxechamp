@@ -1,6 +1,6 @@
 # Images
 
-"Boot failed" or "The system did not load"? The machine probably has too little RAM. What each image needs:
+What each image needs:
 
 | image | RAM | |
 |---|---|---|

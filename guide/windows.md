@@ -32,7 +32,4 @@ Windows before 11 24H2 and Server 2025 has these drivers only during the setup. 
 
 In a virtual machine, use an Intel E1000E network card and a SATA disk.
 
-## Windows is not in the boot menu
-
-Is Samba running on the server? It uses the same port, 445. Stop it, or change **Windows share port** in the settings. Another
-port works only with Windows 11 24H2, Server 2025 and newer.
+Windows is not in the boot menu? See [Problems](problems.md#windows-is-not-in-the-boot-menu).

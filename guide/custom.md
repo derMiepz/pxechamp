@@ -6,8 +6,6 @@ Your own files are in `/var/lib/pxechamp/custom/`.
 
 Drop an ISO on the page **Images**, or copy it into `custom/isos/`. **Add image** also takes the link of an ISO.
 
-It does not start? Try more RAM, or take the system from **Add image**.
-
 ## Your own images
 
 Your own kernel in the boot menu:
