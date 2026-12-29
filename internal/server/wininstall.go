@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/xml"
@@ -15,6 +16,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf16"
+
+	"github.com/wubbl0rz/pxechamp/internal/wim"
 )
 
 // Windows Unattended: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
@@ -32,10 +35,10 @@ const (
 
 // winInstall is what the answer file needs of the medium and the machine.
 type winInstall struct {
-	Server   bool `json:"server"`
-	language string
-	uefi     bool
-	url      string // of PXEChamp, as the machine reaches it
+	Server    bool              `json:"server"`
+	languages map[string]string // of its images, by name
+	uefi      bool
+	url       string // of PXEChamp, as the machine reaches it
 }
 
 // winKeyboards are the layouts of the small Linux of Quick install in Windows: the language, and the layout.
@@ -66,6 +69,24 @@ var (
 	winTake = regexp.MustCompile(`(?i)^(administrator|guest|defaultaccount|wdagutilityaccount|system|none)$`)
 )
 
+// systems returns what there is to install in w. The questions for a desktop Windows and a server differ, so
+// of an ISO that has both only the kind of the first one.
+func (win *winInstall) systems(w *wim.WIM) (list []installSystem) {
+	win.languages = map[string]string{}
+	for _, i := range w.Images {
+		server := strings.HasPrefix(i.Type, "Server")
+		if i.Type != "Client" && !server || len(list) > 0 && server != win.Server {
+			continue
+		}
+		win.Server = server
+		if win.languages[i.Name] == "" {
+			win.languages[i.Name] = i.Language
+		}
+		list = append(list, installSystem{ID: i.Name, Label: cmp.Or(i.Display, i.Name)})
+	}
+	return list
+}
+
 // winOffer completes the offer of a machine that says it is in Windows Setup. e: what it shall install.
 func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOffer) error {
 	if e == nil {
@@ -81,17 +102,15 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	}
 	win := &winInstall{uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
 	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
+	edition := e.Name
+	if e.iso != nil { // Pro, like ours
+		if same, err := builtInEntry(e.iso.info.Same); err == nil {
+			edition = same.Name
+		}
+	}
+	o.Systems = win.systems(w)
 	for _, i := range w.Images {
-		if i.Type != "Client" && !strings.HasPrefix(i.Type, "Server") {
-			continue
-		}
-		win.Server, win.language = i.Type != "Client", i.Language
-		label := i.Display
-		if label == "" {
-			label = i.Name
-		}
-		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
-		if o.Image == "" && (label == e.Name || i.Type == "Server") { // with a desktop
+		if o.Image == "" && o.system(i.Name).ID != "" && (cmp.Or(i.Display, i.Name) == edition || i.Type == "Server") { // with a desktop
 			o.Image = i.Name
 		}
 	}
@@ -233,7 +252,7 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url, "USER", a.User).Replace(c))
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
-		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
+		"Language": w.languages[a.Image], "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
 		"UEFI": w.uefi, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
 		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})

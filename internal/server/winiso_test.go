@@ -2,14 +2,17 @@ package server
 
 import (
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 
 	"github.com/wubbl0rz/pxechamp/internal/smb/smbtest"
@@ -111,7 +114,7 @@ func TestWindowsISOShare(t *testing.T) {
 	at := "/files/" + id + "/" + e.iso.stamp() + "/"
 
 	setSetting(ts.app.db, "windows_port", "445")
-	if menu := ts.menu(t); !strings.Contains(menu, "item "+id+" Windows 10 19041\n") || !strings.Contains(menu, at+"sources/boot.wim boot.wim || goto failed\n") {
+	if menu := ts.menu(t); !strings.Contains(menu, "item "+id+" Windows 10 19041 ${} >\n") || !strings.Contains(menu, at+"sources/boot.wim boot.wim || goto failed\n") {
 		t.Fatalf("not in the menu:\n%s", menu)
 	}
 	setSetting(ts.app.db, "windows_port", "10445")
@@ -166,5 +169,112 @@ func TestWindowsISOShare(t *testing.T) {
 	}
 	if got := open(first); got != "MZ setup" {
 		t.Errorf("the share of the other Windows: %s", got)
+	}
+}
+
+// TestUnattendedISO: the ISO of a Windows has Setup and Unattended like ours, whatever its name is.
+func TestUnattendedISO(t *testing.T) {
+	ts, _ := withWindows(t, false)
+	c := ts.loggedIn(t)
+	go ts.app.isos.run()
+	files := map[string]string{}
+	for name, text := range winFiles(fakeWIM(winImage{"Windows 11 Home", "Client", 9, 26200, "Windows 11 Home"}, winImage{"Windows 11 Pro", "Client", 9, 26200, "Windows 11 Pro"})) {
+		files["/"+name] = text
+	}
+	ts.want(t, c, "POST", "/api/isos/w11.iso", string(makeISO(t, files)), 204, "")
+	ts.waitState(t, c, `"editions":["Home","Pro"]`)
+	ts.app.syncShare()
+	id := isoID("w11.iso")
+	at := "/files/" + id + "/" + ts.app.upd.entry(id).iso.stamp() + "/"
+
+	menu := ts.menu(t)
+	for _, want := range []string{"item " + id + "/setup Setup ||\n", "item " + id + "/unattended Unattended ||\n", at + "winpeshl.ini winpeshl.ini", at + "unattended/winpeshl.ini winpeshl.ini"} {
+		if !strings.Contains(menu, want) {
+			t.Errorf("the menu lacks %q:\n%s", want, menu)
+		}
+	}
+	ts.want(t, http.DefaultClient, "GET", at+"unattended/winpeshl.ini", "", 200, "pxechamp-screen.exe, setup")
+	ts.want(t, http.DefaultClient, "GET", at+"unattended/sources/boot.wim", "", 200, "boot image")
+	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); strings.Contains(ini, "pxechamp-screen") {
+		t.Errorf("Setup: %s", ini)
+	}
+
+	for _, name := range []string{"", "Office PC"} {
+		if err := ts.app.isos.rename(ts.app.isos.file("w11.iso"), name); err != nil {
+			t.Fatal(err)
+		}
+		http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
+		ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+id+`/unattended"}`, 204, "")
+		if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+id+"/unattended\n") || !strings.Contains(got, "set watch 1\n") {
+			t.Errorf("%q: next boot: %s", name, got)
+		}
+		ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"install":{"state":"starting","percent":0,"unattended":true}`)
+	}
+
+	program := ts.get(t, "/client/watcher?windows&mac="+mac1)
+	_, config, _ := strings.Cut(program[len(program)-watcherConfig:], " ")
+	boot, _, _ := strings.Cut(config, " ")
+	ts.machine(t, testToken, url.Values{"new": {"1"}, "boot": {boot}, "firmware": {"uefi"}, "disks": {hex.EncodeToString([]byte("Disk 0|64000000000|QEMU|1\n"))}})
+	ts.want(t, c, "GET", "/api/install/"+mac1+"?offer=1", "", 200, `"image":"Windows 11 Pro"`)
+	if err := ts.app.clients.flush(mac1); err != nil {
+		t.Fatal(err)
+	}
+	if cs, err := newClients(ts.app.db, newEvents()); err != nil || !cs.byMAC[mac1].Unattended {
+		t.Errorf("unknown after a restart: %v", err)
+	}
+	for last, want := range map[int64]bool{1: true, time.Now().Unix() + 60: false} { // it is the same machine as one with another card, which booted something else before or after
+		cl := *ts.app.clients.byMAC[mac1]
+		ts.app.clients.absorb(&cl, &client{MAC: "52:54:00:99:00:09", LastEntry: "Mint", LastAt: last})
+		if cl.Unattended != want || (cl.LastEntry == "Mint") == want {
+			t.Errorf("last boot of the other at %d: %q %v", last, cl.LastEntry, cl.Unattended)
+		}
+	}
+}
+
+// An image plugin can have an option with the name Unattended, that is no Windows.
+func TestUnattendedOption(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	writePlugin(t, ts.app.about.Data, "auto", map[string]string{"vmlinuz": "kernel", "entry.yaml": "name: Auto Linux\ncategory: install\nboot: {kernel: vmlinuz}\noptions: [{name: Normal, default: true}, {name: Unattended, args: auto=1}]\n"})
+	ts.app.plugins.scan()
+	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
+	ts.get(t, "/client/picked?entry=auto/unattended&mac="+mac1)
+	_, got := ts.call(t, c, "GET", "/api/v1/machines", "")
+	if !strings.Contains(got, `"label":"Auto Linux · Unattended"`) || strings.Contains(got, `"install":{`) || ts.app.clients.quickInstallBoot(mac1) != 0 {
+		t.Errorf("a Linux counts as Windows Unattended: %s", got)
+	}
+}
+
+// Desktop and server Windows get different questions, so Unattended offers one kind of an ISO that has both.
+func TestUnattendedMixedISO(t *testing.T) {
+	home, pro := winImage{"Windows 11 Home", "Client", 9, 26200, ""}, winImage{"Windows 11 Pro", "Client", 9, 26200, ""}
+	server := winImage{"Windows Server 2025 SERVERSTANDARD", "Server", 9, 26100, ""}
+	for name, c := range map[string]struct {
+		images []winImage
+		want   []string
+		server bool
+	}{
+		"client": {[]winImage{home, pro, server}, []string{home.name, pro.name}, false},
+		"server": {[]winImage{server, home, pro}, []string{server.name}, true},
+	} {
+		w, err := readInstallWIM(isoOf(winFiles(fakeWIM(c.images...))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		win := &winInstall{}
+		var got []string
+		for _, s := range win.systems(w) {
+			got = append(got, s.ID)
+		}
+		if !slices.Equal(got, c.want) || win.Server != c.server {
+			t.Errorf("%s first: %q, server %v", name, got, win.Server)
+		}
+	}
+	win := &winInstall{languages: map[string]string{home.name: "en-US", pro.name: "de-DE"}}
+	for image, language := range win.languages {
+		a := installAnswers{Image: image, Keymap: "us", Disk: "Disk 0"}
+		if file, err := a.answerFile(win, testToken); err != nil || !strings.Contains(file, "<UILanguage>"+language+"</UILanguage>") {
+			t.Errorf("%s: not in %s: %v", image, language, err)
+		}
 	}
 }

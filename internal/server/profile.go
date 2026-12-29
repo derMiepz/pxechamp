@@ -17,6 +17,8 @@ type profile struct {
 	MACs   []string `json:",omitempty"` // of its other network cards that it booted from
 	Shared bool     `json:",omitempty"` // another machine has the same ID, so that says nothing
 
+	Unattended bool `json:",omitempty"` // the last boot was Windows Unattended: its label does not tell, an ISO can have any name
+
 	Boots     []bootedImage `json:",omitempty"` // before the last one, the newest first
 	Installed *installedOS  `json:",omitempty"` // by Quick install
 	Hardware  *hardware     `json:",omitempty"`
@@ -153,6 +155,7 @@ func (cs *clients) absorb(c, o *client) {
 	macs := append(append(c.MACs, o.MACs...), o.MAC)
 	name, notes := cmp.Or(c.Name, o.Name), cmp.Or(c.Notes, o.Notes)
 	tests := slices.Concat([]*hwTest{c.hwTest, o.hwTest}, c.Tests, o.Tests)
+	alone := c.Unattended
 	c.profile = o.profile
 	c.Name, c.Notes, c.hwTest, c.Tests = name, notes, nil, nil
 	tests = slices.DeleteFunc(tests, func(t *hwTest) bool { return t == nil })
@@ -165,6 +168,8 @@ func (cs *clients) absorb(c, o *client) {
 	c.Hostname, c.Next = cmp.Or(c.Hostname, o.Hostname), cmp.Or(c.Next, o.Next)
 	if o.LastAt > c.LastAt {
 		c.LastEntry, c.LastAt, c.LastResult, c.LastReason = o.LastEntry, o.LastAt, o.LastResult, o.LastReason
+	} else {
+		c.Unattended = alone // like LastEntry
 	}
 	if o.rebooted.After(c.rebooted) {
 		c.rebooted = o.rebooted
