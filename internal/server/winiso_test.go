@@ -131,9 +131,11 @@ func TestWindowsISOShare(t *testing.T) {
 			t.Errorf("%s: old is %v", version, got)
 		}
 	}
-	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, `\\127.0.0.1\`+e.shareName("")+"\\setup.exe, /unattend:X:\\drivers\\drivers.xml\r\n") {
+	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, "cmd.exe, /c X:\\setup.cmd\r\n") {
 		t.Errorf("setup of Windows 10, which knows no /InstallDrivers: %s", ini)
 	}
+
+	ts.want(t, http.DefaultClient, "GET", at+"pxechamp.cmd", "", 200, `>X:\setup.cmd echo \\127.0.0.1\`+e.shareName("")+"\\setup.exe%args%\r\nexit\r\n:fail")
 
 	open := func(share *smbtest.Client) string {
 		b, err := share.ReadFile("setup.exe")
