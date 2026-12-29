@@ -56,8 +56,9 @@ type Entry struct {
 	// loads, or it loads nothing.
 	SecureBoot bool   `yaml:"secure_boot"`
 	Script     string `yaml:"script"`
-	Windows    bool   `yaml:"windows"` // sets Boot, see windows.go
-	FreeBSD    bool   `yaml:"freebsd"` // the download is an ISO that has to load itself, see freebsd.go
+	Windows    bool   `yaml:"windows"`  // sets Boot, see windows.go
+	FreeBSD    bool   `yaml:"freebsd"`  // the download is an ISO that has to load itself, see freebsd.go
+	TinkerOS   bool   `yaml:"tinkeros"` // the ISO gets the Doom that is downloaded with it, see tinkeros.go
 	// Screen: whether the web UI can show the screen of the Linux it boots (linuxscreen.go): yes,
 	// graphical (as a picture, picture.go, and always with windows) or no. Only what was seen says more than no.
 	Screen string `yaml:"screen"`

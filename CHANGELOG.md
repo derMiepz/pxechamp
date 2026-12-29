@@ -4,7 +4,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
-- New image: TinkerOS, a TempleOS that is still alive. Only with BIOS.
+- New image: TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

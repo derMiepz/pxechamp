@@ -2,7 +2,8 @@ name: TinkerOS
 category: tools
 tags: [live]
 arch: [bios]
-note: a living TempleOS, needs 2 GB of RAM
+note: a TempleOS that is still alive, with Doom (not for commercial use). Needs 2 GB of RAM
+tinkeros: true # puts the Doom into it
 boot:
   kernel: memdisk # it stays in RAM with the ISO, where TinkerOS finds its files again
   initrd: [tinkeros.iso]
