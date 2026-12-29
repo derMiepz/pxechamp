@@ -7,6 +7,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - An ISO for ARM computers: the page says so, and which one to take instead. Fedora Workstation for ARM was offered as if it could
   start.
 - CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
+- The container has a title, a description and a licence as labels.
 
 ## 0.1.0-beta.2 - 2026-12-29
 
