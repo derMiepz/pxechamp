@@ -23,7 +23,7 @@
 		if (data.entries) loadDrivers().catch(() => {});
 	});
 
-	let input = $state(), folderInput = $state(), opened = $state({});
+	let input = $state(), folderInput = $state(), opened = $state({}), showOwn = $state(false);
 	const own = $derived(drivers.packs?.filter((p) => p.own) ?? []);
 	const yours = $derived(drivers.packs?.filter((p) => !p.own) ?? []);
 	const loads = $derived((drivers.packs ?? []).reduce((n, p) => n + p.loads, 0));
@@ -107,8 +107,9 @@
 			{/if}
 			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}
-				<h2 class="text-muted-foreground mt-6 text-xs font-medium">From the Microsoft Update Catalog, downloaded with Windows</h2>
-				<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>
+				<Fold title="From the Microsoft Update Catalog" description="{count(own.length)}, downloaded with Windows" open={showOwn} onchange={(open) => (showOwn = open)} class="mt-6" titleClass="text-sm">
+					<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>
+				</Fold>
 			{/if}
 		</Card.Content>
 	</Card.Root>
