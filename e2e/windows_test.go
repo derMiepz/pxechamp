@@ -106,11 +106,11 @@ func TestWindowsISO(t *testing.T) {
 	}
 }
 
-// TestWindows10Install installs Windows 10 Pro until the questions of the first run.
+// TestWindows10Install installs Windows 10 Pro until the questions of the first run, with a disk and a network card of VirtIO.
 func TestWindows10Install(t *testing.T) {
 	t.Setenv("TMPDIR", "/var/tmp")
 	n, logs := newWindows(t, win10)
-	vm, ip := n.windowsSetup(t, logs, win10, true, n.sataDisk(t)...)
+	vm, ip := n.windowsSetup(t, logs, win10, true, n.virtio(t, n.sataDisk(t), virtioSCSI)...)
 	n.toImagesOld(t, vm, "alt-i")
 	n.installOld(t, logs, vm, ip, 6) // Pro
 }
@@ -216,6 +216,22 @@ func (n *testnet) sataDisk(t *testing.T) []string {
 		t.Fatal(err)
 	}
 	return []string{"-machine", "q35", "-drive", "if=none,id=d0,format=raw,discard=unmap,file=" + disk, "-device", "ide-hd,drive=d0,bus=ide.0,bootindex=2"}
+}
+
+// The disks of VirtIO that Proxmox offers.
+const (
+	virtioSCSI = "virtio-scsi-pci -device scsi-hd,drive=d0,bootindex=2"
+	virtioBlk  = "virtio-blk-pci,drive=d0,bootindex=2"
+)
+
+// virtio puts another disk in the place of the last QEMU argument, gives the next VM a VirtIO network card, and PXEChamp
+// the drivers of the catalog.
+func (n *testnet) virtio(t *testing.T, args []string, disk string) []string {
+	if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winCatalog)); err != nil {
+		t.Fatal(err)
+	}
+	n.windowsNIC = "virtio-net-pci"
+	return append(args[:len(args)-1], strings.Fields(disk)...)
 }
 
 // TestWindows11 is the same for Windows 11 Pro, on a PC that meets its requirements.

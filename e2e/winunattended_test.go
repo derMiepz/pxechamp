@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -25,9 +26,9 @@ func TestWindowsUnattended(t *testing.T) {
 		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""},
 		{"win10", win10, "Windows 10 Pro", "champ", true, false, ""},
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false, ""},
-		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, "virtio-scsi-pci -device scsi-hd,drive=d0,bootindex=2"},
-		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "virtio-blk-pci,drive=d0,bootindex=2"},
-		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, "virtio-scsi-pci -device scsi-hd,drive=d0,bootindex=2"},
+		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, virtioSCSI},
+		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, virtioBlk},
+		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, virtioSCSI},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			n, logs := newWindows(t, c.version)
@@ -41,14 +42,11 @@ func TestWindowsUnattended(t *testing.T) {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
 			id, _, _ := strings.Cut(c.version, "/")
-			args, nic := hardware(t), "e1000e"
+			args := hardware(t)
 			if c.virtio != "" {
-				if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winCatalog)); err != nil {
-					t.Fatal(err)
-				}
-				args, nic = append(args[:len(args)-1], strings.Fields(c.virtio)...), "virtio-net-pci"
+				args = n.virtio(t, args, c.virtio)
 			}
-			vm, ip := n.clientHW(t, c.uefi, 4096, nic, append([]string{"-cpu", "host", "-smp", "4"}, args...)...)
+			vm, ip := n.clientHW(t, c.uefi, 4096, cmp.Or(n.windowsNIC, "e1000e"), append([]string{"-cpu", "host", "-smp", "4"}, args...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
 			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`/unattended"}`)
