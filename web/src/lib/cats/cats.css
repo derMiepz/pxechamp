@@ -1,0 +1,186 @@
+/* The shapes of the theme Cats, loaded by Cats.svelte. The colors are in themes.css, the pictures are ours.
+   Everything hangs on data-theme: another theme that is only looked at in the settings shows without it. */
+:root:not([data-theme='cats']) .cat {
+	display: none;
+}
+
+/* the round letters of the headings, latin only */
+@font-face {
+	font-family: 'Fredoka';
+	src: url('@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2') format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+
+.cat {
+	--fur: #e8893a;
+	--stripe: #b9591a;
+	--belly: #fff1dc;
+	--eye: #9cc95a;
+	--line: #4a2a18;
+	position: relative;
+	display: flex;
+	align-items: start;
+	gap: 0.25rem;
+	margin: -0.75rem 0 -0.5rem 1.25rem;
+	pointer-events: none;
+}
+.dark .cat {
+	--fur: #474358;
+	--stripe: #35324a;
+	--belly: #6a657f;
+	--eye: #c6f06a;
+	--line: #14121c;
+}
+/* it lies on a card: the gap of the layout is 1.5rem */
+.cat:has(+ [data-slot='card']) {
+	margin-bottom: -1.5rem;
+}
+/* elsewhere on a cushion */
+.cat:not(:has(+ [data-slot='card']))::before {
+	content: '';
+	position: absolute;
+	bottom: -0.5rem;
+	left: 0.5rem;
+	width: 9.5rem;
+	height: 1.125rem;
+	border-radius: 0.75rem;
+	background: var(--accent);
+	box-shadow: inset 0 0 0 1px var(--border);
+}
+.cat svg {
+	position: relative;
+	flex: none;
+	overflow: visible;
+	pointer-events: auto;
+}
+.cat .fur {
+	fill: var(--fur);
+}
+.cat .ears {
+	stroke: var(--fur);
+	stroke-width: 4;
+	stroke-linejoin: round;
+}
+.cat .paw {
+	stroke: var(--stripe);
+}
+.cat .belly {
+	fill: var(--belly);
+}
+.cat .pink {
+	fill: #f7b3a8;
+}
+.cat .nose {
+	fill: #e0766c;
+}
+.cat .eye {
+	fill: var(--eye);
+}
+.cat .pupil {
+	fill: #1c120c;
+}
+.cat :is(.stripes, .lines, .tail) {
+	fill: none;
+	stroke: var(--stripe);
+	stroke-width: 5;
+	stroke-linecap: round;
+}
+.cat .lines {
+	stroke: var(--line);
+	stroke-width: 2;
+}
+.cat .thin {
+	stroke-width: 1;
+}
+.cat .tail {
+	stroke: var(--fur);
+	stroke-width: 11;
+	transform-origin: 138px 78px;
+}
+.cat span {
+	margin-top: 0.5rem;
+	color: var(--muted-foreground);
+	font-family: 'Fredoka', var(--font-sans);
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+@media (width < 40rem) {
+	.cat {
+		margin-left: 0.5rem;
+	}
+	.cat:not(:has(+ [data-slot='card']))::before {
+		width: 7.25rem;
+	}
+	.cat svg {
+		width: 129px;
+		height: 66px;
+	}
+}
+
+:root[data-theme='cats'] {
+	& body::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		background: url(./paw.svg);
+		opacity: 0.16;
+	}
+	&.dark body::before {
+		opacity: 0.09;
+	}
+	& [data-slot='card']:not([role='dialog'] *) {
+		box-shadow: 0 0 0 1px var(--border), 0 3px 0 1px color-mix(in oklab, var(--border) 60%, transparent);
+	}
+	& :is(h1, h2, h3, [data-slot='card-title'], [data-slot='empty-title'], [data-slot$='dialog-title'], [data-slot='collapsible-trigger'] .text-base) {
+		font-family: 'Fredoka', var(--font-sans);
+		font-weight: 600;
+	}
+	/* in place of the icon of an empty list */
+	& [data-slot='empty-icon'] {
+		width: 120px;
+		height: 72px;
+		background: url(./curled.svg) center no-repeat;
+		& svg {
+			display: none;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.cat .tail {
+		animation: cat-tail 3.5s ease-in-out infinite alternate;
+	}
+	.cat .eyes {
+		transform-origin: 47px 46px;
+		animation: cat-blink 5s infinite;
+	}
+	.cat.closed .tail {
+		animation-duration: 7s;
+	}
+	.cat span {
+		animation: cat-breath 2s ease-in-out infinite alternate;
+	}
+}
+@keyframes cat-tail {
+	from {
+		transform: rotate(-7deg);
+	}
+	to {
+		transform: rotate(9deg);
+	}
+}
+@keyframes cat-blink {
+	0%, 94%, 100% {
+		transform: scaleY(1);
+	}
+	97% {
+		transform: scaleY(0.08);
+	}
+}
+@keyframes cat-breath {
+	to {
+		opacity: 0.4;
+	}
+}

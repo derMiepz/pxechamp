@@ -31,6 +31,7 @@
 	];
 
 	const extras = {
+		cats: () => import('#lib/cats/Cats.svelte'),
 		weeb: () => import('#lib/weeb/Weeb.svelte'),
 		win98: () => import('#lib/win98/Win98.svelte')
 	};

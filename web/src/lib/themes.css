@@ -31,6 +31,7 @@
 	  Zed           zed assets/themes/one/one.json "One Light" / "One Dark"
 	  Zed (Ayu)     zed assets/themes/ayu/ayu.json "Ayu Mirage" / "Ayu Light"
 	  Monokai       the colors of Wimer Hazenberg's scheme as editors have them; its light half is ours
+	  Cats          our own
 	  Windows 98    our own, after its gray, teal and navy
 	  Weeb          our own: candy (light), Tokyo at night (dark). Its shapes and friends are in weeb/
 */
@@ -679,6 +680,65 @@
 	--chart-3: #e6db74;
 	--chart-4: #f92672;
 	--chart-5: #ae81ff;
+}
+
+/* --- Cats: a ginger one in the sun (light), a black one at night (dark). The cat itself is in cats/ --- */
+:root[data-theme='cats'] {
+	--radius: 1rem;
+	--background: #fbeedd;
+	--foreground: #3d2a1e;
+	--card: #fffaf2;
+	--card-foreground: #3d2a1e;
+	--popover: #fffaf2;
+	--popover-foreground: #3d2a1e;
+	--primary: #b04a0c;
+	--primary-foreground: #ffffff;
+	--secondary: #f7dfc3;
+	--secondary-foreground: #3d2a1e;
+	--muted: #b04a0c14;
+	--muted-foreground: #7b5a45;
+	--accent: #fde2bd;
+	--accent-foreground: #3d2a1e;
+	--destructive: #b3202c;
+	--warning: #8f5200;
+	--link: #a3440a;
+	--success: #3d6b21;
+	--border: #ecd0b0;
+	--input: #dfbd98;
+	--ring: #c96a1e;
+	--chart-1: #3f74b5;
+	--chart-2: #4f8a2c;
+	--chart-3: #d08a12;
+	--chart-4: #c0303c;
+	--chart-5: #8a5bb0;
+}
+:root[data-theme='cats'].dark {
+	--background: #17161f;
+	--foreground: #f7ecdf;
+	--card: #23212e;
+	--card-foreground: #f7ecdf;
+	--popover: #2b2938;
+	--popover-foreground: #f7ecdf;
+	--primary: #ffb35c;
+	--primary-foreground: #2b1705;
+	--secondary: #39364a;
+	--secondary-foreground: #f7ecdf;
+	--muted: #ffdcb01a;
+	--muted-foreground: #b8abb5;
+	--accent: #46394a;
+	--accent-foreground: #f7ecdf;
+	--destructive: #ff9f9f;
+	--warning: #ffc56b;
+	--link: #ffc078;
+	--success: #b7e36b;
+	--border: #403c52;
+	--input: #524d68;
+	--ring: #ffb35c;
+	--chart-1: #86b8f0;
+	--chart-2: #b7e36b;
+	--chart-3: #ffd166;
+	--chart-4: #ff8080;
+	--chart-5: #c6a2ec;
 }
 
 /* --- Windows 98: gray windows with edges on a teal desktop / the same at night. The edges and title bars are in win98/ --- */

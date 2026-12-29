@@ -106,7 +106,7 @@ add a package there that only brings styles or a font. `marked` (MIT) makes the 
 and is not in the UI.
 
 The font Mask Dots (`mask-dots.otf`, a dot for hidden passwords), the logo of
-PXEChamp, the splash pictures and Pixie on the loading screen are ours; the pictures show
+PXEChamp, the splash pictures, Pixie on the loading screen and the cats of the theme Cats are ours; the pictures show
 text in Geist.
 
 ### Logos of the images

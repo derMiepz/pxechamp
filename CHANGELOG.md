@@ -5,7 +5,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 ## Unreleased
 
 - Theme Weeb: no coloured frame around a screen that fills the window.
-- New themes: Monokai and Windows 98.
+- New themes: Monokai, Windows 98 and Cats.
 
 ## 0.1.0-beta.2 - 2026-12-29
 
