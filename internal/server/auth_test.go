@@ -79,6 +79,32 @@ func TestSetupLink(t *testing.T) {
 	}
 }
 
+// At the first start the program says where the data goes, unless somebody has chosen the place.
+func TestDataHint(t *testing.T) {
+	ts := newTestApp(t)
+	files := containerFiles
+	defer func() { containerFiles = files }()
+	container := filepath.Join(t.TempDir(), ".dockerenv")
+	os.WriteFile(container, nil, 0o644)
+	line := "\nImages and settings are in " + defaultData + ". Another folder? Start with --data DIR.\n"
+	for _, c := range []struct{ name, data, socket, file, code, want string }{
+		{"first start", "", "", "", "1", line},
+		{"--data", "/srv/pxechamp", "", "", "1", ""},
+		{"--data with the usual folder", defaultData, "", "", "1", ""},
+		{"service", "", "/run/systemd/notify", "", "1", ""},
+		{"container", "", "", container, "1", ""},
+		{"password set", "", "", "", "", ""},
+	} {
+		t.Setenv("NOTIFY_SOCKET", c.socket)
+		containerFiles = []string{c.file}
+		ts.app.auth.setupCode = c.code
+		var got strings.Builder
+		if ts.app.printData(&got, dataHint(c.data)); got.String() != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got.String(), c.want)
+		}
+	}
+}
+
 // loggedIn sets the password with the setup code and returns a logged in browser.
 func (ts *testApp) loggedIn(t *testing.T) *http.Client {
 	t.Helper()

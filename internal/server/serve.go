@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -45,7 +46,7 @@ func serve(args []string) error {
 	var data, listen, ifname, dir *string
 	var daemon *bool
 	rest, err := parseFlags(os.Stdout, "serve", serveUsage, args, func(fs *flag.FlagSet) {
-		data = fs.String("data", defaultData, "")
+		data = fs.String("data", "", "")
 		listen = fs.String("listen", defaultListen, "")
 		ifname = fs.String("interface", "", "")
 		dir = fs.String("entries", "", "")
@@ -64,6 +65,8 @@ func serve(args []string) error {
 	if _, _, err := net.SplitHostPort(*listen); err != nil {
 		return fmt.Errorf("--listen %s: %w", *listen, err)
 	}
+	hint := dataHint(*data)
+	*data = cmp.Or(*data, defaultData)
 	if *daemon {
 		for _, d := range []*string{data, dir} { // the daemon runs in /
 			if *d != "" {
@@ -72,7 +75,7 @@ func serve(args []string) error {
 				}
 			}
 		}
-		return daemonize(*data, []string{"serve", "--data", *data, "--listen", *listen, "--interface", *ifname, "--entries", *dir})
+		return daemonize(*data, []string{"serve", "--data", *data, "--listen", *listen, "--interface", *ifname, "--entries", *dir}, hint)
 	}
 	if err := lockData(*data); err != nil {
 		return err
@@ -88,6 +91,7 @@ func serve(args []string) error {
 	}
 	n := app.net.Load()
 	slog.Info("starting", "version", version(), "interface", n.Interface, "ip", n.IP, "http", *listen, "data", *data, "pxe", pxe)
+	app.printData(os.Stderr, hint)
 	app.printSetup(os.Stderr)
 	app.startDev()
 	go app.secureKey() // made now, so that the first boot does not wait for it
@@ -116,6 +120,21 @@ func serve(args []string) error {
 	}()
 	go app.followShare()
 	return serveHTTP(*listen, app)
+}
+
+// dataHint says where the data goes, "" when that is normal: with --data, in a service and in a container.
+func dataHint(data string) string {
+	if data != "" || managed() {
+		return ""
+	}
+	return "Images and settings are in " + defaultData + ". Another folder? Start with --data DIR.\n"
+}
+
+// printData writes the hint of dataHint above the link for the first setup.
+func (app *webApp) printData(w io.Writer, hint string) {
+	if app.auth.setupCode != "" && hint != "" {
+		fmt.Fprint(w, "\n"+hint)
+	}
 }
 
 // printSetup writes the link for the first setup: no slog, that would put it in quotes. The code is behind #, so
