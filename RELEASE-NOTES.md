@@ -57,6 +57,7 @@ The page **Clients** is called **Machines** now.
 - An image is ready as soon as it is unpacked, also while others still download.
 - Fedora, AlmaLinux, Rocky Linux and others are ready sooner, above all on a microSD card.
 - The boot menu comes up faster with UEFI.
+- With BIOS, the boot menu answers at once to keys from the browser.
 
 ### 🛠️ For tinkerers
 

@@ -22,6 +22,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   Windows cannot use it.
 - The boot menu comes up faster with UEFI: iPXE no longer sets the same video mode twice for the splash picture, and
   the server paints that picture as soon as a machine loads the menu.
+- With BIOS, the boot menu answers at once to keys from the browser.
 - **Unpack** for a ZIP or a TAR on the page of the UEFI Shell: it shows first which files come out of it. **Delete all files** empties
   the page.
 - Windows drivers: the page says how many models a driver fits.

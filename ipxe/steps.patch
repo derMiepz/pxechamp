@@ -1,0 +1,61 @@
+With BIOS, lets every process that waits run once before the CPU sleeps, while iPXE waits for a key: the
+network, the timers and the remote console. Without it only one of them ran after each interrupt, often one
+every 55 ms, so the menu answered late to keys from the browser. The UEFI build stays as it is.
+
+Under the licence of the files it changes, GPL2_OR_LATER_OR_UBDL.
+
+diff --git a/src/core/getkey.c b/src/core/getkey.c
+index c952e0aea..24cb9e55a 100644
+--- a/src/core/getkey.c
++++ b/src/core/getkey.c
+@@ -49,7 +49,11 @@ static int getchar_timeout ( unsigned long timeout ) {
+ 	unsigned long start = currticks();
+ 
+ 	while ( ( timeout == 0 ) || ( ( currticks() - start ) < timeout ) ) {
+-		step();
++#ifdef PLATFORM_pcbios
++		step_all();
++#else
++		step(); /* UEFI has an interrupt every 10 ms */
++#endif
+ 		if ( iskey() )
+ 			return getchar();
+ 		cpu_nap();
+diff --git a/src/core/process.c b/src/core/process.c
+index 883469dc5..84cc28c1d 100644
+--- a/src/core/process.c
++++ b/src/core/process.c
+@@ -121,6 +121,21 @@ void step ( void ) {
+ 	}
+ }
+ 
++/**
++ * Single-step every process that is in the run queue now
++ *
++ * The number is taken first, so this ends whatever the steps add or remove.
++ */
++void step_all ( void ) {
++	struct process *process;
++	unsigned int count = 0;
++
++	list_for_each_entry ( process, &run_queue, list )
++		count++;
++	while ( count-- )
++		step();
++}
++
+ /**
+  * Initialise processes
+  *
+diff --git a/src/include/ipxe/process.h b/src/include/ipxe/process.h
+index 0ec94f9bc..1a0c93b02 100644
+--- a/src/include/ipxe/process.h
++++ b/src/include/ipxe/process.h
+@@ -122,6 +122,7 @@ process_object ( struct process *process );
+ extern void process_add ( struct process *process );
+ extern void process_del ( struct process *process );
+ extern void step ( void );
++extern void step_all ( void );
+ 
+ /**
+  * Initialise a static process
