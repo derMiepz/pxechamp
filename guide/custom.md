@@ -38,14 +38,14 @@ cd /var/lib/pxechamp/custom/image-plugins/my-linux
 cp ~/build/vmlinuz .new && mv .new vmlinuz
 ```
 
-### What resolve() gives back
+### Always the newest version
 
 A `resolve.js` beside `entry.yaml` returns the newest version and its files. PXEChamp downloads them when the version is a new one.
 The folders `tinycore`, `talos` and `winpe` are examples to copy.
 
 The [skill](skill.md) lists all fields and functions, and an AI agent can write both files with it. `pxechamp check my-linux` finds faults.
 
-### A Windows PE
+### Windows PE
 
 It needs only your `boot.wim`, no wimboot and no BCD:
 
