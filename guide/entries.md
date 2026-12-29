@@ -10,7 +10,7 @@ What each image needs:
 | Linux Mint, Bazzite | 5 GB | |
 | KDE neon, EndeavourOS | 6 GB | |
 | Void Linux | 6 GB | install with `sudo void-installer` |
-| Artix Linux | 6 GB | only with UEFI |
+| Artix Linux | 6 GB, better 8 | only with UEFI |
 | Fedora, AlmaLinux, Rocky Linux, Oracle Linux | 4 GB | |
 | openSUSE Leap | 4 GB | a CPU from about 2009 |
 | Gentoo, SystemRescue, [Windows](windows.md) | 4 GB | |
