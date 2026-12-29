@@ -332,7 +332,11 @@ const routes = {
 		s.tokens = s.tokens.filter((t) => t.id !== +id);
 	},
 	'GET /api/state': ({ newer, asked, state: { images, isos, plugins, ...rest } }) => ({ ...rest, upgrade: rest.settings.look_for_releases || asked ? newer : null }),
-	'GET /api/v1/images': ({ state: { images, isos, plugins } }) => ({ images, isos, plugins }),
+	'GET /api/v1/images': (s) => {
+		const { images, isos, plugins } = s.state;
+		const there = (e) => !e.enabled && e.id !== 'home-assistant' && s.users(e.files).some((u) => u.version); // nothing to download
+		return { images: images.map((e) => (there(e) ? { ...e, download_size: 0 } : e)), isos, plugins };
+	},
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
 		const e = s.entry(id);

@@ -33,7 +33,8 @@ Pick Windows 11, 10 or Server 2025 in the boot menu, then **Unattended**.
 - **Home Assistant OS** on a mini PC: pick the disk, a minute later open `http://homeassistant.local`. Only UEFI, Secure Boot off.
 - **Kali Linux** with its graphical or its text installer.
 - **FreeDOS** for flash tools: drop them on its page and they are there at the prompt. Only BIOS.
-- **Hardware scan** shows CPU, RAM, disks and more, on the machine and in the web UI. It replaces **Info only** of the hardware test.
+- **Hardware scan** shows CPU, RAM, disks and more, on the machine and in the web UI. Add it under **Images**, **Hardware**.
+  It replaces **Info only** of the hardware test.
 - **FreeBSD and OPNsense as your own ISO**, up to about 2 GB.
 
 ### 🖥️ Machines

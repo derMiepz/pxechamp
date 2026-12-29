@@ -1,6 +1,7 @@
 name: Hardware scan
 category: tools
 arch: [bios, efi]
+size: 38000000
 # The small Linux of Quick install with an install.sh of its own, which asks nothing and writes to no disk.
 uses: quick-install
 shim: shimx64.efi

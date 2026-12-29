@@ -1,6 +1,7 @@
 name: Hardware test
 category: tools
 arch: [bios, efi]
+size: 1450000000
 # SystemRescue with the test as its autorun script. memcheck goes over the hook of its initramfs
 # for ISOs booted with memdisk, which this is none of. nomdlvm: leave the disks alone.
 uses: systemrescue

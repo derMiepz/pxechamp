@@ -211,9 +211,17 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		} else if len(choices) > 1 { // it opens a submenu
 			sign = " ${} >"
 		}
-		items = append(items, item(e.ID+" "+label+sign))
+		line := []string{item(e.ID + " " + label + sign)}
 		if unsigned && !slices.Equal(e.Arch, []string{"bios"}) {
-			items = append(items, "iseq ${mode} signed && item --gap "+label+" (needs Secure Boot off) ||")
+			line = append(line, "iseq ${mode} signed && item --gap "+label+" (needs Secure Boot off) ||")
+		}
+		// with Hardware scan in the menu, too, both are behind its line, called Hardware
+		scan := -1
+		if e.ID == "hwtest" {
+			scan = slices.IndexFunc(items, func(i string) bool { return strings.HasPrefix(i, "item hwinfo ") })
+		}
+		if scan < 0 {
+			items = append(items, line...)
 		}
 		var picks, boots []string
 		for _, c := range choices {
@@ -222,13 +230,21 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 			if unsigned {
 				lines = notSigned + lines
 			}
-			picks, boots = append(picks, item(id+" "+c.name)), append(boots, ":"+id+"\n"+lines)
+			name := c.name
+			if scan >= 0 {
+				name = "Test " + name
+			}
+			picks, boots = append(picks, item(id+" "+name)), append(boots, ":"+id+"\n"+lines)
 		}
 		switch {
 		case len(choices) == 0 || def < 0:
 			sections = append(sections, ":"+e.ID+"\n"+lines)
 		case len(choices) == 1:
 			sections = append(sections, ":"+e.ID+"\nset target "+e.ID+"/"+choices[0].id+"\n"+startPicked)
+		case scan >= 0:
+			items[scan] = "item /hardware Hardware ${} >"
+			picks = append(append([]string{"item hwinfo Show hardware"}, picks...), line[1:]...)
+			sections = append(sections, submenu("/hardware", "/hardware", "Hardware", e.ID+"/"+choices[def].id, picks))
 		default: // it waits for a key: a next boot has to name the choice (target in clients.go)
 			sections = append(sections, submenu(e.ID, e.ID, label, e.ID+"/"+choices[def].id, picks))
 		}

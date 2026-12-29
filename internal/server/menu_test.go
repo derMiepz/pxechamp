@@ -271,6 +271,60 @@ func TestOptions(t *testing.T) {
 	}
 }
 
+// Hardware scan and Hardware test are one line, Hardware, when both are there. With Secure Boot on only the scan starts.
+func TestHardwareMenu(t *testing.T) {
+	entries, _ := loadEntries("")
+	data := t.TempDir()
+	install(t, data, "systemrescue", "13.04")
+	install(t, data, "quick-install", "7")
+	const (
+		line  = "\nitem /hardware Hardware ${} >\n"
+		scan  = "\nitem hwinfo Hardware scan\n"
+		alone = "\n:hwtest\nmenu Hardware test\nitem hwtest/1-min 1 min\n"
+		page  = "\n:/hardware\nmenu Hardware\nitem hwinfo Show hardware\nitem hwtest/1-min Test 1 min\nitem hwtest/5-min Test 5 min\nitem hwtest/20-min Test 20 min\nitem hwtest/1-h Test 1 h\nitem hwtest/8-h Test 8 h\n" +
+			"item --gap\nitem menu Back\nset back menu\nset mark /hardware\nchoose --default hwtest/20-min target || goto /now\n"
+		off = "iseq ${mode} signed || "
+	)
+	secure := strings.ReplaceAll(page, "\nitem hwtest/", "\n"+off+"item hwtest/")
+	secure = strings.Replace(secure, "\nitem --gap\n", "\niseq ${mode} signed && item --gap Hardware test (needs Secure Boot off) ||\nitem --gap\n", 1)
+	for _, c := range []struct {
+		on     string
+		secure bool
+		want   []string
+		none   []string
+	}{
+		{"hwinfo hwtest", false, []string{line, page, "\n:hwinfo\nkernel ", "\n:hwtest/20-min\nkernel "}, []string{scan, "\nitem hwtest ", alone}},
+		{"hwinfo", false, []string{scan, "\n:hwinfo\nkernel "}, []string{"/hardware", "hwtest"}},
+		{"hwtest", false, []string{"\nitem hwtest Hardware test ${} >\n", alone}, []string{"/hardware", scan}},
+		{"", false, nil, []string{"/hardware", scan, "hwtest"}},
+		{"hwinfo hwtest", true, []string{line, secure, "\n:hwinfo\nkernel ", "\n:hwtest/20-min\n" + notSigned + "kernel "}, []string{scan, "item hwtest ", alone}},
+		{"hwtest", true, []string{"\n" + off + "item hwtest Hardware test ${} >\niseq ${mode} signed && item --gap Hardware test (needs Secure Boot off) ||\n"}, []string{"/hardware"}},
+	} {
+		if c.secure {
+			os.WriteFile(filepath.Join(data, "entries/quick-install/current/shimx64.efi"), nil, 0o644)
+		}
+		states := map[string]entryState{}
+		for _, id := range strings.Fields(c.on) {
+			states[id] = entryState{Enabled: true}
+		}
+		var b bytes.Buffer
+		if err := writeMenu(&b, net.IPv4(10, 99, 0, 2), "http://s", entries, data, menuOptions{States: states, SecureBoot: c.secure}); err != nil {
+			t.Fatal(err)
+		}
+		m := b.String()
+		for _, want := range c.want {
+			if !strings.Contains(m, want) {
+				t.Errorf("%q, Secure Boot %v: menu lacks %q:\n%s", c.on, c.secure, want, m)
+			}
+		}
+		for _, none := range c.none {
+			if strings.Contains(m, none) {
+				t.Errorf("%q, Secure Boot %v: menu has %q:\n%s", c.on, c.secure, none, m)
+			}
+		}
+	}
+}
+
 func TestSplash(t *testing.T) {
 	total := 0
 	for _, name := range builtinSplash {

@@ -293,18 +293,22 @@ class Menu {
 		this.title = this.advanced ? 'PXEChamp: Advanced' : 'PXEChamp';
 		this.rows = [];
 		let group = '';
-		for (const e of server.menu(arch)) {
+		const images = server.menu(arch), scan = images.find((e) => e.id === 'hwinfo'), test = scan && images.find((e) => e.id === 'hwtest');
+		for (const e of images) {
 			if (e.category !== group) this.rows.push({}, { head: (group = e.category)[0].toUpperCase() + group.slice(1) });
+			if (test && e === scan) this.rows.push({ entry: test, scan, choices: test.variants, label: 'Hardware  >' }); // both on one page
+			if (test && (e === scan || e === test)) continue;
 			const choices = this.advanced ? e.advanced : e.variants;
 			this.rows.push({ entry: e, choices, label: server.label(e) + (choices?.length ? '  >' : '') });
 		}
 		this.rows.push({}, { t: true, label: this.advanced ? '[t] = back to the normal menu' : '[t] = advanced options' });
 		this.fresh();
 	}
-	sub({ entry, choices }) {
-		this.title = this.m.server.label(entry);
-		this.rows = [...(this.advanced ? [{ entry, label: 'Start normally' }] : []), ...choices.map((v) => ({ entry, variant: v, label: v.label })), {}, { back: true, label: 'Back' }];
+	sub({ entry, choices, scan }) {
+		this.title = scan ? 'Hardware' : this.m.server.label(entry);
+		this.rows = [...(scan ? [{ entry: scan, label: 'Show hardware' }] : this.advanced ? [{ entry, label: 'Start normally' }] : []), ...choices.map((v) => ({ entry, variant: v, label: (scan ? 'Test ' : '') + v.label })), {}, { back: true, label: 'Back' }];
 		this.fresh();
+		this.at = Math.max(0, this.items.findIndex((i) => i.variant?.id === 'hwtest/20-min')); // its default
 		this.in = true;
 	}
 	fresh() {
