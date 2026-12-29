@@ -29,7 +29,9 @@ Microsoft certificate of 2023. Turn off Secure Boot there.
 
 ## Enroll the Secure Boot key
 
-With Secure Boot on, the web UI cannot show the boot menu until the machine knows the Secure Boot key of PXEChamp.
+Optional: with the key you see the boot menu in the web UI and control it from there, also while Secure Boot is on. Images start
+without it, too.
+
 You do this once, at the machine. Its page in the web UI shows the steps and the fingerprint. Is it different at the machine? Turn
 the machine off, somebody sent you a wrong Secure Boot key.
 
