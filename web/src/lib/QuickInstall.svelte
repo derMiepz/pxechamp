@@ -181,7 +181,7 @@
 		const { at, label } = c.last ?? {};
 		if (!['done', 'failed'].includes(status?.state)) ended = undefined;
 		else if (ended === undefined) ended = at ?? '';
-		else if (at !== ended && label !== data.entries.find((e) => e.id === 'local')?.name) status = secret = null;
+		else if ((at ?? '') !== ended && label !== data.entries.find((e) => e.id === 'local')?.name) status = secret = null;
 	});
 
 	// the saved keys and those that were added here, all on at first

@@ -6,6 +6,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - The boot menu shows on **Screen** after an image was started before. "No connection" came and went each second, and after a key the
   screen was gone.
+- The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was
+  deleted after an installation and came back.
 
 ## 0.1.0-beta.2 - 2026-12-29
 
