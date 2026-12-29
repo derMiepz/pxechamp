@@ -42,6 +42,7 @@ The page **Clients** is called **Machines** now.
 
 - **Paste** or Ctrl+Shift+V on the **Screen** types your text there.
 - **History**: click a start to see its log.
+- **Reboot** also works while Windows Setup runs.
 - **Hardware tests**: the last 5, and what got worse since.
 - **Start a broken system** shows its menu on PCs without HTTP boot, too.
 
@@ -54,6 +55,7 @@ The page **Clients** is called **Machines** now.
 
 - A Raspberry Pi 4 downloads images up to three times faster.
 - An image is ready as soon as it is unpacked, also while others still download.
+- Fedora, AlmaLinux, Rocky Linux and others are ready sooner, above all on a microSD card.
 - The boot menu comes up faster with UEFI.
 
 ### 🛠️ For tinkerers
