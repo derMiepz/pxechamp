@@ -4,6 +4,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
+  has ever booted from PXEChamp. For one that is off, type its MAC.
+
 ## 0.1.0-beta.2 - 2026-12-29
 
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.
