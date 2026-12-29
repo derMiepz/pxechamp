@@ -68,6 +68,9 @@ func TestHardwareInfo(t *testing.T) {
 					t.Errorf("no %s", want)
 				}
 			}
+			if plans := api(t, "GET", "/install/plans", ""); !strings.Contains(plans, `"key":"8388608|QEMU NVMe Ctrl nvme|test"`) || !strings.Contains(plans, `"has":["nothing that Linux knows"]`) {
+				t.Errorf("the disk for an installation: %s", plans[strings.Index(plans, `"machines"`):])
+			}
 			w := &watchVM{t: t, n: n, vm: vm, mac: mac, api: api}
 			w.shows("on the page of this machine now", 60*time.Second)
 			t.Logf("%s\n%s", n.screendump(t, vm, vm), w.last)
