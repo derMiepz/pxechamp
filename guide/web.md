@@ -23,6 +23,3 @@ A dot on the gear means that a new version of PXEChamp is out. The upgrade resta
 installing break off.
 
 Monitoring? `/healthz` answers `ok` without a login.
-
-The logos of the images belong to their projects. Debian logo: Copyright (c) 1999 Software in the Public Interest, Inc.
-([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)).
