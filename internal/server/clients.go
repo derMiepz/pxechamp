@@ -342,7 +342,7 @@ func (c *client) quickInstall() bool {
 }
 
 func (c *client) unattended() bool {
-	return strings.HasPrefix(c.LastEntry, "Windows ") && strings.HasSuffix(c.LastEntry, " · Unattended")
+	return strings.HasSuffix(c.LastEntry, " · Unattended") && (strings.HasPrefix(c.LastEntry, "Windows ") || c.pass != nil && c.pass.Unattended != "") // an ISO can have any name
 }
 
 // installerCame notes that Quick install has come up on a machine.
@@ -404,7 +404,7 @@ func (t target) image() string {
 
 // startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
 func (app *webApp) startID(id string) string {
-	if e := app.upd.entry(id); e != nil && e.ours() {
+	if e := app.upd.entry(id); e != nil && e.unattends() {
 		return id + "/setup"
 	}
 	return id
@@ -415,7 +415,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
-		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.ours()) {
+		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.unattends()) {
 			e, id, variant = b, base, v
 		}
 	}

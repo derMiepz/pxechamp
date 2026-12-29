@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,10 +26,18 @@ func TestWindowsUnattended(t *testing.T) {
 		{"win10", win10, "Windows 10 Pro", "champ", true, false},
 		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false},
 		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false},
+		{"iso", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false}, // dropped in as one's own
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			n, logs := newWindows(t, c.version)
+			id, _, _ := strings.Cut(c.version, "/")
+			var n *testnet
+			var logs *logLines
+			if c.name == "iso" {
+				n, logs, id, _ = newWindowsISO(t, filepath.Join(winDir, c.version, "windows.iso"))
+			} else {
+				n, logs = newWindows(t, c.version)
+			}
 			if c.drivers {
 				if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winDrivers)); err != nil {
 					t.Fatal(err)
@@ -41,7 +50,6 @@ func TestWindowsUnattended(t *testing.T) {
 			} else if strings.HasPrefix(c.version, win11) {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
-			id, _, _ := strings.Cut(c.version, "/")
 			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", cpu, "-smp", "4"}, hardware(t)...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
@@ -59,6 +67,9 @@ func TestWindowsUnattended(t *testing.T) {
 			password := regexp.MustCompile(randomPassword).FindString(offer)
 			if image == nil || run == nil || password == "" {
 				t.Fatal("the offer lacks something")
+			}
+			if c.name == "iso" && !strings.Contains(offer, `"image":""`) {
+				t.Errorf("it picks one of the editions in the ISO by itself: %s", offer)
 			}
 			start := time.Now()
 			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, run[1], image[1], c.user, password))

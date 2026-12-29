@@ -105,7 +105,7 @@ func linuxScreen(db *sql.DB) bool { return settingOr(db, "linux_screen", "true")
 func (app *webApp) watchLine(c *client, id string, t target) string {
 	id, choice, _ := strings.Cut(id, "/")
 	e := app.upd.entry(id)
-	alone := e != nil && e.ours() && choice == unattended
+	alone := e != nil && e.unattends() && choice == unattended
 	if e != nil && e.Boot != nil && len(t.files) == 0 { // its submenu comes first
 		return ""
 	}
@@ -119,7 +119,7 @@ func (app *webApp) watchLine(c *client, id string, t target) string {
 	password, _ := app.randomPassword() // "" = no login from a terminal
 	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Soon: e.ScreenNet}
 	if alone {
-		c.pass.Unattended = id
+		c.pass.Unattended, c.installer = id, time.Now()
 	}
 	return "set watch 1\nset watchargs " + e.ScreenArgs + "\n"
 }

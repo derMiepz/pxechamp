@@ -154,7 +154,7 @@ func (app *webApp) splashOn(mac string, cols int) string {
 // ${scan} is set where the menu has a picture; ${pixie} has the menu get its own back.
 func (app *webApp) loadingLine(id string, t target) string {
 	base, _, _ := strings.Cut(id, "/")
-	if e := app.upd.entry(base); e == nil || len(t.files) == 0 && (!e.Windows || id == base && e.ours()) {
+	if e := app.upd.entry(base); e == nil || len(t.files) == 0 && (!e.Windows || id == base && e.unattends()) {
 		return ""
 	}
 	return "isset ${scan} && imgfetch --timeout 2000 --name pixie ${server}/loading.png?mac=${netX/mac} && set pixie 1 && console --picture pixie " + pictureMargins + " ||\n"

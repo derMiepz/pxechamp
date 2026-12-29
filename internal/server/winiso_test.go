@@ -3,13 +3,16 @@ package server
 import (
 	"encoding/binary"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"unicode/utf16"
 
 	"github.com/wubbl0rz/pxechamp/internal/smb/smbtest"
@@ -88,6 +91,37 @@ func TestWindowsISO(t *testing.T) {
 	}
 }
 
+// Of several editions in an ISO somebody has to pick one, and what cannot install by itself does not offer it.
+func TestWindowsISOUnattended(t *testing.T) {
+	ts := newTestApp(t)
+	home, pro := winImage{"Windows 11 Home", "Client", 9, 26100, ""}, winImage{"Windows 11 Pro", "Client", 9, 26100, ""}
+	for _, c := range []struct {
+		install, image string
+		unattends      bool
+	}{
+		{fakeWIM(home, pro), "", true},
+		{fakeWIM(pro), "Windows 11 Pro", true},
+		{fakeWIM(pro, pro), "", false}, // which one?
+		{fakeWIM(winImage{"Windows 10 Pro", "Client", 9, 10240, ""}), "Windows 10 Pro", false},
+	} {
+		img := fstest.MapFS{}
+		for name, text := range winFiles(c.install) {
+			img[name] = &fstest.MapFile{Data: []byte(text)}
+		}
+		info := isoInfo{}
+		info.inspectWindows(img, "win.iso")
+		e := &Entry{ID: "iso-win", Name: info.Name, Windows: true, iso: &isoFile{info: &info}}
+		if e.unattends() != c.unattends {
+			t.Errorf("%q: unattended is %v", info.Windows.Editions, e.unattends())
+		}
+		ts.app.share.isos = map[string]fs.FS{e.shareName(""): img}
+		o := installOffer{}
+		if err := ts.app.winOffer(httptest.NewRequest("POST", "/", nil), mac1, e, &o); err != nil || o.Image != c.image {
+			t.Errorf("%q: offers %q %v", info.Windows.Editions, o.Image, err)
+		}
+	}
+}
+
 // An ISO of a Windows gets a share of its own while the server runs, and those who are connected stay so.
 func TestWindowsISOShare(t *testing.T) {
 	ts, addr := withWindows(t, false)
@@ -111,7 +145,7 @@ func TestWindowsISOShare(t *testing.T) {
 	at := "/files/" + id + "/" + e.iso.stamp() + "/"
 
 	setSetting(ts.app.db, "windows_port", "445")
-	if menu := ts.menu(t); !strings.Contains(menu, "item "+id+" Windows 10 19041\n") || !strings.Contains(menu, at+"sources/boot.wim boot.wim || goto failed\n") {
+	if menu := ts.menu(t); !strings.Contains(menu, "item "+id+" Windows 10 19041 ${} >\n") || !strings.Contains(menu, at+"sources/boot.wim boot.wim || goto failed\n") {
 		t.Fatalf("not in the menu:\n%s", menu)
 	}
 	setSetting(ts.app.db, "windows_port", "10445")
@@ -134,6 +168,28 @@ func TestWindowsISOShare(t *testing.T) {
 	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, `\\127.0.0.1\`+e.shareName("")+"\\setup.exe\r\n") {
 		t.Errorf("setup of Windows 10, which knows no /InstallDrivers: %s", ini)
 	}
+
+	// it has the submenu, too, also under another name, and the editions that are in it
+	setSetting(ts.app.db, "windows_port", "445")
+	alone := id + "/unattended"
+	if menu := ts.menu(t); !strings.Contains(menu, "item "+alone+" Unattended\n") || !strings.Contains(menu, "/files/"+alone+"/"+e.iso.stamp()+"/winpeshl.ini winpeshl.ini") {
+		t.Errorf("the menu: %s", menu)
+	}
+	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
+	ts.want(t, c, "PUT", "/api/isos/w10.iso", `{"name":"Our PC"}`, 204, "")
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+alone+`"}`, 204, "")
+	if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+alone+"\n") {
+		t.Errorf("next boot: %s", got)
+	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"unattended":true`)
+	ts.want(t, http.DefaultClient, "GET", "/files/"+alone+"/"+e.iso.stamp()+"/winpeshl.ini", "", 200, "pxechamp-screen.exe, setup")
+	ts.want(t, http.DefaultClient, "GET", "/files/"+alone+"/00000000/winpeshl.ini", "", 404, "")
+	for _, f := range e.bootInitrds() {
+		ts.get(t, "/files/"+alone+"/"+e.iso.stamp()+"/"+f.File)
+	}
+	ts.get(t, "/files/"+alone+"/"+e.iso.stamp()+"/wimboot")
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"result":"loaded"`)
+	setSetting(ts.app.db, "windows_port", port)
 
 	open := func(share *smbtest.Client) string {
 		b, err := share.ReadFile("setup.exe")

@@ -102,7 +102,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 			label = i.Name
 		}
 		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
-		if o.Image == "" && (label == e.Name || i.Type == "Server") { // with a desktop
+		if o.Image == "" && e.iso == nil && (label == e.Name || i.Type == "Server") { // with a desktop
 			o.Image = i.Name
 		}
 	}
@@ -114,7 +114,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if len(o.Systems) == 0 {
 		return errors.New("there is no Windows in its install file")
 	}
-	if o.Image == "" {
+	if o.Image == "" && (e.iso == nil || len(o.Systems) == 1) { // of several in an ISO somebody picks one
 		o.Image = o.Systems[0].ID
 	}
 	o.Keymaps = slices.Sorted(maps.Keys(winKeyboards))

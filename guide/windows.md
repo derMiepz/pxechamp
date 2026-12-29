@@ -8,7 +8,7 @@ When you add one, pick its language. To change it later, open its page under **I
 licence terms of Microsoft are asked for once.
 
 Two languages at the same time, another edition or Windows? Drop its [ISO](custom.md#your-own-iso) on the page **Images**: Windows 10, 11 or Server 2016
-and newer, for 64 bits.
+and newer, for 64 bits. It has **Unattended**, too. With several editions in it you pick one.
 
 - Windows 10 and 11: pick "I don't have a product key", then **Pro**.
 - Windows 11 on a PC without TPM 2.0: turn on the switch on the page **Images**, **Windows**. Microsoft does not support it, and

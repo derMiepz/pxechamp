@@ -115,10 +115,14 @@ func handler(app *webApp) http.Handler {
 		}
 		name := r.PathValue("path")
 		if e.iso != nil {
-			var ok bool
-			if name, ok = strings.CutPrefix(name, e.iso.stamp()+"/"); !ok { // of the ISO that was there before
+			rest, alone := strings.CutPrefix(name, unattended+"/")
+			rest, ok := strings.CutPrefix(rest, e.iso.stamp()+"/")
+			if !ok { // of the ISO that was there before
 				http.NotFound(w, r)
 				return
+			}
+			if name = rest; alone {
+				name = unattended + "/" + rest
 			}
 		}
 		dir, file := os.DirFS(filepath.Join(data, "entries", e.files(), "current")), id+"/"+name
