@@ -1,0 +1,9 @@
+name: TinkerOS
+category: tools
+tags: [live]
+arch: [bios]
+note: a living TempleOS, needs 2 GB of RAM
+boot:
+  kernel: memdisk # it stays in RAM with the ISO, where TinkerOS finds its files again
+  initrd: [tinkeros.iso]
+  cmdline: iso raw
