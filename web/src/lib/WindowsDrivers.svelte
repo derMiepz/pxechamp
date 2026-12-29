@@ -86,7 +86,7 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Drivers</Card.Title>
-			<Card.Description>For all Windows images and ISOs. Before Windows 11 24H2 and Server 2025 only drivers of network cards work, and only during the setup.</Card.Description>
+			<Card.Description>For all Windows images and ISOs. Of several drivers for one card, each Windows gets the one made for it. Before Windows 11 24H2 and Server 2025 only drivers of network cards work, and only during the setup.</Card.Description>
 			<Card.Action class="flex gap-2">
 				<Button variant="outline" class="max-sm:hidden" onclick={() => folderInput.click()}><FolderIcon /> Add folder</Button>
 				<Button class="max-sm:h-11" onclick={() => input.click()}><PlusIcon /> Add files</Button>
@@ -105,7 +105,7 @@
 			{/if}
 			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}
-				<h2 class="text-muted-foreground mt-6 text-xs font-medium">Built-in</h2>
+				<h2 class="text-muted-foreground mt-6 text-xs font-medium">From the Microsoft Update Catalog, downloaded with Windows</h2>
 				<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>
 			{/if}
 		</Card.Content>
