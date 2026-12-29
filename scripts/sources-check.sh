@@ -1,7 +1,7 @@
 #!/bin/sh
 # Proves that a folder of scripts/sources.sh is complete: builds our programs from nothing but it and
 # compares them with those in git, and checks the source packages of Debian against their lists.
-# Needs Docker, musl-tools and dpkg-dev.
+# Needs Docker. The compiler for what contains musl is that of Debian 13, in a container: another one gives other bytes.
 #
 #	scripts/sources-check.sh DIR
 set -eu
@@ -43,9 +43,20 @@ cmp -l ipxe/snponly.efi pxechamp/ipxe/bin/snponly.efi | awk '!a { a = $1 } { b =
 echo "ok  snponly.efi, the same but for the time of the build"
 
 cp pxechamp/watcher/dropbear pxechamp/watcher/pxechamp-screen .
-pxechamp/watcher/dropbear.sh "$dir"/debian/dropbear_*.dsc >/dev/null
+docker build -q -t pxechamp-sources-check - >/dev/null <<'END'
+FROM debian:trixie
+RUN apt-get update -qq && apt-get install -qqy --no-install-recommends build-essential dpkg-dev musl-tools >/dev/null
+END
+cat >musl-gcc <<END
+#!/bin/sh
+exec docker run --rm --network none --user "$(id -u):$(id -g)" -v "$tmp:$tmp" -v "$dir:$dir:ro" -w "\$PWD" pxechamp-sources-check "\${0##*/}" "\$@"
+END
+chmod +x musl-gcc
+ln -s musl-gcc sh
+./sh pxechamp/watcher/dropbear.sh "$dir"/debian/dropbear_*.dsc >/dev/null
+rm sh
 cmp dropbear pxechamp/watcher/dropbear
-pxechamp/watcher/build.sh >/dev/null
+PATH="$tmp:$PATH" pxechamp/watcher/build.sh >/dev/null
 cmp pxechamp-screen pxechamp/watcher/pxechamp-screen
 cp pxechamp/watcher/pxechamp-screen.exe.gz .
 pxechamp/watcher/windows/build.sh >/dev/null
