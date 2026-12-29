@@ -2,7 +2,6 @@
 	// Quick install and Windows Unattended on the page of their machine, all at one spot: it starts, its overview with a question
 	// behind each line (as at the machine, install.sh), the last question, how it goes, and the end.
 	import { tick, untrack } from 'svelte';
-	import { page } from '$app/state';
 	import { api } from '#lib/api.js';
 	import { NETWORK_FIRST, atScreen, installStates, networkLate, scriptTypes } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -167,13 +166,10 @@
 	});
 
 	let card = $state();
-	// where the QR code at the machine and the page Quick install lead
-	const linked = $derived(page.url.hash === '#quick-install');
-
-	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));
+	const shown = $derived(status?.state ?? '');
 	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
 	$effect(() => {
-		step = shown === 'starting' && late ? 'late' : shown === 'none' && status ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
+		step = shown === 'starting' && late ? 'late' : shown === 'none' ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
 	});
 	// the end stays until the machine starts something else than its new system
 	let ended;
@@ -364,9 +360,7 @@
 	}
 
 	const messages = $derived({
-		none: status
-			? [`No word from ${name} any more`, `The machine was restarted, turned off or lost its network. Start ${name} there again.`]
-			: ['Quick install is not running', 'Start it from the boot menu or as the next boot.'],
+		none: [`No word from ${name} any more`, `The machine was restarted, turned off or lost its network. Start ${name} there again.`],
 		conflict: ['Two installers say that they are this machine', 'Go on at the machine, with its keyboard.'],
 		keyboard: ['Somebody goes on at the machine', `To go on here, start ${name} again.`]
 	});

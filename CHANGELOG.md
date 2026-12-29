@@ -9,6 +9,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was
   deleted after an installation and came back.
 - A deleted machine no longer comes back with its old installation. While an installation runs on it, it can't be deleted.
+- The page of a machine no longer changes to **Quick install** by itself, its tab lights up. The tab is in the address, so a reload keeps it.
+- The words over a screen that is gone no longer jump at each refresh.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

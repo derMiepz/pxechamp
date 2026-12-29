@@ -91,7 +91,7 @@
 						<div role="listitem" class="not-last:border-b">
 							<Item.Root class="[a]:hover:bg-muted/50 rounded-none border-0 px-2 focus-visible:ring-inset">
 								{#snippet child({ props })}
-									<a href="/clients/{c.mac}#quick-install" {...props}>
+									<a href="/clients/{c.mac}?tab=install" {...props}>
 										<Item.Content class="min-w-0">
 											<Item.Title class="max-w-full"><span class="truncate">{clientName(c)}</span></Item.Title>
 											<Item.Description>
