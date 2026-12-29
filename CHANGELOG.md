@@ -4,6 +4,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- An ISO for ARM computers: the page says so, and which one to take instead. Fedora Workstation for ARM was offered as if it could
+  start.
+
 ## 0.1.0-beta.2 - 2026-12-29
 
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.

@@ -92,7 +92,7 @@ func TestCD(t *testing.T) {
 		{"floppy and UEFI", []cdEntry{{0, 2, other}, {0xef, 0, fat}}, "--drive 0x00 {{.URL}}/medium.img", "{{.URL}}/medium.iso", 1440 << 10, ""},
 		{"hard disk", []cdEntry{{0, 4, fakeDisk(other)}}, "--drive 0x80 {{.URL}}/medium.img", "", 63*512 + 1440<<10, ""},
 		{"hard disk with UEFI", []cdEntry{{0, 4, fakeDisk(fat)}}, "--drive 0x80 {{.URL}}/medium.img", "{{.URL}}/medium.img", 63*512 + 1440<<10, ""},
-		{"ARM", []cdEntry{{0xef, 0, other}}, "", "", 0, none},
+		{"ARM", []cdEntry{{0xef, 0, other}}, "", "", 0, errARM.Error()},
 		{"empty floppy", []cdEntry{{0, 2, make([]byte, 1440<<10)}}, "", "", 0, none},
 		{"cut floppy", []cdEntry{{0, 3, fat}}, "", "", 0, none},
 	} {
