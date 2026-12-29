@@ -89,6 +89,7 @@
 		secret = null;
 		form = {
 			image,
+			file: '', // the ID of an answer file of one's own, '' = none
 			hostname: suggested(image),
 			user: suggestedUser(image),
 			moreKeys: [], // for this installation only
@@ -231,7 +232,7 @@
 
 	// an answer file of one's own says itself which disks it erases
 	const files = $derived((windows && offer.defaults.answer_files) || []);
-	const own = $derived(files.find((f) => `file:${f.id}` === form?.image));
+	const own = $derived(files.find((f) => f.id === form?.file));
 	const picking = $derived(offer?.systems.find((s) => s.id === form.image));
 	const system = $derived(own?.name ?? picking?.label);
 	const disk = $derived(own ? { name: own.disks.join(', '), has: offer.disks.filter((d) => own.disks.includes(d.name)).flatMap((d) => d.has) } : offer?.disks.find((d) => d.name === form.disk));
@@ -246,11 +247,12 @@
 	const lines = $derived.by(() => {
 		if (!form) return {};
 		const random = offer.password && form.password === offer.password;
-		if (own)
-			return {
-				system: { label: 'Answer file', value: own.name, note: own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk', ask: 'What to install', fields: ['image'] }
-			};
+		const file = files.length && {
+			file: { label: 'Answer file', value: own?.name ?? 'None', note: own && (own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk'), ask: 'Answer file', fields: ['file'] }
+		};
+		if (own) return file; // it says all the rest
 		const all = {
+			...file,
 			system: { label: 'System', value: system ?? 'Pick one', ask: 'What to install', fields: ['image'] },
 			disk: {
 				label: 'Disk',
@@ -302,18 +304,19 @@
 		asked = '';
 	}
 
-	function check(f, confirm = false) {
-		const { network, moreKeys, keysOff, scripts: ticked, ...answers } = f;
+	async function check(f, confirm = false) {
+		const { file: id, network, moreKeys, keysOff, scripts: ticked, ...answers } = f;
 		if (network === 'dhcp') Object.assign(answers, { address: '', gateway: '', dns: '' });
-		const file = files.find((x) => `file:${x.id}` === f.image);
-		if (file) answers.disk = file.disks.join(', ');
+		const file = files.find((x) => x.id === id);
+		if (file) Object.assign(answers, { image: `file:${id}`, disk: file.disks.join(', ') });
 		for (const k in answers) if (k !== 'password') answers[k] = answers[k].trim();
 		answers.keys = keysOf(f)
 			.filter((k) => !keysOff.includes(k.fingerprint))
 			.map((k) => k.line)
 			.join('\n');
 		answers.scripts = scripts.filter((s) => ticked[s.id] ?? s.always).map((s) => s.id);
-		return submit(() => api.put(`/install/${mac}`, { ...answers, id: offer.id, confirm }));
+		const refused = await submit(() => api.put(`/install/${mac}`, { ...answers, id: offer.id, confirm }));
+		return file && refused?.image ? { file: refused.image } : refused;
 	}
 
 	// OK: what the server says against this answer shows here, what it says against others at their lines
@@ -571,11 +574,15 @@
 							{#each offer.systems as s (s.id)}
 								<Field.Label for="system-{s.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value={s.id} id="system-{s.id}" />{s.label}</Field.Label>
 							{/each}
-							{#each files as f (f.id)}
-								<Field.Label for="system-{f.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value="file:{f.id}" id="system-{f.id}" />Answer file: {f.name}</Field.Label>
-							{/each}
 						</RadioGroup.Root>
 						{@render problem('image')}
+					{:else if asked === 'file'}
+						<RadioGroup.Root bind:value={draft.file} aria-label={line.ask} class="gap-0">
+							{#each [{ id: '', name: 'None' }, ...files] as f (f.id)}
+								<Field.Label for="file-{f.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value={f.id} id="file-{f.id}" />{f.name}</Field.Label>
+							{/each}
+						</RadioGroup.Root>
+						{@render problem('file')}
 					{:else if asked === 'disk'}
 						<RadioGroup.Root bind:value={draft.disk} aria-label={line.ask}>
 							{#each offer.disks as d (d.name)}

@@ -8,6 +8,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   forgets it 5 minutes after the installation, with Windows too.
 - At the end of Quick install the page of the machine says how the post-install scripts went. **Show output** opens the output of
   one that failed.
+- Windows Unattended: your own answer file has a line of its own on the page of the machine, above System.
 - Downloads and uploads show their speed in MB/s, the upgrade of PXEChamp also how far it is.
 
 ## 0.1.0-beta.2 - 2026-12-29
