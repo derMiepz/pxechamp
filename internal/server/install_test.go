@@ -149,6 +149,14 @@ func TestHardwareEntry(t *testing.T) {
 	ts.next(t, mac1, "efi")
 	const next = `{"next":"hwtest/info-only"}` // as 0.1.0-beta.1 called it
 	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, next, 400, "is not in the menu")
+	var got struct{ Images []entryJSON }
+	_, body := ts.call(t, c, "GET", "/api/v1/images", "")
+	json.Unmarshal([]byte(body), &got)
+	for _, e := range got.Images { // only the files of hwinfo are there
+		if want, ok := map[string]bool{"hwinfo": false, "hwtest": true, "home-assistant": true}[e.ID]; ok && (e.DownloadSize > 0) != want {
+			t.Errorf("%s: a download of %d bytes", e.ID, e.DownloadSize)
+		}
+	}
 	setEnabled(ts.app.db, "hwinfo", true)
 	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"size":100,`) // without the system
 	ts.app.db.Exec(`UPDATE entries SET picked = '' WHERE id = 'quick-install'`)

@@ -44,7 +44,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Quick install: post-install scripts get variables such as `DISTRO` and `PKG_MANAGER`. A new script lists them, with an example to uncomment.
 - Quick install tells what is in the machine, too: see **Hardware** on its page. Nothing needs to be installed for it.
 - New image: Hardware scan. It shows what is in the machine, on its screen and under **Hardware** on its page, and needs only 1 GB of RAM.
-  It replaces **Info only** of the hardware test. Add it under **Images**, **Built-in**.
+  It replaces **Info only** of the hardware test. Add it under **Images**, **Hardware**.
 - Ctrl+S saves a post-install script and the notes of a machine.
 - New theme Weeb, with Pixie and her friends, and the splash picture Weeb.
 - The settings show the log of the server.

@@ -55,6 +55,7 @@
 		clonezilla: CopyIcon,
 		gparted: ChartPieIcon,
 		grml: TerminalIcon,
+		hardware: CpuIcon, // the page with the two below
 		home: HouseIcon, // Home Assistant OS
 		hwinfo: ListIcon,
 		hwtest: CpuIcon,
