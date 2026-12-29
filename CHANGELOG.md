@@ -29,6 +29,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - The log has a link for the first setup, so nobody has to type the setup code.
 - The log and the table of `pxechamp check` say `image` instead of `entry`: `image=debian-trixie`.
 - `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
+- At the first start `pxechamp serve` says which folder has the images and settings.
+- The first line of the log has the version, the commit, the build time and the version of Go.
 - The web UI says when a new version of PXEChamp is out, and upgrades it
   from the settings. With a package or a container it shows the command. **Look now** looks at once.
 - The page of a machine shows its last 5 hardware tests, and what got worse.

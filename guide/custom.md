@@ -3,7 +3,8 @@
 Your own files are in `/var/lib/pxechamp/custom/`.
 
 - **Your own ISO:** drop the file, and it is in the boot menu. It stays as it is.
-- **Image plugin:** a folder that says what to start, for your own kernel or Windows PE. It can also download new versions by itself.
+- **Image plugin:** for a system that is not under **Add image**, like another Linux or your own Windows PE. A folder with its
+  files and a small text file that says how to start it. It can also download new versions by itself.
 
 ## Your own ISO
 
@@ -11,7 +12,7 @@ Drop an ISO on the page **Images**, or copy it into `custom/isos/`. **Add image*
 
 ## Image plugins
 
-Your own kernel in the boot menu:
+This puts a small Linux into the boot menu:
 
 1. Make a folder like `custom/image-plugins/my-linux/` and put your kernel and initrd into it.
 2. Write the file `entry.yaml` beside them:
