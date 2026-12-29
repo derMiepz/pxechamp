@@ -1,18 +1,15 @@
 package server
 
 import (
-	"bufio"
 	"bytes"
 	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +19,7 @@ import (
 
 	"github.com/insomniacslk/dhcp/dhcpv4"
 	"github.com/wubbl0rz/pxechamp/internal/oui"
+	"golang.org/x/sys/unix"
 )
 
 // Machines that never booted from here: PXEChamp looks who is in the network, or somebody types a MAC. What it finds
@@ -31,6 +29,7 @@ const (
 	searchBits = 23              // no more addresses than such a network has: the kernel remembers 1024 neighbours, for all networks together
 	perSocket  = 128             // packets that wait for an answer to ARP fill the buffer of their socket
 	answersIn  = 2 * time.Second // the kernel asks again after one
+	settlesIn  = 9 * time.Second // one that it knows from before it asks only after 5, up to three times
 	namesIn    = 2 * time.Second
 )
 
@@ -40,10 +39,14 @@ type device struct {
 	at           time.Time // when it was there last
 }
 
-type neighbour struct{ mac, ip, hostname string }
+type neighbour struct {
+	mac, ip, hostname string
+	at                time.Time // when it answered last
+}
 
-// device returns what is known of a MAC, a new one is added: when there is no room, for the oldest. The caller holds mu.
-func (cs *clients) device(mac string) *device {
+// device returns what is known of a MAC that was there at this time, a new one is added: when there is no room, for the
+// oldest. The caller holds mu.
+func (cs *clients) device(mac string, at time.Time) *device {
 	d := cs.devices[mac]
 	if d == nil {
 		if len(cs.devices) >= maxClients {
@@ -58,7 +61,9 @@ func (cs *clients) device(mac string) *device {
 		d = &device{}
 		cs.devices[mac] = d
 	}
-	d.at = time.Now()
+	if at.After(d.at) {
+		d.at = at
+	}
 	return d
 }
 
@@ -68,7 +73,7 @@ func (cs *clients) heard(req *dhcpv4.DHCPv4) {
 	if mac == "" {
 		return
 	}
-	d := cs.device(mac)
+	d := cs.device(mac, time.Now())
 	if h := req.HostName(); hostnameRE.MatchString(h) {
 		d.hostname = h
 	}
@@ -127,23 +132,60 @@ func knock(ifname string, from net.IP, to []net.IP) error {
 		defer conn.Close() // what still waits in it goes out
 	}
 	if sent > 0 {
-		failed = nil
+		return nil
 	}
-	time.Sleep(answersIn)
 	return failed
 }
 
-// readARP reads who answered on an interface from /proc/net/arp. One that answers for many addresses, like some
-// routers do, is there once.
-func readARP(r io.Reader, ifname string) (list []neighbour) {
-	for s := bufio.NewScanner(r); s.Scan(); {
-		// IP address, HW type, Flags, HW address, Mask, Device
-		f := strings.Fields(s.Text())
-		if len(f) != 6 || f[5] != ifname || f[2] == "0x0" { // 0x0: no answer
+// neighbours asks the kernel who is known on an interface. waits: it still asks one that has not answered since then,
+// which may be gone: without a word the kernel remembers them for days.
+func neighbours(ifindex int, since time.Time) (list []neighbour, waits bool, err error) {
+	b, err := syscall.NetlinkRIB(unix.RTM_GETNEIGH, unix.AF_INET)
+	if err != nil {
+		return nil, false, err
+	}
+	msgs, err := syscall.ParseNetlinkMessage(b)
+	if err != nil {
+		return nil, false, err
+	}
+	list, waits = readNeighbours(msgs, ifindex, time.Now(), since)
+	return list, waits, nil
+}
+
+// readNeighbours reads the answer of the kernel. One that answers for many addresses, like some routers do, is there once.
+func readNeighbours(msgs []syscall.NetlinkMessage, ifindex int, now, since time.Time) (list []neighbour, waits bool) {
+	for _, m := range msgs {
+		// struct ndmsg: family, 3 bytes of nothing, ifindex (4), state (2), flags, type. Then the attributes
+		if m.Header.Type != unix.RTM_NEWNEIGH || len(m.Data) < unix.SizeofNdMsg || int(binary.NativeEndian.Uint32(m.Data[4:])) != ifindex {
 			continue
 		}
-		if mac := parseMAC(f[3]); mac != "" {
-			list = append(list, neighbour{mac: mac, ip: f[0]})
+		state := binary.NativeEndian.Uint16(m.Data[8:])
+		if state&(unix.NUD_INCOMPLETE|unix.NUD_FAILED|unix.NUD_NOARP) != 0 || state == unix.NUD_NONE {
+			continue
+		}
+		var n neighbour
+		for b := m.Data[unix.SizeofNdMsg:]; len(b) >= unix.SizeofRtAttr; {
+			size := int(binary.NativeEndian.Uint16(b))
+			if size < unix.SizeofRtAttr || size > len(b) {
+				break
+			}
+			switch v := b[unix.SizeofRtAttr:size]; binary.NativeEndian.Uint16(b[2:]) {
+			case unix.NDA_DST:
+				n.ip = net.IP(v).String()
+			case unix.NDA_LLADDR:
+				n.mac = parseMAC(net.HardwareAddr(v).String())
+			case unix.NDA_CACHEINFO: // the first of its numbers: hundredths of a second since the last answer
+				if len(v) >= 4 {
+					n.at = now.Add(-time.Duration(binary.NativeEndian.Uint32(v)) * 10 * time.Millisecond)
+				}
+			}
+			b = b[min((size+3)&^3, len(b)):]
+		}
+		if state&(unix.NUD_DELAY|unix.NUD_PROBE) != 0 && n.at.Before(since) {
+			waits = true
+		}
+		if n.mac != "" && n.ip != "" {
+			list = append(list, n)
 		}
 	}
 	slices.SortFunc(list, func(a, b neighbour) int { return compareIP(a.ip, b.ip) })
@@ -152,7 +194,7 @@ func readARP(r io.Reader, ifname string) (list []neighbour) {
 		again := seen[n.mac]
 		seen[n.mac] = true
 		return again
-	})
+	}), waits
 }
 
 // compareIP sorts addresses by their numbers, those without one last.
@@ -192,22 +234,29 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	in := searched(n)
-	if !quiet {
-		to := slices.DeleteFunc(hosts(in), n.IP.Equal)
-		if err := knock(ifname, n.IP, to); err != nil {
-			return nil, nil, err
-		}
-	}
-	f, err := os.Open("/proc/net/arp")
+	iface, err := net.InterfaceByName(ifname)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer f.Close()
-	list := readARP(f, ifname)
-	if !quiet {
-		lookupNames(list)
+	in := searched(n)
+	if quiet {
+		list, _, err := neighbours(iface.Index, time.Time{})
+		return list, in, err
 	}
+	began := time.Now()
+	if err := knock(ifname, n.IP, slices.DeleteFunc(hosts(in), n.IP.Equal)); err != nil {
+		return nil, nil, err
+	}
+	time.Sleep(answersIn)
+	list, waits, err := neighbours(iface.Index, began)
+	for err == nil && waits && time.Since(began) < settlesIn {
+		time.Sleep(200 * time.Millisecond)
+		list, waits, err = neighbours(iface.Index, began)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	lookupNames(list)
 	return list, in, nil
 }
 
@@ -238,7 +287,7 @@ func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
 	cs, list := app.clients, []deviceJSON{}
 	cs.mu.Lock()
 	for _, o := range near {
-		d := cs.device(o.mac)
+		d := cs.device(o.mac, o.at)
 		d.ip, d.hostname = o.ip, cmp.Or(d.hostname, o.hostname) // what it calls itself is better
 	}
 	var macs []string

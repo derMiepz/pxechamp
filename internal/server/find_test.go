@@ -1,16 +1,19 @@
 package server
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/insomniacslk/dhcp/dhcpv4"
+	"golang.org/x/sys/unix"
 )
 
 func parseNet(t *testing.T, s string) *net.IPNet {
@@ -44,17 +47,45 @@ func TestSearched(t *testing.T) {
 	}
 }
 
-func TestReadARP(t *testing.T) {
-	got := readARP(strings.NewReader(`IP address       HW type     Flags       HW address            Mask     Device
-192.168.1.100    0x1         0x2         52:54:00:99:00:02     *        eth0
-192.168.1.9      0x1         0x2         52:54:00:99:00:01     *        eth0
-192.168.1.10     0x1         0x2         52:54:00:99:00:01     *        eth0
-192.168.1.11     0x1         0x0         00:00:00:00:00:00     *        eth0
-192.168.1.12     0x1         0x0         52:54:00:99:00:03     *        eth0
-172.17.0.2       0x1         0x2         52:54:00:99:00:04     *        docker0
-`), "eth0")
-	if want := []neighbour{{mac: mac1, ip: "192.168.1.9"}, {mac: mac2, ip: "192.168.1.100"}}; !slices.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+// Linux remembers for days who was there once. That is no sign that it is there now.
+func TestReadNeighbours(t *testing.T) {
+	now := time.Now()
+	entry := func(ifindex uint32, state uint16, ip, mac string, seconds uint32) syscall.NetlinkMessage {
+		b := binary.NativeEndian.AppendUint32([]byte{unix.AF_INET, 0, 0, 0}, ifindex)
+		b = append(binary.NativeEndian.AppendUint16(b, state), 0, 0)
+		add := func(kind uint16, v []byte) {
+			b = binary.NativeEndian.AppendUint16(b, uint16(4+len(v)))
+			b = append(binary.NativeEndian.AppendUint16(b, kind), v...)
+			b = append(b, make([]byte, -len(b)&3)...)
+		}
+		add(unix.NDA_DST, net.ParseIP(ip).To4())
+		if hw, err := net.ParseMAC(mac); err == nil {
+			add(unix.NDA_LLADDR, hw)
+		}
+		add(unix.NDA_CACHEINFO, append(binary.NativeEndian.AppendUint32(nil, seconds*100), make([]byte, 12)...))
+		return syscall.NetlinkMessage{Header: syscall.NlMsghdr{Type: unix.RTM_NEWNEIGH}, Data: b}
+	}
+	list := []syscall.NetlinkMessage{
+		entry(2, unix.NUD_STALE, "192.168.1.100", mac2, 3600),
+		entry(2, unix.NUD_REACHABLE, "192.168.1.9", mac1, 0),
+		entry(2, unix.NUD_REACHABLE, "192.168.1.10", mac1, 0),
+		entry(2, unix.NUD_INCOMPLETE, "192.168.1.11", "", 0),
+		entry(2, unix.NUD_FAILED, "192.168.1.12", "52:54:00:99:00:03", 9),
+		entry(3, unix.NUD_DELAY, "172.17.0.2", "52:54:00:99:00:04", 9),
+		{Header: syscall.NlMsghdr{Type: unix.NLMSG_DONE}, Data: make([]byte, 4)},
+		{Header: syscall.NlMsghdr{Type: unix.RTM_NEWNEIGH}, Data: []byte{2}},
+	}
+	got, waits := readNeighbours(list, 2, now, now.Add(-5*time.Second))
+	if want := []neighbour{{mac: mac1, ip: "192.168.1.9", at: now}, {mac: mac2, ip: "192.168.1.100", at: now.Add(-time.Hour)}}; !slices.Equal(got, want) || waits {
+		t.Errorf("got %v, waits %v, want %v", got, waits, want)
+	}
+	for _, state := range []uint16{unix.NUD_DELAY, unix.NUD_PROBE} {
+		if _, waits := readNeighbours(append(list, entry(2, state, "192.168.1.13", "52:54:00:99:00:05", 60)), 2, now, now.Add(-5*time.Second)); !waits {
+			t.Errorf("state %#x: does not wait for the answer", state)
+		}
+		if _, waits := readNeighbours(append(list, entry(2, state, "192.168.1.13", "52:54:00:99:00:05", 3)), 2, now, now.Add(-5*time.Second)); waits {
+			t.Errorf("state %#x: waits for one that has answered", state)
+		}
 	}
 }
 
@@ -97,10 +128,10 @@ func TestFind(t *testing.T) {
 
 	ts.finds(t)
 	ts.want(t, c, "POST", find, "", 200, `{"devices":[],"network":"10.0.0.0/24"}`)
-	ts.finds(t, neighbour{mac2, "10.0.0.100", ""}, neighbour{mac1, "10.0.0.9", "from-dns"})
+	ts.finds(t, neighbour{mac: mac2, ip: "10.0.0.100", at: time.Unix(1800000000, 0)}, neighbour{mac: mac1, ip: "10.0.0.9", hostname: "from-dns", at: time.Now()})
 	ts.want(t, c, "POST", find, "", 200, `{"devices":[{"mac":"`+mac1+`","hostname":"from-dns","ip":"10.0.0.9","maker":"QEMU","last_seen":"`)
-	ts.want(t, c, "POST", find, "", 200, `{"mac":"`+mac2+`","hostname":"","ip":"10.0.0.100","maker":"QEMU"`)
-	ts.want(t, c, "GET", "/api/v1/machines", "", 200, "[]") // nothing is added by itself
+	ts.want(t, c, "POST", find, "", 200, `{"mac":"`+mac2+`","hostname":"","ip":"10.0.0.100","maker":"QEMU","last_seen":"2027-01-15T08:00:00Z"`) // not now
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, "[]")                                                                                     // nothing is added by itself
 
 	ts.next(t, mac1, "efi") // it boots: a machine now
 	if _, body := ts.call(t, c, "POST", find, ""); strings.Contains(body, mac1) || !strings.Contains(body, mac2) {
@@ -122,7 +153,7 @@ func TestHeard(t *testing.T) {
 	asks(mac2, "<b>x</b>", dhcpv4.WithMessageType(dhcpv4.MessageTypeDiscover), dhcpv4.WithOption(dhcpv4.OptRequestedIPAddress(net.IPv4(10, 0, 0, 5)))) // only a wish
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, `"mac":"`+mac1+`","hostname":"gaming-pc","ip":"10.0.0.9"`)
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, `"mac":"`+mac2+`","hostname":"","ip":""`)
-	ts.finds(t, neighbour{mac1, "10.0.0.10", "pc-9"})
+	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.10", hostname: "pc-9", at: time.Now().Add(-time.Hour)})
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, `"hostname":"gaming-pc","ip":"10.0.0.10"`)
 
 	// anyone can make up MACs
@@ -130,7 +161,7 @@ func TestHeard(t *testing.T) {
 	defer cs.mu.Unlock()
 	cs.devices[mac1].at = time.Now().Add(-time.Hour)
 	for i := range maxClients {
-		cs.device(fmt.Sprintf("52:54:00:98:%02x:%02x", i>>8, i&255))
+		cs.device(fmt.Sprintf("52:54:00:98:%02x:%02x", i>>8, i&255), time.Now())
 	}
 	if len(cs.devices) != maxClients || cs.devices[mac1] != nil {
 		t.Errorf("%d devices, the oldest is there: %v", len(cs.devices), cs.devices[mac1] != nil)
@@ -143,7 +174,7 @@ func TestAddMachine(t *testing.T) {
 	c, cs := ts.loggedIn(t), ts.app.clients
 	events := ts.listen(t, c)
 	ts.want(t, c, "POST", "/api/clients", `{"mac":"nas"}`, 422, `"field":"mac"`)
-	ts.finds(t, neighbour{mac1, "10.0.0.9", "gaming-pc"})
+	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.9", hostname: "gaming-pc", at: time.Now()})
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, mac1)
 	ts.want(t, c, "POST", "/api/clients", `{"mac":"525400990001","name":" Living room\n"}`, 204, "")
 	waitEvent(t, events, "machine", mac1)
