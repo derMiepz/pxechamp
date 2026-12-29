@@ -35,10 +35,6 @@ Set the CPU type to `host`.
 Is Samba running on the server? It uses the same port, 445. Stop it, or change **Windows share port** in the settings. Another
 port works only with Windows 11 24H2, Server 2025 and newer.
 
-## "PXEChamp did not hand out the post-install scripts"
-
-Restart the machine and try again.
-
 ## No network after Quick install
 
 The card needs firmware. Install `firmware-linux` on Debian, `linux-firmware` on the others, and `kernel-modules` too on
