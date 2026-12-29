@@ -1,6 +1,7 @@
 <script>
-	// Machines that never booted from here: what is in the network now, or a MAC that somebody types. The server cannot tell
-	// a PC from a phone, so nothing is added by itself. It stays open: several can be added.
+	// Machines that never booted from here: what is known without sending anything, what a search adds to it, or a MAC that
+	// somebody types. The server cannot tell a PC from a phone, so nothing is added by itself. It stays open: several can be added.
+	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
 	import { ago, matches } from '#lib/format.js';
 	import { focusError, plain, submit } from '#lib/form.js';
@@ -15,39 +16,45 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
+	import SearchIcon from '@lucide/svelte/icons/search';
 
 	let { open = $bindable(false) } = $props();
 	const MANY = 10;
 	let devices = $state([]), network = $state(''), search = $state('');
-	let searching = $state(false), failed = $state('');
+	let looking = $state(false), searching = $state(false), searched = $state(false), failed = $state('');
 	let mac = $state(''), name = $state(''), errors = $state({}), saving = $state(false);
 	let form = $state(null), content = $state(null);
 
 	let asks = 0; // an answer to a dialog that was closed since is dropped
-	async function find() {
+	async function find(all) {
 		const ask = ++asks;
-		searching = true;
+		looking = true;
+		searching = all;
 		failed = '';
 		try {
-			const found = await api.post('/clients/find');
+			const found = await (all ? api.post : api.get)('/clients/find');
 			if (ask !== asks) return;
 			({ devices, network } = found);
+			searched = all;
 		} catch (e) {
 			if (ask !== asks) return;
 			failed = e.message;
 		}
-		searching = false;
+		looking = searching = false;
 	}
 	$effect(() => {
 		if (!open) return;
 		devices = [];
 		network = search = mac = name = '';
 		errors = {};
-		find();
+		searched = false;
+		find(false);
 		return () => asks++;
 	});
 
-	const added = (d) => data.clients.some((c) => c.mac === d.mac || c.macs.includes(d.mac));
+	const kinds = { netboot: 'Asked for network boot', windows: 'Windows', android: 'Android', random: 'Random MAC', router: 'Router' };
+	const added = (d) => data.clients.find((c) => c.mac === d.mac || c.macs.includes(d.mac));
+	const show = (mac) => goto(`/clients/${mac}`); // for its name and its next boot
 	const found = $derived(devices.filter((d) => matches(search, d.hostname, '', [d.maker, d.ip, d.mac])));
 	const add = (d) => run(() => api.post('/clients', { mac: d.mac }));
 	async function addTyped(ev) {
@@ -57,7 +64,8 @@
 		saving = false;
 		errors = wrong ?? {};
 		if (wrong) return focusError(form);
-		toast.success(`${name.trim() || mac.trim()} added`);
+		const key = mac.toLowerCase().replace(/[^0-9a-f]/g, '').match(/../g).join(':');
+		toast.success(`${name.trim() || key} added`, { action: { label: 'Open', onClick: () => show(key) } });
 		mac = name = '';
 		reloadClients();
 	}
@@ -74,19 +82,19 @@
 	>
 		<Dialog.Header>
 			<Dialog.Title>Add machine</Dialog.Title>
-			<Dialog.Description>What is in the network now, phones and TVs too. Is it a laptop? Plug in its cable first: over Wi-Fi it has another MAC.</Dialog.Description>
+			<Dialog.Description>Likely PCs come first. Is it a laptop? Plug in its cable first: over Wi-Fi it has another MAC.</Dialog.Description>
 		</Dialog.Header>
 		{#if devices.length > MANY}
 			<Input type="search" bind:value={search} class="max-sm:h-11" placeholder="Name, maker or address" aria-label="Search" autocomplete="off" spellcheck="false" />
 		{/if}
 		<!-- one height, so that the dialog does not move while you type or it searches -->
 		<div class="@container -mx-4 overflow-hidden border-y">
-			<div class="h-[min(20rem,40dvh)] [scrollbar-width:thin] overflow-x-hidden overflow-y-auto" aria-busy={searching}>
+			<div class="h-[min(20rem,40dvh)] [scrollbar-width:thin] overflow-x-hidden overflow-y-auto" aria-busy={looking}>
 				<div class="ml-4 w-[calc(100cqw-2rem)]">
 					{#if failed}
 						<p class="text-destructive py-8 text-center text-sm break-words" role="alert">{failed}</p>
-					{:else if searching && !devices.length}
-						<p class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm" role="status"><Spinner /> Searching the network</p>
+					{:else if looking && !devices.length}
+						<p class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm" role="status"><Spinner /> {searching ? 'Searching the network' : 'Loading'}</p>
 					{:else}
 						<Item.Group class="gap-0">
 							{#each found as d (d.mac)}
@@ -96,23 +104,22 @@
 									<Item.Content class="min-w-0">
 										<Item.Title class="break-all">{d.hostname || d.maker || 'Unknown'}</Item.Title>
 										<Item.Description class="line-clamp-none text-xs break-words">
-											{[d.hostname && d.maker, d.ip, d.mac, gone && `seen ${ago(d.last_seen)}`].filter(Boolean).join(' · ')}
+											{[kinds[d.kind], d.hostname && d.maker, d.ip, d.mac, gone && `seen ${ago(d.last_seen)}`].filter(Boolean).join(' · ')}
 										</Item.Description>
 									</Item.Content>
-									<!-- aria-disabled, not disabled: that would take the focus away -->
+									<!-- one button for both, so that it keeps the focus; the second half of a double click opens nothing -->
 									<Button
-										variant={there ? 'ghost' : 'outline'}
+										variant={there ? 'default' : 'outline'}
 										size="sm"
-										class="phone:h-11 w-20 {there ? 'text-success hover:text-success pointer-events-none' : ''}"
-										aria-disabled={there}
-										aria-label="{there ? 'Added' : 'Add'}: {d.hostname || d.maker || d.mac}"
-										onclick={() => !there && add(d)}
+										class="phone:h-11 w-20"
+										aria-label="{there ? 'Added, open' : 'Add'}: {d.hostname || d.maker || d.mac}"
+										onclick={(ev) => (there ? ev.detail < 2 && show(there.mac) : add(d))}
 									>
-										{#if there}<CheckIcon /> Added{:else}<PlusIcon /> Add{/if}
+										{#if there}<CheckIcon /> Open{:else}<PlusIcon /> Add{/if}
 									</Button>
 								</Item.Root>
 							{:else}
-								<p class="text-muted-foreground py-8 text-center text-sm">{devices.length ? 'Nothing found.' : 'Nothing else is in the network. Is the machine on?'}</p>
+								<p class="text-muted-foreground py-8 text-center text-sm">{devices.length ? 'Nothing found.' : searched ? 'Nothing else is in the network. Is the machine on?' : 'Nothing known yet.'}</p>
 							{/each}
 						</Item.Group>
 					{/if}
@@ -120,8 +127,10 @@
 			</div>
 		</div>
 		<div class="flex items-center justify-between gap-2">
-			<p class="text-muted-foreground min-w-0 text-xs">{network && `Searched: ${network}`}</p>
-			<Button variant="outline" size="sm" class="phone:h-11" loading={searching} onclick={find}><RefreshIcon /> Search again</Button>
+			<p class="text-muted-foreground min-w-0 text-xs">{network && (searched ? `Searched: ${network}` : `The search sends a small packet to each address in ${network}.`)}</p>
+			<Button variant={searched ? 'outline' : 'default'} size="sm" class="phone:h-11" loading={searching} onclick={() => find(true)}>
+				{#if searched}<RefreshIcon /> Search again{:else}<SearchIcon /> Search{/if}
+			</Button>
 		</div>
 		<form novalidate class="grid gap-2 border-t pt-4" onsubmit={addTyped} bind:this={form}>
 			<p class="text-sm font-medium">Is it off? Type its MAC</p>

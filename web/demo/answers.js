@@ -4,6 +4,7 @@ import { Machine } from './machine.js';
 import { devices, driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const found = (s, list) => ({ network: '192.0.2.0/24', devices: list.filter((d) => !s.machines.some((m) => m.mac === d.mac)).map((d) => ({ ...d, last_seen: now() })) });
 const now = () => new Date().toISOString();
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const pictures = import.meta.glob(['../../splash/*.png', '!**/card.png'], { eager: true, query: '?url', import: 'default' });
@@ -357,9 +358,10 @@ const routes = {
 		const { boots, installed, hardware, hwtests } = s.machine(mac);
 		return structuredClone({ boots, installed, hardware, hwtests });
 	},
+	'GET /api/clients/find': (s) => found(s, devices.filter((d) => d.known)),
 	'POST /api/clients/find': async (s) => {
 		await wait(1500);
-		return { network: '192.0.2.0/24', devices: devices.filter((d) => !s.machines.some((m) => m.mac === d.mac)).map((d) => ({ ...d, last_seen: now() })) };
+		return found(s, devices);
 	},
 	'POST /api/clients': (s, p, { mac, name = '' }) => {
 		const digits = mac.toLowerCase().replace(/[:.\-\s]/g, ''), key = digits.match(/../g)?.join(':');

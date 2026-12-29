@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -114,6 +115,7 @@ func TestFind(t *testing.T) {
 	c, find := ts.loggedIn(t), "/api/clients/find"
 	ts.want(t, http.DefaultClient, "POST", find, "", 401, "")
 	ts.want(t, http.DefaultClient, "POST", "/api/clients", `{"mac":"`+mac1+`"}`, 401, "")
+	ts.want(t, http.DefaultClient, "GET", find, "", 401, "")
 
 	// a dev server sends nothing
 	var asked []string
@@ -123,8 +125,9 @@ func TestFind(t *testing.T) {
 	}
 	ts.want(t, c, "POST", find, "", 502, "network is down")
 	ts.app.about.PXE = true
+	ts.want(t, c, "GET", find, "", 502, "network is down") // only a POST sends something
 	ts.want(t, c, "POST", find, "", 502, "network is down")
-	if !slices.Equal(asked, []string{"eth0 true", "eth0 false"}) {
+	if !slices.Equal(asked, []string{"eth0 true", "eth0 true", "eth0 false"}) {
 		t.Errorf("asked %q", asked)
 	}
 
@@ -170,6 +173,37 @@ func TestHeard(t *testing.T) {
 	}
 }
 
+// What is likely a PC comes first, and only what is certain gets a word.
+func TestKinds(t *testing.T) {
+	ts := newTestApp(t)
+	c, cs := ts.loggedIn(t), ts.app.clients
+	for mac, class := range map[string]string{
+		"bc:24:11:00:00:07": "PXEClient:Arch:00011:UNDI:003000",
+		"3c:5a:b4:00:00:03": "MSFT 5.0",
+		"3c:5a:b4:00:00:05": "android-dhcp-14",
+		"3c:5a:b4:00:00:06": "MSFT 5.0 XBOX",
+	} {
+		hw, _ := net.ParseMAC(mac)
+		req, _ := dhcpv4.New(dhcpv4.WithHwAddr(hw), dhcpv4.WithOption(dhcpv4.OptClassIdentifier(class)))
+		cs.sawDHCP(req, "")
+	}
+	ts.finds(t, neighbour{mac: "bc:24:11:00:00:01", ip: "10.0.0.1", router: true}, neighbour{mac: "da:a1:19:00:00:02", ip: "10.0.0.2"},
+		neighbour{mac: "3c:5a:b4:00:00:03", ip: "10.0.0.3"}, neighbour{mac: "bc:24:11:00:00:04", ip: "10.0.0.4"}, neighbour{mac: "3c:5a:b4:00:00:05", ip: "10.0.0.5"},
+		neighbour{mac: "3c:5a:b4:00:00:06", ip: "10.0.0.6"}, neighbour{mac: "bc:24:11:00:00:07", ip: "10.0.0.7"})
+	_, body := ts.call(t, c, "GET", "/api/clients/find", "")
+	var got struct{ Devices []deviceJSON }
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err)
+	}
+	list := ""
+	for _, d := range got.Devices {
+		list += strings.TrimPrefix(d.IP, "10.0.0.") + d.Kind + " "
+	}
+	if want := "7netboot 3windows 4 6 2random 5android 1router "; list != want {
+		t.Errorf("got %s, want %s", list, want)
+	}
+}
+
 // The addresses in here go to no public DNS server, also not by way of systemd-resolved.
 func TestPrivateDNS(t *testing.T) {
 	dir := t.TempDir()
@@ -194,6 +228,18 @@ func TestPrivateDNS(t *testing.T) {
 	}
 	if got := privateDNS(filepath.Join(dir, "none"), resolved); got != "" {
 		t.Errorf("no file: %q", got)
+	}
+}
+
+func TestGateway(t *testing.T) {
+	hex := func(a, b, c, d byte) string {
+		return fmt.Sprintf("%08X", binary.NativeEndian.Uint32([]byte{a, b, c, d}))
+	}
+	routes := "Iface\tDestination\tGateway\tFlags\nwlan0\t00000000\t" + hex(10, 0, 0, 1) + "\t0003\neth0\t" + hex(192, 168, 1, 0) + "\t00000000\t0001\neth0\t00000000\t" + hex(192, 168, 1, 254) + "\t0003\n"
+	for ifname, want := range map[string]string{"eth0": "192.168.1.254", "wlan0": "10.0.0.1", "eth1": ""} {
+		if got := gateway(routes, ifname); got != want {
+			t.Errorf("%s: %q, want %q", ifname, got, want)
+		}
 	}
 }
 

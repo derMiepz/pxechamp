@@ -50,13 +50,14 @@ export const scripts = [
 const nvme = { health: 'ok', name: 'nvme0n1', model: 'Demo SSD 1TB', values: '41 °C, 3 % used, 8120 h' };
 const old = { health: 'warn', name: 'sda', model: 'Demo HDD 4TB', values: '36 °C, 12 bad sectors, 31044 h' };
 
-// what Add machine finds
+// what Add machine finds, known: before the search
 export const devices = [
-	{ mac: '00:00:5e:00:53:01', hostname: 'router', ip: '192.0.2.1', maker: 'AVM' },
-	{ mac: '00:00:5e:00:53:21', hostname: 'gaming-pc', ip: '192.0.2.41', maker: 'ASUSTek' },
-	{ mac: '00:00:5e:00:53:22', hostname: 'printer', ip: '192.0.2.42', maker: 'Brother' },
+	{ mac: '00:00:5e:00:53:21', hostname: 'gaming-pc', ip: '192.0.2.41', maker: 'ASUS', kind: 'windows', known: true },
 	{ mac: '00:00:5e:00:53:23', hostname: '', ip: '192.0.2.43', maker: 'Intel' },
-	{ mac: '00:00:5e:00:53:24', hostname: 'tv', ip: '192.0.2.44', maker: 'Samsung' }
+	{ mac: '00:00:5e:00:53:22', hostname: 'printer', ip: '192.0.2.42', maker: 'Brother' },
+	{ mac: '00:00:5e:00:53:24', hostname: 'tv', ip: '192.0.2.44', maker: 'Samsung', known: true },
+	{ mac: '02:00:5e:00:53:25', hostname: '', ip: '192.0.2.45', maker: '', kind: 'random' },
+	{ mac: '00:00:5e:00:53:01', hostname: 'router', ip: '192.0.2.1', maker: 'AVM', kind: 'router', known: true }
 ];
 
 // add makes a machine that is off; below it does what it did last

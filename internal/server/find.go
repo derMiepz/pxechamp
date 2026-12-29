@@ -14,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -39,11 +40,37 @@ const (
 type device struct {
 	hostname, ip string
 	at           time.Time // when it was there last
+	class        string    // what it says in its DHCP requests about its system
+	router       bool
+}
+
+// makers of PCs and of what is in them. ASUS makes routers, too, and HP printers: this only sorts, nobody gets to read it.
+var pcMakers = regexp.MustCompile(`(?i)^(acer$|asrock|asus|biostar|clevo|compal info|compulab|dell|elitegroup|framework|fujitsu|gigabyte|hp|hpe|intel|lcfc|lenovo|microsoft|msi|parallels|pcs systemtechnik|pegatron|proxmox|qemu|quanta computer|realtek|shuttle|supermicro|vmware|wistron)\b`)
+
+// kind tells what is certain about a device ("" = nothing), and its place in the list: likely PCs come first.
+func (d *device) kind(mac, maker string) (string, int) {
+	hw, _ := net.ParseMAC(mac)
+	switch {
+	case strings.HasPrefix(d.class, "PXEClient"), strings.HasPrefix(d.class, "HTTPClient"):
+		return "netboot", 0
+	case d.router:
+		return "router", 5
+	case d.class == "MSFT 5.0":
+		return "windows", 1
+	case strings.HasPrefix(d.class, "android-dhcp"):
+		return "android", 4
+	case maker == "" && len(hw) > 0 && hw[0]&2 != 0: // phones make one up for each Wi-Fi
+		return "random", 3
+	case pcMakers.MatchString(maker):
+		return "", 1
+	}
+	return "", 2
 }
 
 type neighbour struct {
 	mac, ip, hostname string
 	at                time.Time // when it answered last
+	router            bool
 }
 
 // device returns what is known of a MAC that was there at this time, a new one is added: when there is no room, for the
@@ -79,6 +106,7 @@ func (cs *clients) heard(req *dhcpv4.DHCPv4) {
 	if h := req.HostName(); hostnameRE.MatchString(h) {
 		d.hostname = h
 	}
+	d.class = req.ClassIdentifier()
 	if ip := req.RequestedIPAddress(); ip != nil && req.MessageType() == dhcpv4.MessageTypeRequest {
 		d.ip = ip.String()
 	}
@@ -272,6 +300,20 @@ func lookupNames(list []neighbour) {
 	wg.Wait()
 }
 
+// gateway reads the address of the router from the routes of the kernel (/proc/net/route), "" = none on this interface.
+func gateway(routes, ifname string) string {
+	for line := range strings.Lines(routes) {
+		f := strings.Fields(line)
+		if len(f) < 3 || f[0] != ifname || f[1] != "00000000" {
+			continue
+		}
+		if n, err := strconv.ParseUint(f[2], 16, 32); err == nil && n != 0 {
+			return net.IP(binary.NativeEndian.AppendUint32(nil, uint32(n))).String()
+		}
+	}
+	return ""
+}
+
 // search looks who is in the network of an interface, and tells which part of it that was. quiet: sends nothing, so it
 // finds only who the kernel knows already.
 func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
@@ -284,8 +326,16 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 		return nil, nil, err
 	}
 	in := searched(n)
+	routes, _ := os.ReadFile("/proc/net/route")
+	router := gateway(string(routes), ifname)
+	mark := func(list []neighbour) {
+		for i := range list {
+			list[i].router = list[i].ip == router
+		}
+	}
 	if quiet {
 		list, _, err := neighbours(iface.Index, time.Time{})
+		mark(list)
 		return list, in, err
 	}
 	began := time.Now()
@@ -301,6 +351,7 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	mark(list)
 	lookupNames(list)
 	return list, in, nil
 }
@@ -311,29 +362,36 @@ type deviceJSON struct {
 	IP       string     `json:"ip"`
 	Maker    string     `json:"maker"`
 	LastSeen *time.Time `json:"last_seen"`
+	Kind     string     `json:"kind,omitempty"` // netboot (it asked for that), windows, android, random (its MAC), router
+	rank     int
 }
 
-// handleFind looks who is in the network now, and lists those that are no machines yet, with those that asked for an
-// address since the start of PXEChamp. It takes some seconds.
+// handleFind lists who is in the network and is no machine yet: those that asked for an address since the start of
+// PXEChamp, and those the kernel knows. A POST looks for more first, which takes some seconds.
 func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
-	app.findMu.Lock()
-	defer app.findMu.Unlock()
-	if r.Context().Err() != nil { // nobody waits for it any more
-		return
+	search := r.Method == http.MethodPost
+	if search {
+		app.findMu.Lock()
+		defer app.findMu.Unlock()
+		if r.Context().Err() != nil { // nobody waits for it any more
+			return
+		}
 	}
 	n := app.net.Load().Interface
-	near, in, err := app.search(n, !app.about.PXE) // a dev server sends nothing into the network
+	near, in, err := app.search(n, !search || !app.about.PXE) // a dev server sends nothing into the network
 	if err != nil {
 		slog.Error("find machines", "interface", n, "err", err)
 		problem(w, http.StatusBadGateway, "the network could not be searched: "+err.Error())
 		return
 	}
-	slog.Info("find machines", "interface", n, "network", in, "found", len(near))
+	if search {
+		slog.Info("find machines", "interface", n, "network", in, "found", len(near))
+	}
 	cs, list := app.clients, []deviceJSON{}
 	cs.mu.Lock()
 	for _, o := range near {
 		d := cs.device(o.mac, o.at)
-		d.ip, d.hostname = o.ip, cmp.Or(d.hostname, o.hostname) // what it calls itself is better
+		d.ip, d.hostname, d.router = o.ip, cmp.Or(d.hostname, o.hostname), o.router // what it calls itself is better
 		if c := cs.find(o.mac); c != nil {
 			cs.answers(c, o.at)
 		}
@@ -342,16 +400,18 @@ func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
 	for mac, d := range cs.devices {
 		if cs.find(mac) == nil {
 			macs = append(macs, mac)
-			list = append(list, deviceJSON{mac, d.hostname, d.ip, "", unixTime(d.at.Unix())})
+			list = append(list, deviceJSON{MAC: mac, Hostname: d.hostname, IP: d.ip, LastSeen: unixTime(d.at.Unix())})
 		}
 	}
-	cs.mu.Unlock()
 	makers := oui.Makers(macs)
 	for i := range list {
-		list[i].Maker = makers[list[i].MAC]
+		l := &list[i]
+		l.Maker = makers[l.MAC]
+		l.Kind, l.rank = cs.devices[l.MAC].kind(l.MAC, l.Maker)
 	}
+	cs.mu.Unlock()
 	slices.SortFunc(list, func(a, b deviceJSON) int {
-		return cmp.Or(compareIP(a.IP, b.IP), strings.Compare(a.MAC, b.MAC))
+		return cmp.Or(a.rank-b.rank, compareIP(a.IP, b.IP), strings.Compare(a.MAC, b.MAC))
 	})
 	writeJSON(w, map[string]any{"network": in.String(), "devices": list})
 }

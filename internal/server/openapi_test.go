@@ -60,6 +60,7 @@ var notPublic = map[string]string{
 	"PUT /api/splash/{name}":                 "settings",
 	"DELETE /api/splash/{name}":              "settings",
 	"POST /api/clients":                      "adds machines by hand, after a look at what was found",
+	"GET /api/clients/find":                  "tells what else is in the network",
 	"POST /api/clients/find":                 "tells what else is in the network",
 	"DELETE /api/clients/{mac}":              "deletes the name and the history of a machine",
 	"GET /api/clients/{mac}/screen":          "whoever sees the screen sees passwords",

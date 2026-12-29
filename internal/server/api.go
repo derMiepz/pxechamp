@@ -213,6 +213,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/clients/{mac}/messages", a.protect(app.handleMessages))
 	api.HandleFunc("PUT /api/v1/machines/{mac}", a.protect(app.handleClient))
 	api.HandleFunc("POST /api/clients", a.protect(app.handleAddClient))
+	api.HandleFunc("GET /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("POST /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("DELETE /api/clients/{mac}", a.protect(app.handleRemoveClient))
 	api.HandleFunc("GET /api/clients/{mac}/screen", a.protect(app.handleScreen))
