@@ -68,18 +68,9 @@ It needs only your `boot.wim`, no wimboot and no BCD:
 
 The drivers on the page **Windows** are only for Windows Setup. Add yours to `boot.wim` with `Dism /Add-Driver`.
 
-Do you build it again and again? Put `boot.wim`, `version.txt` and `sha256sum.txt` on a web server, and this `resolve.js` beside
-`entry.yaml` in place of `boot.wim`:
-
-```js
-function resolve() {
-  const base = "https://files.example.org/winpe/";
-  return {
-    version: http.get(base + "version.txt").trim(),
-    files: [{ url: base + "boot.wim", sumsUrl: base + "sha256sum.txt" }],
-  };
-}
-```
+Do you build it again and again? Put `boot.wim`, `version.txt` and `sha256sum.txt` on a web server, write its address into
+[`resolve.js.example`](https://github.com/wubbl0rz/pxechamp/blob/master/plugins/winpe/resolve.js.example) in that folder and rename it
+to `resolve.js`. PXEChamp then downloads each new version.
 
 ## Firmware updates
 

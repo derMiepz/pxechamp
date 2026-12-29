@@ -245,16 +245,15 @@ func TestExamplePlugins(t *testing.T) {
 	}
 }
 
-// The Windows PE that is built anew again and again: the resolve.js of the guide beside the entry.yaml of the example.
+// The Windows PE that is built anew again and again: the resolve.js.example of the example.
 // A machine that is loading the old boot.wim gets all of it.
 func TestOwnWinPE(t *testing.T) {
 	ts := newTestApp(t)
 	c, data, up := ts.loggedIn(t), ts.app.about.Data, newTestUpstream(t)
-	page, _ := os.ReadFile("guide/custom.md")
-	_, js, ok := strings.Cut(string(page), "```js\n")
-	js, _, ok2 := strings.Cut(js, "```")
-	if !ok || !ok2 || !strings.Contains(js, "https://files.example.org/winpe/") {
-		t.Fatal("no resolve.js in the guide")
+	b, err := os.ReadFile(filepath.Join(pluginDir(data), "winpe/resolve.js.example"))
+	js := string(b)
+	if err != nil || !strings.Contains(js, "https://files.example.org/winpe/") {
+		t.Fatal(err, js)
 	}
 	writePlugin(t, data, "winpe", map[string]string{"resolve.js": strings.Replace(js, "https://files.example.org/winpe/", up.URL+"/", 1)})
 	ts.app.plugins.scan()

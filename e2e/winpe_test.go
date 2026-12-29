@@ -9,14 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 )
 
 // TestWinPE starts a Windows PE of the user with the example: the small one in the ISO of Windows Server 2025, with a
-// green window of its own. With UEFI it is from a web server, by the resolve.js of the guide. Then a plain EFI program,
+// green window of its own. With UEFI it is from a web server, by its resolve.js.example. Then a plain EFI program,
 // which ends and leads back to the menu.
 // PXECHAMP_WIM: another boot.wim. Image 1 in the ISO of Server 2019 stops with an error about SYSTEMROOT.
 func TestWinPE(t *testing.T) {
@@ -30,14 +29,13 @@ func TestWinPE(t *testing.T) {
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", data).Run() })
 	bin := build(t, n.dir)
 	yaml, _ := os.ReadFile("../plugins/winpe/entry.yaml")
-	guide, _ := os.ReadFile("../guide/custom.md")
-	js := regexp.MustCompile("(?s)```js\n(.*?)```").FindSubmatch(guide)
-	if js == nil {
-		t.Fatal("no resolve.js in the guide")
+	js, err := os.ReadFile("../plugins/winpe/resolve.js.example")
+	if err != nil {
+		t.Fatal(err)
 	}
 	web := httptest.NewServer(http.FileServer(http.Dir(pluginDir(data, "winpe"))))
 	defer web.Close()
-	plugin(t, data, "web", "", map[string]string{"entry.yaml": string(yaml), "resolve.js": strings.Replace(string(js[1]), "https://files.example.org/winpe/", web.URL+"/", 1)})
+	plugin(t, data, "web", "", map[string]string{"entry.yaml": string(yaml), "resolve.js": strings.Replace(string(js), "https://files.example.org/winpe/", web.URL+"/", 1)})
 	plugin(t, data, "winpe", "", map[string]string{"entry.yaml": string(yaml), "version.txt": "1\n", "startnet.cmd": "@echo off\r\nwpeinit\r\ncolor 2F\r\ncls\r\nver\r\necho This is my own WinPE\r\nipconfig\r\n"})
 	plugin(t, data, "tool", "category: tools\nsort: a\narch: [efi]\nscript: chain {{.URL}}/tool.efi || goto failed\n", nil)
 	if out, err := exec.Command("sh", "-ec", `cd "$1"
