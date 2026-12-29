@@ -4,7 +4,8 @@
 2. Put the network first in the boot order, then the disk. If you pick nothing, the machine starts from its disk.
 3. Restart. You see the boot menu, and the machine shows up under [Machines](clients.md).
 
-Turn on Wake-on-LAN and turn off ErP, it cuts the power of the network card, then you can [turn it on](clients.md#turn-on) from the web UI.
+Optional: turn on Wake-on-LAN, and turn off ErP, which cuts the power of the network card. Then you can
+[turn the machine on](clients.md#turn-on) from the web UI.
 
 Leave Secure Boot on if you like. Some [images](entries.md) need it off.
 
