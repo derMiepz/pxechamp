@@ -13,11 +13,13 @@
 	import StartMenu from '#lib/StartMenu.svelte';
 	import TextScreen from '#lib/TextScreen.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Popover from '#lib/components/ui/popover/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Content as CardContent } from '#lib/components/ui/card/index.js';
 	import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import ClipboardPasteIcon from '@lucide/svelte/icons/clipboard-paste';
+	import KeyboardIcon from '@lucide/svelte/icons/keyboard';
 	import UploadIcon from '@lucide/svelte/icons/upload';
 
 	// there: there is, or was, something to show since the page was opened. large: the box is (MachineCard.svelte).
@@ -42,13 +44,15 @@
 			if (typeof ev.data !== 'string') {
 				const tiles = new Uint8Array(ev.data);
 				if (picture) show(s, tiles);
-				else waiting.push(tiles); // the first ones come before there is a place for them
+				else if (screen?.linux?.graphics) waiting.push(tiles); // the first ones come before there is a place for them
+				else shown(s); // the last one of a picture that is gone
 				return;
 			}
 			const now = JSON.parse(ev.data);
 			if (now) {
 				if (lost || !!now.linux !== !!screen?.linux) (of = c.last?.at), (loads = false); // what it had started last when this screen came
 				(screen = now), (lost = 0);
+				if (!now.linux?.graphics) waiting.splice(0).forEach(() => shown(s)); // else the server waits for them for ever
 			}
 			else lost ||= Date.now();
 			shown(s);
@@ -152,6 +156,13 @@
 	// one after the other, so that they arrive in order
 	let last = Promise.resolve();
 	const tapped = { [UP]: [103], [DOWN]: [108], [ENTER]: [28], [ESC]: [1], '\t': [15], '\x03': [29, 46] }; // for a graphical screen
+	// what a browser keeps for itself, and a phone does not have. Windows takes Ctrl+Alt+Del only from a real keyboard
+	let more = $state(false);
+	const kept = $derived([
+		...(windows ? [['Shift+F10', 42, 68]] : [['Ctrl+Alt+Del', 29, 56, 111]]),
+		['Alt+Tab', 56, 15], ['Alt+F4', 56, 62], ['Windows key', 125],
+		...(windows ? [] : [1, 2, 3, 4, 5, 6].map((n) => [`Ctrl+Alt+F${n}`, 29, 56, 58 + n]))
+	]);
 	const named = { [UP]: 'ArrowUp', [DOWN]: 'ArrowDown', [ENTER]: 'Enter', [ESC]: 'Escape' };
 	function press(keys, tty) {
 		if (asks) return choice.press(named[keys]);
@@ -312,6 +323,20 @@
 						{/each}
 					</div>
 					{/if}
+				{/if}
+				{#if linux?.graphics && !linux.problem && !away}
+					<Popover.Root bind:open={more}>
+						<Popover.Trigger>
+							{#snippet child({ props })}
+								<Button {...props} variant="outline" size="sm" class={['phone:h-12 side:w-full side:text-sm phone:text-base touch-manipulation max-sm:w-full', !files && 'side:col-span-2']}><KeyboardIcon class="phone:hidden size-3.5" /> Keys</Button>
+							{/snippet}
+						</Popover.Trigger>
+						<Popover.Content side="top" align="start" class="grid w-80 max-w-[calc(100vw-1rem)] grid-cols-2 gap-2" onCloseAutoFocus={(ev) => large && (ev.preventDefault(), focus())}>
+							{#each kept as [label, ...codes] (label)}
+								<Button variant="outline" size="sm" class="phone:h-12 touch-manipulation" onclick={() => (onpress(), picture?.tap(...codes), (more = false))}>{label}</Button>
+							{/each}
+						</Popover.Content>
+					</Popover.Root>
 				{/if}
 				{#if linux && !away}
 					<Button variant="outline" size="sm" class={['phone:h-12 side:w-full side:text-sm phone:text-base touch-manipulation max-sm:w-full', !files && 'max-sm:col-span-2 side:col-span-2']} disabled={pasting || !paste?.can()} onclick={() => (onpress(), paste.ask())}><ClipboardPasteIcon class="phone:hidden size-3.5" /> Paste</Button>
