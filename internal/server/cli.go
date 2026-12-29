@@ -145,8 +145,8 @@ func updateCmd(args []string) error {
 	return report(problems, true)
 }
 
-// loadSelected returns builtIn (of --entries, when dir is not "") with the plugins in data, those named in ids (all when there are none), and
-// what is wrong with the plugins among them.
+// loadSelected returns builtIn with the plugins in data, those named in ids (all when there are none), and what is
+// wrong with the plugins among them. dir is that of --entries.
 func loadSelected(builtIn []*Entry, dir, data string, ids []string) (all, sel []*Entry, problems []finding, err error) {
 	if dir != "" && sameFile(dir, pluginDir(data)) {
 		sel, err = selectEntries(builtIn, ids)
