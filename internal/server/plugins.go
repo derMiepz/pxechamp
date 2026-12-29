@@ -198,7 +198,7 @@ func pluginStamp(dir string) string {
 var validPluginID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // menuLabels are the labels of the boot menu itself, which an image can not have as its ID.
-var menuLabels = []string{"failed", "graphics", "menu", "own", "signed", "start", "unsigned"}
+var menuLabels = []string{"ended", "failed", "graphics", "menu", "own", "signed", "start", "unsigned"}
 
 func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 	path := filepath.Join(dir, id)

@@ -46,6 +46,7 @@ The page **Clients** is called **Machines** now.
 - **Reboot** also works while Windows Setup runs.
 - **Hardware tests**: the last 5, and what got worse since.
 - **Start a broken system** shows its menu on PCs without HTTP boot, too.
+- With BIOS, some virtual machines did not get from the boot menu to their disk. Now they do.
 
 ### ⚡ Quick install
 

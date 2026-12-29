@@ -53,7 +53,9 @@ func TestMenu(t *testing.T) {
 	for _, want := range []string{
 		"#!ipxe\n",
 		"iseq ${version:hex} 32:2e:30:2e:30:20:28:67:31:32:37:39:38:29 && goto start",
-		"chain tftp://10.99.0.2/snponly.efi || chain tftp://10.99.0.2/undionly.kpxe",
+		"chain tftp://10.99.0.2/snponly.efi || chain tftp://10.99.0.2/undionly.kpxe && iseq ${platform} pcbios && goto ended ||\n\n:graphics\n",
+		"goto ${target} || goto local\n\n# only the iPXE of a network card", // nothing runs into the next lines
+		"\n:ended\nsanboot --no-describe --drive 0x80 || sanboot --no-describe --drive 0x81 ||\necho No disk to start from.\nexit 1\n",
 		"\ncpair --foreground 7 --background 3 2 ||\nconsole --x 1024 --y 768 && goto graphics ||\n",
 		"\n:graphics\ncolour --rgb 0xe8b020 3 && colour --rgb 0x1a1408 5 && cpair --foreground 5 --background 3 2 ||\n# on the right is the QR code",
 		"\nconsole --picture http://10.99.0.2:8080/splash.png?mac=${netX/mac} --left 32 --right 232 ",
