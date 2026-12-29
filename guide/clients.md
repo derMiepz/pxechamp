@@ -37,6 +37,6 @@ The password changes with every boot. Your SSH keys from the page **Quick instal
 
 ## Last boot
 
-**Hardware** shows what is in the machine. Add **Hardware scan** under **Images** and start it once to see it.
+**Hardware** shows what is in the machine. Add **Hardware scan** under **Images**, **Hardware** and start it once to see it.
 
 **Log** helps when something fails. Logs of installers can contain passwords.

@@ -333,6 +333,9 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
+		if !st.Enabled && e.system == nil && installed(app.about.Data, e.files()) != "" { // another image has loaded them
+			j.DownloadSize = 0
+		}
 		winThere := e.Windows && st.Enabled && (st.Version != "" || e.iso != nil)
 		if err := app.windowsProblem(e); err != nil && winThere {
 			j.Problem = err.Error()

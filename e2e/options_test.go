@@ -144,14 +144,14 @@ func TestAdvanced(t *testing.T) {
 	n.watch()
 }
 
-// TestSubmenus opens the submenus of Proxmox VE and the hardware test on a BIOS and a UEFI client:
-// Back, a pick, and the default, which waits for Enter. The images are fakes, so each boot fails and
-// leads back to the menu.
+// TestSubmenus opens the submenus of Proxmox VE and Hardware (scan and test) on a BIOS and a UEFI client:
+// Back, a pick, and the default, which waits for Enter. With Secure Boot on Hardware has only the scan.
+// The images are fakes, so each boot fails and leads back to the menu.
 func TestSubmenus(t *testing.T) {
 	n := newTestnet(t)
 	data := n.path("data")
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", data).Run() })
-	for file, version := range map[string]string{"proxmox/%s/boot/linux26": "9.1-1", "systemrescue/%s/sysresccd/boot/x86_64/vmlinuz": "13.04"} {
+	for file, version := range map[string]string{"proxmox/%s/boot/linux26": "9.1-1", "systemrescue/%s/sysresccd/boot/x86_64/vmlinuz": "13.04", "quick-install/%s/linux": "7"} {
 		path := filepath.Join(data, "entries", fmt.Sprintf(file, version))
 		os.MkdirAll(filepath.Dir(path), 0o755)
 		if err := os.WriteFile(path, []byte("no kernel"), 0o644); err != nil {
@@ -162,19 +162,29 @@ func TestSubmenus(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	os.WriteFile(filepath.Join(data, "entries/quick-install/7/shimx64.efi"), nil, 0o644) // no modules.cpio: so it fails
 	logs, api := n.loggedIn(build(t, n.dir), data)
-	for _, id := range []string{"proxmox", "hwtest"} {
+	for _, id := range []string{"proxmox", "hwtest", "hwinfo"} {
 		api(t, "PUT", "/entries/"+id, `{"enabled":true}`)
 	}
 	menu := get(t, "/boot.ipxe")
 	t.Run("clients", func(t *testing.T) {
-		for arch, platform := range map[string]string{"bios": "pcbios", "uefi": "efi"} {
+		for arch, platform := range map[string]string{"bios": "pcbios", "uefi": "efi", "secure": "signed"} {
 			t.Run(arch, func(t *testing.T) {
 				t.Parallel()
 				items := menuItems(menu, platform)
-				vm, mac := "TestSubmenus-"+arch, map[string]string{"bios": "52:54:00:94:00:01", "uefi": "52:54:00:94:00:02"}[arch]
-				n.vm(t, vm, mac, arch == "uefi", 1024, "virtio-net-pci")
+				vm, mac := "TestSubmenus-"+arch, map[string]string{"bios": "52:54:00:94:00:01", "uefi": "52:54:00:94:00:02", "secure": "52:54:00:94:00:03"}[arch]
+				var hw []string
+				if arch == "secure" {
+					hw = n.secureVM(t, vm, true)
+				}
+				n.vm(t, vm, mac, arch != "bios", 1024, "virtio-net-pci", hw...)
 				ip := n.waitLease(t, mac, 60*time.Second)
+				t.Cleanup(func() {
+					if t.Failed() {
+						t.Logf("on failure: %s\nlog: %s", n.screendump(t, vm, vm+"-failed"), api(t, "GET", "/v1/machines/"+mac+"/log", ""))
+					}
+				})
 				picked, picks := fetched(ip, "/client/picked", "200"), 0
 				pick := func(keys ...string) {
 					t.Helper()
@@ -190,12 +200,32 @@ func TestSubmenus(t *testing.T) {
 				kernel := func(path string, nth int) {
 					t.Helper()
 					logs.waitN(t, path, nth, 20*time.Second, fetched(ip, "/files/"+path, "200"))
-					time.Sleep(time.Second)
-					n.sendkeys(t, vm, "x") // "Boot failed, press any key"
+					time.Sleep(3 * time.Second) // BIOS loads the initrd of the scan, too
+					n.sendkeys(t, vm, "x")      // "Boot failed, press any key"
 					time.Sleep(time.Second)
 				}
 				logs.wait(t, "splash", 180*time.Second, fetched(ip, "/splash.png", "200"))
 				time.Sleep(time.Second)
+
+				wants := func(want ...string) {
+					t.Helper()
+					var got []string
+					for _, l := range strings.Split(api(t, "GET", "/v1/machines/"+mac+"/log", ""), "Menu choice: ")[1:] {
+						l, _, _ = strings.Cut(l, `"`)
+						got = append(got, l)
+					}
+					if !slices.Equal(got, want) {
+						t.Errorf("picked %q, want %q", got, want)
+					}
+				}
+				if arch == "secure" {
+					open("/hardware")
+					t.Logf("hardware: %s", n.screendump(t, vm, vm+"-hardware"))
+					pick() // the scan is marked, as the test is not there
+					kernel("hwinfo/linux", 1)
+					wants("Hardware scan")
+					return
+				}
 
 				open("proxmox")
 				t.Logf("Proxmox VE: %s", n.screendump(t, vm, vm+"-proxmox"))
@@ -206,10 +236,17 @@ func TestSubmenus(t *testing.T) {
 				pick("down")
 				kernel("proxmox/boot/linux26", 1)
 
-				open("hwtest")
-				t.Logf("hardware test: %s", n.screendump(t, vm, vm+"-hwtest"))
+				open("/hardware")
+				t.Logf("hardware: %s", n.screendump(t, vm, vm+"-hardware"))
+				n.sendkeys(t, vm, "down", "down", "down", "ret") // Back
+				time.Sleep(time.Second)
+				t.Logf("back from it: %s", n.screendump(t, vm, vm+"-hardware-back"))
+				pick() // it is still marked
 				pick("up", "up")
 				kernel("hwtest/sysresccd/boot/x86_64/vmlinuz", 1)
+				open("/hardware")
+				pick("up", "up", "up")
+				kernel("hwinfo/linux", 1)
 
 				open("proxmox")
 				time.Sleep(15 * time.Second)
@@ -219,15 +256,8 @@ func TestSubmenus(t *testing.T) {
 				pick()
 				kernel("proxmox/boot/linux26", 2)
 
-				var got []string
-				for _, l := range strings.Split(api(t, "GET", "/v1/machines/"+mac+"/log", ""), "Menu choice: ")[1:] {
-					l, _, _ = strings.Cut(l, `"`)
-					got = append(got, l)
-				}
 				const pve = "Proxmox VE 9.1-1" // the log has the first two picks of it as one line
-				if want := []string{pve, pve + " · Terminal installer", "Hardware test", "Hardware test · 1 min", pve, pve + " · Graphical installer"}; !slices.Equal(got, want) {
-					t.Errorf("picked %q, want %q", got, want)
-				}
+				wants(pve, pve+" · Terminal installer", "Hardware test · 1 min", "Hardware scan", pve, pve+" · Graphical installer")
 			})
 		}
 	})
