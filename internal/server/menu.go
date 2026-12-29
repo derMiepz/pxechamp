@@ -185,7 +185,7 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		}
 		lines, err := e.ipxe(url, st.Args)
 		if err != nil {
-			slog.Error("menu", "entry", e.ID, "err", err)
+			slog.Error("menu", "image", e.ID, "err", err)
 			continue
 		}
 		if e.CustomFiles {

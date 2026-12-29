@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"runtime"
 	"runtime/debug"
 
 	"github.com/wubbl0rz/pxechamp/internal/ui"
@@ -17,8 +18,8 @@ import (
 var commands = []struct{ name, summary, usage string }{
 	{"serve", "serve the machines and the web UI until stopped", serveUsage},
 	{"stop", "stop the server", stopUsage},
-	{"update", "update entries once", updateUsage},
-	{"check", "find the newest version of entries", checkUsage},
+	{"update", "update images once", updateUsage},
+	{"check", "look for new versions of the images", checkUsage},
 	{"skill", "print the skill for AI agents that write images", skillUsage},
 	{"passwd", "set the admin password of the web UI", passwdUsage},
 	{"self-upgrade", "replace this program by the newest release", selfUpgradeUsage},
@@ -119,4 +120,18 @@ func version() string {
 		v += "-" + rev[:12] + modified
 	}
 	return v
+}
+
+// logBuild is the first line of the log.
+func logBuild() {
+	var is []any
+	for _, a := range [][2]string{{"version", version()}, {"commit", commit}, {"built", buildTime}, {"go", runtime.Version()}} {
+		if a[1] != "" && a != [2]string{"commit", "dev"} { // build.sh outside of git
+			is = append(is, a[0], a[1])
+		}
+	}
+	if devBuild {
+		is = append(is, "dev", true)
+	}
+	slog.Info("pxechamp", is...)
 }

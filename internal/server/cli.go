@@ -16,31 +16,30 @@ import (
 	"github.com/wubbl0rz/pxechamp/internal/ui"
 )
 
-const updateUsage = `Usage: pxechamp update [options] [ENTRY...]
+const updateUsage = `Usage: pxechamp update [options] [IMAGE...]
 
-Update entries once: download the newest version of each (all that are
-on when no ENTRY is given), verify and extract it, and switch to it. A
-named ENTRY is turned on. An entry that fails keeps its installed version.
+Download the newest versions of the images. Without a name: of all that you
+have added. A name adds the image, too. When a download fails, the old
+version stays.
 
 Options:
-  --data DIR       keep data in DIR (default /var/lib/pxechamp)
-  --entries DIR    load entries from DIR instead of the built-in ones
-  -h, --help       show this help
+  --data DIR    the data of the server (default /var/lib/pxechamp)
+  -h, --help    show this help
 
 Examples:
   sudo pxechamp update
   sudo pxechamp update --data /srv/pxechamp debian-trixie
 `
 
-const checkUsage = `Usage: pxechamp check [options] [ENTRY...]
+const checkUsage = `Usage: pxechamp check [options] [IMAGE...]
 
-Find the newest version of entries (all when no ENTRY is given) without
-downloading them, and faults in your own images. Exits with 1 when one fails.
+Look for new versions of the images without downloading them. Without a
+name: of all. Finds faults in your image plugins, too. Exits with 1 when
+one fails.
 
 Options:
-  --data DIR       your own images are in DIR (default /var/lib/pxechamp)
-  --entries DIR    load entries from DIR instead of the built-in ones
-  -h, --help       show this help
+  --data DIR    the data of the server (default /var/lib/pxechamp)
+  -h, --help    show this help
 
 Examples:
   pxechamp check
@@ -150,8 +149,8 @@ func updateCmd(args []string) error {
 		}
 	}
 	if ran == 0 && len(problems) == 0 {
-		fmt.Printf("nothing updated%s\n", ui.Aside("no entry is on"))
-		problems = append(problems, finding{"hint", "name an entry to turn it on and download it", "sudo pxechamp update debian-trixie"})
+		fmt.Printf("nothing updated%s\n", ui.Aside("you have added no image"))
+		problems = append(problems, finding{"hint", "name an image to add and download it", "sudo pxechamp update debian-trixie"})
 	}
 	return report(problems, true)
 }
@@ -206,10 +205,10 @@ func checkCmd(args []string) error {
 		rows = append(rows, []string{ui.Bold(e.ID), r.Version, strings.Join(names, ", ")})
 	}
 	if len(rows) == 0 && len(problems) == 0 {
-		fmt.Printf("checked nothing%s\n", ui.Aside("these entries download nothing"))
+		fmt.Printf("checked nothing%s\n", ui.Aside("these images download nothing"))
 	}
 	if len(rows) > 0 {
-		ui.Table(os.Stdout, []string{"entry", "version", "files"}, rows)
+		ui.Table(os.Stdout, []string{"image", "version", "files"}, rows)
 	}
 	if len(ids) == 1 && len(entries) == 1 && len(problems) == 0 { // to look at without a server
 		lines, _ := entries[0].ipxe("http://SERVER:7930/files/"+entries[0].ID, "")

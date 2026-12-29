@@ -161,7 +161,7 @@ func loadEntries(dir string) ([]*Entry, error) {
 		}
 		e, err := loadEntry(mustSub(fsys, d.Name()), fsys, d.Name())
 		if err != nil {
-			return nil, fmt.Errorf("entry %s: %w", d.Name(), err)
+			return nil, fmt.Errorf("image %s: %w", d.Name(), err)
 		}
 		entries = append(entries, e)
 	}
@@ -174,7 +174,7 @@ func loadEntries(dir string) ([]*Entry, error) {
 	}
 	for _, e := range entries {
 		if e.Uses != "" && !slices.ContainsFunc(entries, func(o *Entry) bool { return o.ID == e.Uses && o.Resolve != "" }) {
-			return nil, fmt.Errorf("entry %s: uses %s, which is no entry with a resolve.js", e.ID, e.Uses)
+			return nil, fmt.Errorf("image %s: uses %s, which is no image with a resolve.js", e.ID, e.Uses)
 		}
 		for i, o := range e.Options {
 			if o.Entry == "" {
@@ -182,7 +182,7 @@ func loadEntries(dir string) ([]*Entry, error) {
 			}
 			alone := slices.IndexFunc(entries, func(a *Entry) bool { return a.ID == o.Entry && a.Uses == e.ID })
 			if alone < 0 || o.File == "" {
-				return nil, fmt.Errorf("entry %s: option %s: %s is no entry that uses this one, or there is no file", e.ID, o.Name, o.Entry)
+				return nil, fmt.Errorf("image %s: option %s: %s is no image that uses this one, or there is no file", e.ID, o.Name, o.Entry)
 			}
 			entries[alone].system = &e.Options[i]
 		}
@@ -301,7 +301,7 @@ func (e *Entry) load(b []byte) error {
 	case (e.Boot == nil) == (e.Script == ""):
 		return fmt.Errorf("needs either boot or script")
 	case e.Boot != nil && e.Resolve != "" && e.Uses != "":
-		return fmt.Errorf("uses is for an entry without a resolve.js")
+		return fmt.Errorf("uses is for an image without a resolve.js")
 	case e.Variants != "" && (e.Boot == nil || len(e.Extract) == 0 || e.KeepDownload != ""):
 		return fmt.Errorf("variants needs boot and extract, without keep_download")
 	case e.KeepDownload != "" && (len(e.Extract) == 0 || e.KeepDownload != path.Base(e.KeepDownload)):
@@ -607,7 +607,7 @@ func selectEntries(all []*Entry, ids []string) ([]*Entry, error) {
 	for _, id := range ids {
 		i := slices.IndexFunc(all, func(e *Entry) bool { return e.ID == id })
 		if i < 0 {
-			return nil, fmt.Errorf("no entry %q\n  pxechamp help --guide · the page entries lists them", id)
+			return nil, fmt.Errorf("no image %q\n  pxechamp help --guide · the page Images lists them", id)
 		}
 		sel = append(sel, all[i])
 	}

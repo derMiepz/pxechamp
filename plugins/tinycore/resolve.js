@@ -1,6 +1,6 @@
 // Tells PXEChamp the newest version, and where its files are.
 // PXEChamp calls resolve() once a day. It downloads the files only when the version is a new one.
-// Guide: https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#what-resolve-gives-back
+// Guide: https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#always-the-newest-version
 // All fields and functions: https://github.com/wubbl0rz/pxechamp/blob/master/skill/SKILL.md
 function resolve() {
   const mirror = "https://distro.ibiblio.org/tinycorelinux/";

@@ -23,9 +23,3 @@ Put no passwords into scripts. Anybody in your network can read them.
 
 Did a script fail? The page of the machine says which one, and **History** has the output. Everything is in
 `/var/log/cloud-init-output.log` on the new system.
-
-## Problems
-
-- **"PXEChamp did not hand out the post-install scripts":** restart the machine and try again.
-- **The new system has no network:** the card needs firmware. Install `firmware-linux` on Debian, `linux-firmware` on the
-  others, and `kernel-modules` too on Rocky Linux 10.
