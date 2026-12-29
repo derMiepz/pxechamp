@@ -13,12 +13,11 @@ Options:
   --listen ADDR       serve HTTP on ADDR (default :7930)
   --interface NAME    answer machines on NAME
                       (default: the interface of the default route)
-  --entries DIR       load entries from DIR instead of the built-in ones
   --daemon            run in the background, with the log in DATA/pxechamp.log
   -h, --help          show this help
 
-Downloads the entries that are on and not installed yet at start, then
-updates them daily (04:00, set in the web UI).
+Downloads the images that you have added, and updates them daily (04:00,
+set in the web UI).
 
 Examples:
   sudo pxechamp serve

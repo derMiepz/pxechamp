@@ -182,7 +182,7 @@ func TestSmall(t *testing.T) {
 	if got, _ := clock("07:00", now); got.Day() != 25 || got.Hour() != 7 {
 		t.Error(got)
 	}
-	if got := versionIn("  entry   version  files\n  alpine  3.25.1   a.iso sha256\n", "alpine"); got != "3.25.1" {
+	if got := versionIn("  image   version  files\n  alpine  3.25.1   a.iso sha256\n", "alpine"); got != "3.25.1" {
 		t.Error(got)
 	}
 	if got := optionID("Rescue mode"); got != "rescue-mode" {

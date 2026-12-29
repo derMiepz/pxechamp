@@ -27,6 +27,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   the page.
 - Windows drivers: the page says how many models a driver fits.
 - The log has a link for the first setup, so nobody has to type the setup code.
+- The log and the table of `pxechamp check` say `image` instead of `entry`: `image=debian-trixie`.
 - `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
 - The web UI says when a new version of PXEChamp is out, and upgrades it
   from the settings. With a package or a container it shows the command. **Look now** looks at once.
