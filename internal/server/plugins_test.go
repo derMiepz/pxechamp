@@ -119,6 +119,7 @@ func TestPluginFaults(t *testing.T) {
 		{"Big", map[string]string{"entry.yaml": boot, "k": ""}, "only small letters"},
 		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
 		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
+		{"script", map[string]string{"entry.yaml": "name: X\nscript: |\n  initrd {{.URL}}/extra x ||\n  chain {{.URL}}/a.efi\n"}, `entry.yaml:2: script has the file "a.efi", which is not beside entry.yaml`},
 		{"good", map[string]string{"entry.yaml": boot, "k": ""}, ""},
 	} {
 		writePlugin(t, data, c.id, c.files)
@@ -149,6 +150,30 @@ func TestPluginFaults(t *testing.T) {
 	if ts.app.upd.entry("debian-trixie") == nil {
 		t.Error("the built-in image went with the plugin")
 	}
+}
+
+// The example winpe is nowhere in the web UI until boot.wim is there. Changed by the user, it is a fault like any other.
+func TestExampleWaits(t *testing.T) {
+	ts := newTestApp(t)
+	data, p := ts.app.about.Data, ts.app.plugins
+	want := func(what string, listed bool, faults int) {
+		t.Helper()
+		p.scan()
+		if (ts.app.upd.entry("winpe") != nil) != listed || len(p.faults()) != faults {
+			t.Errorf("%s: listed %v, faults %v", what, !listed, p.faults())
+		}
+	}
+	want("at first", false, 0)
+	if _, faults, _ := loadPlugins(data, nil); len(faults) != 1 || !faults[0].waits || !strings.Contains(faults[0].Problem, `"boot.wim"`) {
+		t.Errorf("check: %+v", faults)
+	}
+	writePlugin(t, data, "winpe", map[string]string{"boot.wim": "wim"})
+	want("with boot.wim", true, 0)
+	os.Remove(filepath.Join(p.dir, "winpe/boot.wim"))
+	want("without it again", false, 0)
+	yaml, _ := os.ReadFile("plugins/winpe/entry.yaml")
+	writePlugin(t, data, "winpe", map[string]string{"entry.yaml": string(yaml) + "login: me\n"})
+	want("changed", false, 1)
 }
 
 // A script gets wimboot from the program, and what follows it in the menu never starts by itself.
@@ -371,7 +396,7 @@ func TestSkill(t *testing.T) {
 		if strings.Contains(b[1], "extract:") {
 			writePlugin(t, data, id, map[string]string{"resolve.js": "function resolve() {}"})
 		}
-		writePlugin(t, data, id, map[string]string{"entry.yaml": b[1], "vmlinuz": "", "vmlinuz64": "", "initrd.img": "", "corepure64.gz": ""})
+		writePlugin(t, data, id, map[string]string{"entry.yaml": b[1], "vmlinuz": "", "vmlinuz64": "", "initrd.img": "", "corepure64.gz": "", "boot.wim": ""})
 		if _, err := loadPlugin(pluginDir(data), id, nil); err != nil {
 			t.Errorf("example %d: %v", i, err)
 		}

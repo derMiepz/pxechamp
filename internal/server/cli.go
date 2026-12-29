@@ -165,7 +165,11 @@ func loadSelected(builtIn []*Entry, dir, data string, ids []string) (all, sel []
 		if len(ids) > 0 && !slices.Contains(ids, f.ID) {
 			continue
 		}
-		problems = append(problems, finding{"error", f.ID + ": " + f.Problem, ""})
+		kind := "error"
+		if f.waits && len(ids) == 0 {
+			kind = "hint"
+		}
+		problems = append(problems, finding{kind, f.ID + ": " + f.Problem, ""})
 		if !hasEntry(builtIn, f.ID) {
 			named = slices.DeleteFunc(named, func(id string) bool { return id == f.ID })
 		}
