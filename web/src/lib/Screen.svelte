@@ -90,10 +90,12 @@
 	// no word at all after this time: there is most likely no driver for the network card
 	const patience = $derived(c.awaits?.soon && !c.awaits.seen ? 2 * 60_000 : LATE);
 	const driver = $derived(c.awaits?.windows ? '' : ` Maybe the system has no driver for the network card.${/^Debian (Bookworm|Trixie)/.test(c.last?.label) ? ' Debian Forky has newer drivers.' : ''}`);
+	// a number: c is a new object after each reload, and the words and the box must not jump then
+	const until = $derived(away && c.awaits && c.last?.result !== 'loading' ? Math.max(lost, new Date(c.awaits.since).getTime()) + patience : 0);
 	$effect(() => {
-		late = false;
-		if (!away || !c.awaits || c.last?.result === 'loading') return;
-		const timer = setTimeout(() => (late = true), Math.max(lost, new Date(c.awaits.since).getTime()) + patience - Date.now());
+		late = !!until && Date.now() >= until;
+		if (!until || late) return;
+		const timer = setTimeout(() => (late = true), until - Date.now());
 		return () => clearTimeout(timer);
 	});
 
