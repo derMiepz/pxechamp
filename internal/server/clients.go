@@ -830,7 +830,8 @@ func (cs *clients) takeBackIf(why func(id string) string) {
 	}
 }
 
-// handleRemoveClient forgets a machine. When it boots from the network again, it is a new one.
+// handleRemoveClient forgets a machine, also what it said of its installation. When it boots from the network again, it is a
+// new one. Not while it is installed: the new Windows gets its password from us.
 func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	cs := app.clients
 	cs.mu.Lock()
@@ -838,6 +839,10 @@ func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	c := cs.find(parseMAC(r.PathValue("mac")))
 	if c == nil {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
+		return
+	}
+	if !app.installs.forget(append([]string{c.MAC}, c.MACs...)) {
+		problem(w, http.StatusConflict, "an installation runs on this machine, delete it after that")
 		return
 	}
 	cs.consoles.close(c.MAC)

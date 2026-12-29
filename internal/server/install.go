@@ -641,6 +641,20 @@ func (l *installs) now(mac string) *installNow {
 	return nil
 }
 
+// forget drops all runs of a machine that gets deleted, false: one is under way.
+func (l *installs) forget(macs []string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.expire()
+	for _, i := range l.runs {
+		if slices.Contains(macs, i.offer.MAC) && slices.Contains([]string{"answered", "started", "loading", "writing", "finishing"}, i.status.State) {
+			return false
+		}
+	}
+	maps.DeleteFunc(l.runs, func(_ string, i *installRun) bool { return slices.Contains(macs, i.offer.MAC) })
+	return true
+}
+
 // system finds one by its ID, an empty one when it is not there.
 func (o installOffer) system(id string) installSystem {
 	for _, s := range o.Systems {
