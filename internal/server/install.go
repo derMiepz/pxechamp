@@ -784,7 +784,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {
-			i.secret = ""
+			i.secret, i.until = "", time.Now().Add(installKept) // the web UI shows the password that long
 			done, system = i.offer.MAC, installedOS{System: plainText(i.offer.system(i.image).Label, 64), Hostname: plainText(s.Hostname, 64)}
 			for name := range strings.Lines(fromHex(r, "scripts")) {
 				system.Scripts, system.Token = append(system.Scripts, plainText(name, 64)), sha(token)

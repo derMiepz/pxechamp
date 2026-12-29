@@ -369,6 +369,11 @@ func TestInstallRandomPassword(t *testing.T) {
 	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}, "percent": {"100"}})
 	ts.want(t, c, "GET", path, "", 200, `"user":"champ","password":"`+s.Offer.Password+`"`)
+	if left := time.Until(ts.app.installs.runs[testToken].until); left > installKept {
+		t.Errorf("the password stays for %s", left)
+	}
+	ts.app.installs.runs[testToken].until = time.Now()
+	ts.want(t, c, "GET", path, "", 200, `"state":"none"`)
 }
 
 // The page of the machine shows that Quick install starts, until it has come up or the machine does

@@ -4,6 +4,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
+  forgets it 5 minutes after the installation, with Windows too.
+
 ## 0.1.0-beta.2 - 2026-12-29
 
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.

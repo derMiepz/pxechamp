@@ -13,6 +13,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
+	import PasswordButtons from '#lib/PasswordButtons.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { focusError, plain, submit } from '#lib/form.js';
@@ -46,7 +47,8 @@
 	let proposed = ''; // the random password, '' = there is a saved one
 	let seen = ''; // the disks and the one that somebody picked by hand, both as they were (JSON)
 	let picked = '';
-	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them
+	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them after 5 minutes
+	let visible = $state(false); // the random password, on a stream nobody shall see it
 	let review = $state(false); // the last question, below the overview
 	let last = $state(); // its element
 	let errors = $state({}); // by the field of the form
@@ -261,7 +263,7 @@
 			password: {
 				label: 'Password',
 				value: random ? form.password : form.password ? 'as typed' : offer.defaults.saved ? 'saved in the web UI' : 'Type one',
-				mono: random,
+				secret: random,
 				ask: `Password of ${form.user}`,
 				hint: random ? 'A random one, shown again at the end.' : '',
 				fields: ['password']
@@ -347,6 +349,7 @@
 			card?.querySelector('[data-refused]')?.focus();
 		} else if (confirm) {
 			status = { ...status, state: 'answered' };
+			visible = false;
 			if (!own && !picking.whole && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
 		} else {
 			review = true;
@@ -394,9 +397,17 @@
 	</div>
 {/snippet}
 
+{#snippet hidden()}<span aria-hidden="true">••••••••••••</span><span class="sr-only">hidden</span>{/snippet}
+
 {#snippet login()}
 	{@render row('User', secret.user, '', '', 'font-mono text-xl font-semibold')}
-	{@render row('Password', secret.password, '', '', 'font-mono text-xl font-semibold select-all')}
+	<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+		<dt class="text-muted-foreground text-sm">Password</dt>
+		<dd class="flex min-w-0 items-center gap-1">
+			<span class="min-w-0 font-mono text-xl font-semibold break-words {visible ? 'select-all' : ''}">{#if visible}{secret.password}{:else}{@render hidden()}{/if}</span>
+			<PasswordButtons value={secret.password} bind:shown={visible} />
+		</dd>
+	</div>
 {/snippet}
 
 {#if shown}
@@ -438,7 +449,7 @@
 	<Card.Header>
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>
 		{#if secret}
-			<Card.Description>Note down the password: it is shown only here, until you leave this page.</Card.Description>
+			<Card.Description>Note down the password: after 5 minutes it is gone when you leave this page.</Card.Description>
 		{:else if status.page}
 			<Card.Description>In a few minutes, go on at <a href={status.page} target="_blank" rel="noreferrer" class="text-foreground underline">{status.page.replace('http://', '')}</a></Card.Description>
 		{:else if !status.user}
@@ -469,7 +480,7 @@
 		<ul class="-mx-2 gap-x-6 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:grid-rows-[repeat(var(--rows),auto)]" style:--rows={half}>
 			{#each Object.entries(lines) as [id, line], i (id)}
 				{@const error = errorOf(id)}
-				<li class={['border-b last:border-b-0', i === half - 1 && 'lg:border-b-0']}>
+				<li class={['relative border-b last:border-b-0', i === half - 1 && 'lg:border-b-0']}>
 					<button
 						type="button"
 						aria-haspopup="dialog"
@@ -478,13 +489,16 @@
 						onclick={() => openLine(id)}
 					>
 						<span class="text-muted-foreground w-20 shrink-0 text-sm">{line.label}</span>
-						<span class="min-w-0 flex-1">
-							<span class="block break-words {line.mono ? 'font-mono' : ''}">{line.value}</span>
+						<span class={['min-w-0 flex-1', line.secret && 'phone:pr-22 pr-15']}>
+							<span class={['block break-words', line.secret && 'font-mono']}>{#if line.secret && !visible}{@render hidden()}{:else}{line.value}{/if}</span>
 							{#if line.note}<span class="text-muted-foreground block text-sm break-words">{line.note}</span>{/if}
 							{#if error}<span class="text-destructive block text-sm">{error}</span>{/if}
 						</span>
 						<ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
 					</button>
+					{#if line.secret}
+						<span class="absolute inset-y-0 right-7 flex items-center"><PasswordButtons value={form.password} bind:shown={visible} /></span>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -578,14 +592,7 @@
 					{:else if asked === 'user'}
 						{@render text('user', line.ask)}
 					{:else if asked === 'password'}
-						{@render text(
-							'password',
-							line.ask,
-							'',
-							offer.password && draft.password === offer.password
-								? { type: 'text', revealable: true, class: 'h-10 font-mono md:text-base [&+button]:hidden' } // the same element, or typing loses the focus
-								: { type: 'password', revealable: true, savable: false, placeholder: offer.defaults.saved ? 'The saved one' : '' }
-						)}
+						{@render text('password', line.ask, '', { type: 'password', revealable: true, savable: false, placeholder: offer.defaults.saved ? 'The saved one' : '' })}
 					{:else if asked === 'keys'}
 						{@const keys = keysOf(draft)}
 						{#if keys.length}

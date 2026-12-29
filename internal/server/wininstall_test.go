@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestUnattended: Windows Setup of a machine offers its disks, gets the answer file once, and the new Windows reports.
@@ -137,6 +138,9 @@ func TestUnattended(t *testing.T) {
 		t.Errorf("the password again: %q", got)
 	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
+	if left := time.Until(ts.app.installs.runs[testToken].until); left > installKept {
+		t.Errorf("after the end it stays for %s", left)
+	}
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
 }
 
