@@ -92,7 +92,7 @@ func TestWake(t *testing.T) {
 			t.Error("the page does not learn that it asked for the network")
 		}
 		logs.wait(t, "the next boot", 60*time.Second, func(l string) bool {
-			return strings.Contains(l, `msg="next boot"`) && strings.Contains(l, "entry=hello")
+			return strings.Contains(l, `msg="next boot"`) && strings.Contains(l, "image=hello")
 		})
 	})
 }

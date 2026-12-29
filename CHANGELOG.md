@@ -27,6 +27,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   the page.
 - Windows drivers: the page says how many models a driver fits.
 - The log has a link for the first setup, so nobody has to type the setup code.
+- The log and the table of `pxechamp check` say `image` instead of `entry`: `image=debian-trixie`.
 - `pxechamp serve --daemon` runs in the background, `pxechamp stop` ends it.
 - At the first start `pxechamp serve` says which folder has the images and settings.
 - The first line of the log has the version, the commit, the build time and the version of Go.

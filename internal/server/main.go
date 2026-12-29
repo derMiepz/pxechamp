@@ -18,8 +18,8 @@ import (
 var commands = []struct{ name, summary, usage string }{
 	{"serve", "serve the machines and the web UI until stopped", serveUsage},
 	{"stop", "stop the server", stopUsage},
-	{"update", "update entries once", updateUsage},
-	{"check", "find the newest version of entries", checkUsage},
+	{"update", "update images once", updateUsage},
+	{"check", "look for new versions of the images", checkUsage},
 	{"skill", "print the skill for AI agents that write images", skillUsage},
 	{"passwd", "set the admin password of the web UI", passwdUsage},
 	{"self-upgrade", "replace this program by the newest release", selfUpgradeUsage},

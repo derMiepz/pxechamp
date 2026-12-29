@@ -563,7 +563,7 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 		*c = old
 		return ""
 	}
-	slog.Info("next boot", "mac", c.MAC, "name", cmp.Or(c.Name, c.Hostname), "entry", id, "skipped", t.problem)
+	slog.Info("next boot", "mac", c.MAC, "name", cmp.Or(c.Name, c.Hostname), "image", id, "skipped", t.problem)
 	if t.problem != "" {
 		cs.note(c, "MENU", "Next boot skipped: "+t.label+" "+t.problem, true)
 		return ""

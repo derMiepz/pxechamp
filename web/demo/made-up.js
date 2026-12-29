@@ -140,7 +140,7 @@ export function fillMachines(s, add) {
 export function serverLog() {
 	const line = (minutes, level, text) => `time=${at(minutes)} level=${level} msg=${text}\n`;
 	return line(9 * 1440, 'INFO', 'pxechamp version=demo') + line(9 * 1440, 'INFO', 'starting interface=eth0 ip=192.0.2.2') + line(1200, 'WARN', '"no signature" of=clonezilla') +
-		line(1190, 'ERROR', 'update entry=clonezilla err="download: the connection was closed after 212 MiB of 480 MiB"') + line(2, 'INFO', '"next boot" mac=00:00:5e:00:53:12 entry=quick-install');
+		line(1190, 'ERROR', 'update image=clonezilla err="download: the connection was closed after 212 MiB of 480 MiB"') + line(2, 'INFO', '"next boot" mac=00:00:5e:00:53:12 image=quick-install');
 }
 
 // what a Linux has said since its start

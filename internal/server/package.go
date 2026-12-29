@@ -110,9 +110,9 @@ func completions() map[string]string {
 			}
 			args, fish = append(args, quote(arg)), append(fish, f)
 		}
-		if strings.Contains(c.usage, "[ENTRY...]") {
+		if strings.Contains(c.usage, "[IMAGE...]") {
 			words = append(words, ids...)
-			args = append(args, quote("*:entry:("+strings.Join(ids, " ")+")"))
+			args = append(args, quote("*:image:("+strings.Join(ids, " ")+")"))
 			fish = append(fish, fmt.Sprintf("complete -c pxechamp %s -a %s", on, quote(strings.Join(ids, " "))))
 		}
 		bash = append(bash, fmt.Sprintf("\t%s) words=%s ;;", c.name, quote(strings.Join(words, " "))))
@@ -122,7 +122,7 @@ func completions() map[string]string {
 		"completions/bash": `_pxechamp() {
 	local cur=${COMP_WORDS[COMP_CWORD]} words
 	case ${COMP_WORDS[COMP_CWORD - 1]} in
-	--data | --entries) compopt -o filenames; mapfile -t COMPREPLY < <(compgen -d -- "$cur"); return ;;
+	--data) compopt -o filenames; mapfile -t COMPREPLY < <(compgen -d -- "$cur"); return ;;
 	--interface) mapfile -t COMPREPLY < <(compgen -W "$(ls /sys/class/net)" -- "$cur"); return ;;
 	--listen) return ;;
 	esac

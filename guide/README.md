@@ -4,7 +4,7 @@
 - [problems](problems.md): no boot menu, virtual machines, "Boot failed", forgot the password
 - [machines](clients.md): next boot, turn on, screen, console, reboot
 - [quick-install](quick-install.md): a server system on the disk in a minute
-- [entries](entries.md): what each image needs, kernel arguments
+- [images](entries.md): what each image needs, kernel arguments
 - [windows](windows.md): install Windows 11 and Windows Server
 - [custom](custom.md): your own ISOs, images and files
 - [web](web.md): first login, images, settings

@@ -391,7 +391,7 @@ func (u *updater) release() {
 func (u *updater) update(j *job, e *Entry) {
 	u.ev.send("images", nil)
 	for err := u.lock(); err != nil; err = u.lock() { // pxechamp update runs: wait for it
-		slog.Info("update", "entry", e.ID, "waiting", err)
+		slog.Info("update", "image", e.ID, "waiting", err)
 		select {
 		case <-j.ctx.Done():
 			return
@@ -410,7 +410,7 @@ func (u *updater) update(j *job, e *Entry) {
 		}
 	})
 	for _, l := range res.Log {
-		slog.Info("update", "entry", e.ID, "log", l)
+		slog.Info("update", "image", e.ID, "log", l)
 	}
 	result, name := outcome(res, err), e.Name
 	if states, err := loadStates(u.db); err == nil {
@@ -421,9 +421,9 @@ func (u *updater) update(j *job, e *Entry) {
 	ev := map[string]string{"id": e.ID, "name": name, "result": result, "old": res.Old, "new": res.New}
 	if err != nil {
 		ev["error"] = err.Error()
-		slog.Error("update", "entry", e.ID, "version", res.Old, "err", err)
+		slog.Error("update", "image", e.ID, "version", res.Old, "err", err)
 	} else {
-		slog.Info("update", "entry", e.ID, "result", result, "old", res.Old, "new", res.New)
+		slog.Info("update", "image", e.ID, "result", result, "old", res.Old, "new", res.New)
 	}
 	u.ev.send("run", ev)
 }
@@ -463,10 +463,10 @@ func runUpdate(ctx context.Context, db *sql.DB, data string, e *Entry, prog prog
 	picked.Options = e.picked(states[e.ID].Picked)
 	res, uerr := updateEntry(ctx, data, &picked, prog)
 	if uerr != nil && ctx.Err() != nil { // resolve.js hides the reason in an error of its own
-		uerr = errors.New("stopped: the entry was turned off")
+		uerr = errors.New("stopped: the image was deleted")
 	}
 	if err := saveResult(db, e.ID, res, uerr); err != nil {
-		slog.Error("update", "entry", e.ID, "err", err)
+		slog.Error("update", "image", e.ID, "err", err)
 	}
 	return res, uerr
 }

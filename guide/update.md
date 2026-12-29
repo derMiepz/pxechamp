@@ -3,16 +3,15 @@
 ## Usage
 
 ```text
-Usage: pxechamp update [options] [ENTRY...]
+Usage: pxechamp update [options] [IMAGE...]
 
-Update entries once: download the newest version of each (all that are
-on when no ENTRY is given), verify and extract it, and switch to it. A
-named ENTRY is turned on. An entry that fails keeps its installed version.
+Download the newest versions of the images. Without a name: of all that you
+have added. A name adds the image, too. When a download fails, the old
+version stays.
 
 Options:
-  --data DIR       keep data in DIR (default /var/lib/pxechamp)
-  --entries DIR    load entries from DIR instead of the built-in ones
-  -h, --help       show this help
+  --data DIR    the data of the server (default /var/lib/pxechamp)
+  -h, --help    show this help
 
 Examples:
   sudo pxechamp update

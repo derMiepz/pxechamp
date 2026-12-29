@@ -29,12 +29,11 @@ Options:
   --listen ADDR       serve HTTP on ADDR (default :7930)
   --interface NAME    answer machines on NAME
                       (default: the interface of the default route)
-  --entries DIR       load entries from DIR instead of the built-in ones
   --daemon            run in the background, with the log in DATA/pxechamp.log
   -h, --help          show this help
 
-Downloads the entries that are on and not installed yet at start, then
-updates them daily (04:00, set in the web UI).
+Downloads the images that you have added, and updates them daily (04:00,
+set in the web UI).
 
 Examples:
   sudo pxechamp serve
@@ -49,7 +48,7 @@ func serve(args []string) error {
 		data = fs.String("data", "", "")
 		listen = fs.String("listen", defaultListen, "")
 		ifname = fs.String("interface", "", "")
-		dir = fs.String("entries", "", "")
+		dir = fs.String("entries", "", "") // for us, not in --help: other images instead of the built-in ones
 		daemon = fs.Bool("daemon", false, "")
 	})
 	if err != nil {
