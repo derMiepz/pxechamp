@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -133,12 +134,20 @@ func stop(args []string) error {
 	return fmt.Errorf("process %d has not ended after 30 seconds\n  sudo kill -9 %d", pid, pid)
 }
 
+var containerFiles = []string{"/.dockerenv", "/run/.containerenv"} // of Docker and Podman
+
+// managed: systemd or a container runs this.
+func managed() bool {
+	return os.Getenv("NOTIFY_SOCKET") != "" || slices.ContainsFunc(containerFiles, func(f string) bool {
+		_, err := os.Stat(f)
+		return err == nil
+	})
+}
+
 // daemonize runs serve with args in the background. It returns when that one serves, or with the
-// error it ended with.
-func daemonize(data string, args []string) error {
-	_, docker := os.Stat("/.dockerenv")
-	_, podman := os.Stat("/run/.containerenv")
-	if os.Getenv("NOTIFY_SOCKET") != "" || docker == nil || podman == nil {
+// error it ended with. hint: see dataHint.
+func daemonize(data string, args []string, hint string) error {
+	if managed() {
 		return errors.New("systemd and containers run pxechamp serve without --daemon")
 	}
 	exe, err := os.Executable()
@@ -191,6 +200,7 @@ func daemonize(data string, args []string) error {
 	fmt.Printf("started PXEChamp in the background%s\n", ui.Aside(fmt.Sprintf("process %d", cmd.Process.Pid)))
 	var kv ui.KV
 	if link := regexp.MustCompile(`(?m)^http://\S+/#setup=\S+$`).Find(b); link != nil {
+		fmt.Print(hint)
 		kv.Add("web UI", "%s%s", link, ui.Aside("open it to set the admin password"))
 	} else if m := regexp.MustCompile(`msg=starting .* ip=(\S+) http=\S*(:\d+) `).FindSubmatch(b); m != nil {
 		kv.Add("web UI", "http://%s%s/", m[1], m[2])
