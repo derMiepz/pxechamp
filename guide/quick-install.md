@@ -16,8 +16,17 @@ Passwords go to the machine unencrypted, also with HTTPS. For the time zone, PXE
 
 ## Post-install scripts
 
-They run once as root when the new system starts for the first time. A new script starts with an example and all variables. In a
-[cloud-config](https://docs.cloud-init.io) the variables work in `runcmd` and `bootcmd`.
+They run once as root when the new system starts for the first time. A new script starts with an example. These variables
+are there, in a [cloud-config](https://docs.cloud-init.io) in `runcmd` and `bootcmd`:
+
+| variable | example |
+|---|---|
+| `DISTRO` | `debian`, `ubuntu`, `almalinux`, `rocky` |
+| `DISTRO_VERSION` | `13`, `testing`, `sid`, `26.04`, `10` |
+| `PKG_MANAGER` | `apt`, `dnf` |
+| `INSTALL_USER` | `champ` |
+| `INSTALL_HOSTNAME` | `debian-3f2a` |
+| `PXECHAMP_URL` | `http://192.168.1.5:7930` |
 
 Put no passwords into scripts. Anybody in your network can read them.
 
