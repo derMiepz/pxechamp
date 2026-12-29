@@ -86,7 +86,10 @@ type webApp struct {
 	startPXE  func(name string, ip net.IP, base string) (func(), error)
 	stopPXE   func()
 
-	sendWake func(ifname string, macs ...string) error // tests replace it
+	// tests replace them
+	sendWake func(ifname string, macs ...string) error
+	search   func(ifname string, quiet bool) ([]neighbour, *net.IPNet, error)
+	findMu   sync.Mutex // one search at a time
 }
 
 // newWebApp opens the database in the data directory and logs the setup code when needed.
@@ -117,6 +120,7 @@ func newWebApp(ab about, entries []*Entry, password string) (*webApp, error) {
 		screenKey: sshKeyFile(ab.Data, screenKeyFile, "the screen of Linux can not be shown"),
 		sshHost:   sshKeyFile(ab.Data, sshHostFile, "nobody can log in from a terminal"),
 		sendWake:  sendWake,
+		search:    search,
 		key: sync.OnceValue(func() *ownKey {
 			k, err := loadKey(ab.Data)
 			if err != nil {
@@ -208,6 +212,8 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/log", a.protect(handleServerLog))
 	api.HandleFunc("GET /api/clients/{mac}/messages", a.protect(app.handleMessages))
 	api.HandleFunc("PUT /api/v1/machines/{mac}", a.protect(app.handleClient))
+	api.HandleFunc("POST /api/clients", a.protect(app.handleAddClient))
+	api.HandleFunc("POST /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("DELETE /api/clients/{mac}", a.protect(app.handleRemoveClient))
 	api.HandleFunc("GET /api/clients/{mac}/screen", a.protect(app.handleScreen))
 	api.HandleFunc("POST /api/clients/{mac}/keys", a.protect(app.handleKeys))

@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"syscall"
 	"time"
 )
 
@@ -36,13 +35,7 @@ func sendWake(ifname string, macs ...string) error {
 	for i := range to.IP {
 		to.IP[i] = n.IP[i] | ^n.Mask[i]
 	}
-	// the address alone does not tell the interface: Ethernet and Wi-Fi can be in the same subnet
-	d := net.Dialer{LocalAddr: &net.UDPAddr{IP: n.IP}, Control: func(_, _ string, c syscall.RawConn) (err error) {
-		if e := c.Control(func(fd uintptr) { err = syscall.BindToDevice(int(fd), ifname) }); e != nil {
-			return e
-		}
-		return err
-	}}
+	d := net.Dialer{LocalAddr: &net.UDPAddr{IP: n.IP}, Control: bindTo(ifname)}
 	conn, err := d.Dial("udp4", to.String())
 	if err != nil {
 		return err
@@ -109,13 +102,17 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 func (cs *clients) cameBy(c *client, how string) {
 	if time.Since(c.woken) < wakeCounts && c.came != how && c.came != "network" {
 		c.came = how
-		cs.seen(c.MAC, "")
+		if !c.Added { // from its disk it has not booted from here
+			c.LastSeen = time.Now().Unix()
+		}
+		cs.changed(c.MAC)
 	}
 }
 
-// off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too.
+// off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too, and so
+// does a machine that was added and has not booted from here yet.
 func (c *client) off(o *console, install *installNow) bool {
 	installing := install != nil && install.State != "done" && install.State != "failed"
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
-	return o == nil && !installing && !asks && time.Since(time.Unix(c.LastSeen, 0)) > quiet && time.Since(c.since) > quiet
+	return o == nil && !installing && !asks && (c.Added || time.Since(time.Unix(c.LastSeen, 0)) > quiet) && time.Since(c.since) > quiet
 }

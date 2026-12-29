@@ -2,6 +2,16 @@
 
 Every machine that has booted from the network. Click one to open its page.
 
+## Add a machine
+
+A machine comes into the list by itself when it boots from the network. Want to name it, pick its image or
+[turn it on](#turn-on) before that? **Add machine** shows what is in the network now. Or type the MAC of a machine that is off.
+
+- It shows everything, also phones, TVs and the router. PXEChamp cannot tell which of them is a PC.
+- Take the MAC of the network card that the machine boots from. A laptop on Wi-Fi shows the wrong one: plug in its cable first.
+- Only the network of PXEChamp is searched, and of a large one the 512 addresses around its own.
+- The machine still needs [network boot](machines.md).
+
 ## Next boot
 
 Pick an image beside **Screen**, **Console** and **Quick install**, and click **Reboot**. The machine starts it once.

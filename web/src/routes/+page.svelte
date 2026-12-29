@@ -1,5 +1,5 @@
 <script>
-	// Machines, the start page: the machines that booted from the network, what they booted,
+	// Machines, the start page: the machines that booted from the network or that somebody added, what they booted,
 	// and what each boots next time. Kept current by the client events of the store.
 	import { data, reloadClients } from '#lib/store.svelte.js';
 	import { ago, clientName, matches, nextProblem } from '#lib/format.js';
@@ -9,9 +9,11 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import AddMachine from '#lib/AddMachine.svelte';
 	import NextBoot from '#lib/NextBoot.svelte';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 
 	// "2 min ago" moves on
@@ -36,6 +38,8 @@
 	const shown = $derived(all ? found : found.slice(0, FIRST));
 	const old = (c) => Date.now() - Date.parse(c.last_seen) > 30 * 86400_000;
 
+	let adding = $state(false);
+
 	// a triangle next to the image; the client's page says more
 	const warnings = { broken: 'Boot failed', skipped: 'Skipped' };
 </script>
@@ -43,9 +47,11 @@
 <svelte:head><title>Machines · PXEChamp</title></svelte:head>
 
 {#if data.loaded}
+	<AddMachine bind:open={adding} />
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Machines</Card.Title>
+			<Card.Action><Button variant="outline" class="phone:h-11" onclick={() => (adding = true)}><PlusIcon /> Add machine</Button></Card.Action>
 		</Card.Header>
 		<Card.Content>
 			{#if data.clients.length > MANY}
@@ -101,6 +107,9 @@
 											<p class="text-muted-foreground text-xs">
 												{c.last.result === 'loading' ? 'loading, ' : ''}{ago(c.last.at)}
 											</p>
+										{:else if c.added}
+											<p class="text-muted-foreground">Not booted yet</p>
+											<p class="text-muted-foreground text-xs">added {ago(c.last_seen)}</p>
 										{:else}
 											<!-- the menu tells its IP -->
 											<p class="text-muted-foreground">{c.ip ? 'Menu shown' : 'Boot started'}</p>
@@ -131,7 +140,7 @@
 					<Empty.Header>
 						<Empty.Media variant="icon"><MonitorIcon /></Empty.Media>
 						<Empty.Title>No machines yet</Empty.Title>
-						<Empty.Description>Boot a machine from the network.</Empty.Description>
+						<Empty.Description>Boot a machine from the network, or add one here.</Empty.Description>
 					</Empty.Header>
 				</Empty.Root>
 			{/if}
