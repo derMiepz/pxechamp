@@ -328,12 +328,13 @@ func (cs *clients) loads(mac string) bool {
 	return c != nil && len(c.loading) > 0
 }
 
-// loaded: the machine has all files of its image, and the program that shows its screen when it gets one.
+// loaded: the machine has all files of its image, and the program that shows its screen when it gets one. Not in the
+// menu after that boot.
 func (cs *clients) loaded(mac string) bool {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	c := cs.byMAC[mac]
-	return c != nil && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
+	return c != nil && c.started && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
 }
 
 // quickInstall: it booted Quick install, a system of it that is an image of its own, or Windows Unattended.
