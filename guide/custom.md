@@ -1,4 +1,4 @@
-# Custom folder
+# Custom
 
 Your own files are in `/var/lib/pxechamp/custom/`.
 
