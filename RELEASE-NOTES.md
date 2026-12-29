@@ -33,8 +33,8 @@ Pick Windows 11, 10 or Server 2025 in the boot menu, then **Unattended**.
 - **Home Assistant OS** on a mini PC: pick the disk, a minute later open `http://homeassistant.local`. Only UEFI, Secure Boot off.
 - **Kali Linux** with its graphical or its text installer.
 - **FreeDOS** for flash tools: drop them on its page and they are there at the prompt. Only BIOS.
-- **Hardware scan** shows CPU, RAM, disks and more, on the machine and in the web UI. Add it under **Images**, **Hardware**.
-  It replaces **Info only** of the hardware test.
+- **Hardware scan** takes inventory: CPU, RAM, disks and more, on the page of the machine. It is under **Images**, **Hardware**,
+  beside the hardware test, whose **Info only** it replaces.
 - **FreeBSD and OPNsense as your own ISO**, up to about 2 GB.
 
 ### 🖥️ Machines
@@ -46,7 +46,7 @@ The page **Clients** is called **Machines** now.
 - **Reboot** also works while Windows Setup runs.
 - **Hardware tests**: the last 5, and what got worse since.
 - **Start a broken system** shows its menu on PCs without HTTP boot, too.
-- With BIOS, some virtual machines did not get from the boot menu to their disk. Now they do.
+- With BIOS, **Boot from local disk** now works on virtual machines where it hung.
 
 ### ⚡ Quick install
 
@@ -63,11 +63,15 @@ The page **Clients** is called **Machines** now.
 
 ### 🛠️ For tinkerers
 
-- **Your own images:** three examples that explain themselves: Tiny Core, Talos Linux and your own Windows PE.
+- **Image plugins:** three examples that explain themselves: Tiny Core, Talos Linux and your own Windows PE.
   [Guide](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#image-plugins)
 - **UEFI Shell:** drop the `.zip` or `.tar.gz` of the maker and click **Unpack**.
 - `sudo pxechamp serve --daemon` runs the single program in the background, `sudo pxechamp stop` ends it.
 - **Set up with one click:** the log has a link, no code to type.
+
+### 📖 Guide
+
+Shorter, and with a page [Problems](https://github.com/wubbl0rz/pxechamp/blob/master/guide/problems.md): no boot menu, virtual machines, "Boot failed".
 
 ### 🌸 And
 
