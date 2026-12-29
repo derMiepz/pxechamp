@@ -66,7 +66,7 @@ Press `t` in the boot menu for more ways to start an image, like the rescue mode
 
 ## Kernel arguments
 
-You can add them on the page of an image. This gives you a German keyboard:
+You can add them on the page of an image. For example, for a German keyboard:
 
 | image | argument |
 |---|---|
