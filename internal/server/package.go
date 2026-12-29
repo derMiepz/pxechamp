@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -82,23 +83,20 @@ var optionLine = regexp.MustCompile(`(?m)^  (?:-\w, )?(--[a-z-]+)(?: ([A-Z]+))? 
 // completions are made from the --help texts and the built-in entries.
 func completions() map[string]string {
 	var ids, names, bash, zsh, zshNames, fish []string
-	entries, _ := loadEntries("")
-	for _, e := range entries {
-		if e.Resolve != "" {
-			ids = append(ids, e.ID)
-		}
+	js, _ := fs.Glob(embeddedFiles, "entries/*/resolve.js")
+	for _, f := range js {
+		ids = append(ids, path.Base(path.Dir(f)))
 	}
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	for _, c := range commands {
 		names = append(names, c.name)
-		zshNames = append(zshNames, quote(c.name+":"+strings.ReplaceAll(c.summary, ":", `\:`)))
-		fish = append(fish, fmt.Sprintf("complete -c pxechamp -n __fish_use_subcommand -a %s -d %s", c.name, quote(c.summary)))
+		zshNames = append(zshNames, shellQuote(c.name+":"+strings.ReplaceAll(c.summary, ":", `\:`)))
+		fish = append(fish, fmt.Sprintf("complete -c pxechamp -n __fish_use_subcommand -a %s -d %s", c.name, shellQuote(c.summary)))
 		on := "-n '__fish_seen_subcommand_from " + c.name + "'"
 		var words, args []string
 		for _, m := range optionLine.FindAllStringSubmatch(c.usage, -1) {
 			opt, value, about := m[1], m[2], strings.NewReplacer("[", "(", "]", ")", ":", "").Replace(m[3])
 			words = append(words, opt)
-			arg, f := opt+"["+about+"]", fmt.Sprintf("complete -c pxechamp %s -l %s -d %s", on, opt[2:], quote(about))
+			arg, f := opt+"["+about+"]", fmt.Sprintf("complete -c pxechamp %s -l %s -d %s", on, opt[2:], shellQuote(about))
 			switch value {
 			case "":
 			case "DIR":
@@ -108,19 +106,27 @@ func completions() map[string]string {
 			default:
 				arg, f = arg+":"+strings.ToLower(value)+":", f+" -r"
 			}
-			args, fish = append(args, quote(arg)), append(fish, f)
+			args, fish = append(args, shellQuote(arg)), append(fish, f)
 		}
-		if strings.Contains(c.usage, "[IMAGE...]") {
-			words = append(words, ids...)
-			args = append(args, quote("*:image:("+strings.Join(ids, " ")+")"))
-			fish = append(fish, fmt.Sprintf("complete -c pxechamp %s -a %s", on, quote(strings.Join(ids, " "))))
+		folders := ""
+		if values := map[bool][]string{strings.Contains(c.usage, "[IMAGE"): ids, c.name == "completion": shells}[true]; values != nil {
+			list := strings.Join(values, " ")
+			words = append(words, values...)
+			arg := "*:name:(" + list + ")"
+			fish = append(fish, fmt.Sprintf("complete -c pxechamp %s -a %s", on, shellQuote(list)))
+			if strings.Contains(c.usage, "| FOLDER]") {
+				arg = `*:name:{_alternative "images:image:(` + list + `)" "folders:folder:_files -/"}`
+				fish = append(fish, fmt.Sprintf("complete -c pxechamp %s -a '(__fish_complete_directories)'", on))
+				folders = " folders=1"
+			}
+			args = append(args, shellQuote(arg))
 		}
-		bash = append(bash, fmt.Sprintf("\t%s) words=%s ;;", c.name, quote(strings.Join(words, " "))))
+		bash = append(bash, fmt.Sprintf("\t%s) words=%s%s ;;", c.name, shellQuote(strings.Join(words, " ")), folders))
 		zsh = append(zsh, fmt.Sprintf("\t%s) _arguments %s ;;", c.name, strings.Join(args, " ")))
 	}
 	return map[string]string{
 		"completions/bash": `_pxechamp() {
-	local cur=${COMP_WORDS[COMP_CWORD]} words
+	local cur=${COMP_WORDS[COMP_CWORD]} words folders
 	case ${COMP_WORDS[COMP_CWORD - 1]} in
 	--data) compopt -o filenames; mapfile -t COMPREPLY < <(compgen -d -- "$cur"); return ;;
 	--interface) mapfile -t COMPREPLY < <(compgen -W "$(ls /sys/class/net)" -- "$cur"); return ;;
@@ -133,10 +139,12 @@ func completions() map[string]string {
 ` + strings.Join(bash, "\n") + `
 	esac
 	mapfile -t COMPREPLY < <(compgen -W "$words" -- "$cur")
+	[ "$folders" ] && compopt -o filenames && mapfile -t -O ${#COMPREPLY[@]} COMPREPLY < <(compgen -d -- "$cur")
 }
 complete -F _pxechamp pxechamp
 `,
 		"completions/zsh": `#compdef pxechamp
+_pxechamp() {
 if ((CURRENT == 2)); then
 	local -a names=(` + strings.Join(zshNames, " ") + `)
 	_describe command names
@@ -148,6 +156,13 @@ shift words
 case $command in
 ` + strings.Join(zsh, "\n") + `
 esac
+}
+if [[ $funcstack[1] == _pxechamp ]]; then # loaded from a folder of fpath, by the first Tab
+	_pxechamp "$@"
+else
+	(($+functions[compdef])) || { autoload -Uz compinit && compinit; }
+	compdef _pxechamp pxechamp
+fi
 `,
 		"completions/fish": "complete -c pxechamp -f\n" + strings.Join(fish, "\n") + "\n",
 	}
