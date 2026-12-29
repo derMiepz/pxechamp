@@ -42,7 +42,7 @@ Pick Windows 11, 10 or Server 2025 in the boot menu, then **Unattended**.
 The page **Clients** is called **Machines** now.
 
 - **Paste** or Ctrl+Shift+V on the **Screen** types your text there.
-- **History**: click a start to see its log.
+- **History**: click a start to see its log. How long to keep them: **Settings**, **Logs**.
 - **Reboot** also works while Windows Setup runs.
 - **Hardware tests**: the last 5, and what got worse since.
 - **Start a broken system** shows its menu on PCs without HTTP boot, too.
