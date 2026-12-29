@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"runtime"
 	"runtime/debug"
 
 	"github.com/wubbl0rz/pxechamp/internal/ui"
@@ -119,4 +120,18 @@ func version() string {
 		v += "-" + rev[:12] + modified
 	}
 	return v
+}
+
+// logBuild is the first line of the log.
+func logBuild() {
+	var is []any
+	for _, a := range [][2]string{{"version", version()}, {"commit", commit}, {"built", buildTime}, {"go", runtime.Version()}} {
+		if a[1] != "" && a != [2]string{"commit", "dev"} { // build.sh outside of git
+			is = append(is, a[0], a[1])
+		}
+	}
+	if devBuild {
+		is = append(is, "dev", true)
+	}
+	slog.Info("pxechamp", is...)
 }

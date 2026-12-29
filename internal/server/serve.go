@@ -58,6 +58,9 @@ func serve(args []string) error {
 	if len(rest) > 0 {
 		return usageError{"serve", "serve takes no arguments, not " + rest[0]}
 	}
+	if !*daemon { // the one in the background does
+		logBuild()
+	}
 	entries, err := loadEntries(*dir)
 	if err != nil {
 		return err
@@ -90,7 +93,7 @@ func serve(args []string) error {
 		return err
 	}
 	n := app.net.Load()
-	slog.Info("starting", "version", version(), "interface", n.Interface, "ip", n.IP, "http", *listen, "data", *data, "pxe", pxe)
+	slog.Info("starting", "interface", n.Interface, "ip", n.IP, "http", *listen, "data", *data, "pxe", pxe)
 	app.printData(os.Stderr, hint)
 	app.printSetup(os.Stderr)
 	app.startDev()
