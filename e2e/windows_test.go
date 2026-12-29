@@ -111,8 +111,11 @@ func TestWindows10Install(t *testing.T) {
 	t.Setenv("TMPDIR", "/var/tmp")
 	n, logs := newWindows(t, win10)
 	vm, ip := n.windowsSetup(t, logs, win10, true, n.virtio(t, n.sataDisk(t), virtioSCSI)...)
-	n.toImagesOld(t, vm, "alt-i")
-	n.installOld(t, logs, vm, ip, 6) // Pro
+	n.toImagesOld(t, vm)                                              // with the answer file for the drivers nobody asks for a key, or whether it is an upgrade
+	n.click(t, vm, "5-picked", slices.Repeat([]string{"down"}, 5)...) // Pro
+	n.click(t, vm, "6-license", "alt-n")
+	n.click(t, vm, "7-disk", "alt-a", "alt-n")
+	n.copied(t, logs, vm, ip, "alt-n")
 }
 
 // TestWindowsISOInstall installs a Windows Server before 2025, win2019.iso in PXECHAMP_ISOS, until it wants a
