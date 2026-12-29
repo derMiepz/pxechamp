@@ -1,7 +1,5 @@
 # pxechamp serve
 
-Serve the machines and the web UI until stopped.
-
 ## Usage
 
 ```text
