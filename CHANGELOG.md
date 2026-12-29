@@ -4,6 +4,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+## 0.1.0-beta.2 - 2026-12-29
+
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.
 - An image is ready as soon as its own files are on the disk. Before, it waited for the downloads beside it, too.
 - Images that come as `.tar.xz` unpack faster.

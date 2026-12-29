@@ -5,6 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+## 0.1.0-beta.2 - 2026-12-29
+
 **Windows installs itself, FreeDOS needs no USB stick, and a Raspberry Pi 4 downloads up to three times faster.**
 
 ### ⬆️ Update
