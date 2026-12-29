@@ -208,7 +208,11 @@ func TestAddMachine(t *testing.T) {
 	ts.want(t, c, "POST", "/api/clients", `{"mac":"525400990001","name":" Living room\n"}`, 204, "")
 	waitEvent(t, events, "machine", mac1)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"mac":"`+mac1+`","hostname":"gaming-pc","ip":"10.0.0.9","arch":""`)
-	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"name":"Living room","notes":"","macs":[],"added":true,"off":true}`)
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"name":"Living room","notes":"","macs":[],"added":true,"off":false}`) // it has just answered
+	cs.mu.Lock()
+	cs.byMAC[mac1].answered = time.Now().Add(-2 * quiet)
+	cs.mu.Unlock()
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"added":true,"off":true}`)
 	ts.want(t, c, "POST", "/api/clients", `{"mac":"`+mac1+`"}`, 422, "Living room is in the list already")
 
 	again, err := newClients(ts.app.db, ts.app.upd.ev)
@@ -224,7 +228,7 @@ func TestAddMachine(t *testing.T) {
 	hw, _ := net.ParseMAC(mac1)
 	req, _ := dhcpv4.NewDiscovery(hw)
 	cs.sawDHCP(req, "") // it started from its disk
-	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"added":true,"off":true,"wake":{`)
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"added":true,"off":false,"wake":{`)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"came":"disk"`)
 
 	cs.sawDHCP(req, "snponly.efi") // the network is first now. The IP comes with the menu, as for all machines

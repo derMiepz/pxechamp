@@ -60,6 +60,8 @@ type client struct {
 	woken time.Time // when it was turned on in the web UI, zero = it was not, or is in the menu since (wake.go)
 	came  string    // see wakeJSON
 
+	answered time.Time // Added: when it was in the network last, zero = not since the start of PXEChamp (find.go)
+
 	found *found // what "Start a broken system" shows (startsystem.go)
 	mute  bool   // its GRUB has not asked us since the last start of that
 	alone bool   // nor the time before: this time it shall not try
@@ -277,6 +279,8 @@ func (cs *clients) sawDHCP(req *dhcpv4.DHCPv4, file string) {
 	}
 	if c == nil {
 		cs.heard(req)
+	} else {
+		cs.answers(c, time.Now())
 	}
 }
 

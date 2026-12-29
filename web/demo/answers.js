@@ -366,6 +366,7 @@ const routes = {
 		const old = s.machines.find((m) => m.mac === key);
 		refuse({ mac: !/^[0-9a-f][02468ace][0-9a-f]{10}$/.test(digits) ? 'enter the MAC of a network card, like 52:54:00:12:34:56' : old && `${old.name || old.hostname || old.model || key} is in the list already` });
 		const m = new Machine(s, { hostname: '', ip: '', ...devices.find((d) => d.mac === key), mac: key, added: true, arch: '' });
+		if (devices.some((d) => d.mac === key)) m.answered = now();
 		m.name = name.trim().slice(0, 64);
 		s.machines.push(m);
 		m.news();

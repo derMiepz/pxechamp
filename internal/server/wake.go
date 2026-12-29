@@ -109,10 +109,14 @@ func (cs *clients) cameBy(c *client, how string) {
 	}
 }
 
-// off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too, and so
-// does a machine that was added and has not booted from here yet.
+// off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too. One that
+// was added counts from when it was in the network last.
 func (c *client) off(o *console, install *installNow) bool {
 	installing := install != nil && install.State != "done" && install.State != "failed"
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
-	return o == nil && !installing && !asks && (c.Added || time.Since(time.Unix(c.LastSeen, 0)) > quiet) && time.Since(c.since) > quiet
+	last := time.Unix(c.LastSeen, 0)
+	if c.Added {
+		last = c.answered
+	}
+	return o == nil && !installing && !asks && time.Since(last) > quiet && time.Since(c.since) > quiet
 }

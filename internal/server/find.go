@@ -84,6 +84,14 @@ func (cs *clients) heard(req *dhcpv4.DHCPv4) {
 	}
 }
 
+// answers notes when a machine that was added, and has not booted from here yet, was there. The caller holds mu.
+func (cs *clients) answers(c *client, at time.Time) {
+	if c.Added && at.After(c.answered) {
+		c.answered = at
+		cs.tell(c.MAC)
+	}
+}
+
 // bindTo makes a socket send on this interface only: the address alone does not tell it, Ethernet and Wi-Fi can be in
 // the same subnet.
 func bindTo(ifname string) func(_, _ string, c syscall.RawConn) error {
@@ -326,6 +334,9 @@ func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
 	for _, o := range near {
 		d := cs.device(o.mac, o.at)
 		d.ip, d.hostname = o.ip, cmp.Or(d.hostname, o.hostname) // what it calls itself is better
+		if c := cs.find(o.mac); c != nil {
+			cs.answers(c, o.at)
+		}
 	}
 	var macs []string
 	for mac, d := range cs.devices {
@@ -383,7 +394,7 @@ func (app *webApp) handleAddClient(w http.ResponseWriter, r *http.Request) {
 	}
 	c := &client{MAC: mac, LastSeen: time.Now().Unix(), profile: profile{Name: plainText(req.Name, 64), Added: true}}
 	if d := cs.devices[mac]; d != nil {
-		c.Hostname, c.IP = d.hostname, d.ip
+		c.Hostname, c.IP, c.answered = d.hostname, d.ip, d.at
 	}
 	cs.byMAC[mac] = c
 	if err := cs.flush(mac); err != nil {
