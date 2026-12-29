@@ -18,4 +18,4 @@ Examples:
   pxechamp check systemrescue clonezilla
 ```
 
-Useful when you write [your own images](custom.md#your-own-images).
+Useful when you write [image plugins](custom.md#image-plugins).

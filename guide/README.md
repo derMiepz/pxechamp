@@ -1,6 +1,7 @@
 # pxechamp guide
 
-- [set up a machine](machines.md): turn on network boot, virtual machines, no menu
+- [set up a machine](machines.md): turn on network boot
+- [problems](problems.md): no boot menu, virtual machines, "Boot failed", forgot the password
 - [machines](clients.md): next boot, turn on, screen, console, reboot
 - [quick-install](quick-install.md): a server system on the disk in a minute
 - [entries](entries.md): what each image needs, kernel arguments

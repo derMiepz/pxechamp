@@ -1,5 +1,5 @@
 # An example. For an image of your own, copy this folder: its name is the ID, like tinycore.
-# https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#your-own-images
+# https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#image-plugins
 name: Tiny Core Linux
 category: tools # install, rescue, security or tools
 tags: [linux, live]

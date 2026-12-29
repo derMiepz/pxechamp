@@ -1,6 +1,6 @@
 # pxechamp skill
 
-Print the skill that teaches AI agents to write [images of your own](custom.md#your-own-images).
+Print the skill that teaches AI agents to write [image plugins](custom.md#image-plugins).
 
 ## Usage
 
