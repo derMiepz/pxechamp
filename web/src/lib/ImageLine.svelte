@@ -16,12 +16,12 @@
 {#if !e.enabled}
 	<div class={['flex flex-wrap items-center gap-x-3 gap-y-2 text-sm', extra]}>
 		<Button variant="outline" class="max-sm:h-11" onclick={() => addImage(e)}><PlusIcon /> Add {e.name}</Button>
-		<span class="text-muted-foreground">Not in the boot menu yet{e.download_size ? ` · ${bytes(e.download_size)} download` : ''}</span>
+		<span class="text-muted-foreground">{e.download_size ? `${bytes(e.download_size)} download` : ''}</span>
 	</div>
 {:else}
 	<p class={['text-muted-foreground text-sm', extra]}>
 		{#if isBusy(e)}{progressText(e)}
 		{:else if !e.version && e.status === 'failed'}{@render link('Download failed', 'text-destructive')}
-		{:else}{e.version ? 'In the boot menu' : 'Not downloaded'} · {@render link('Details')}{/if}
+		{:else}{e.version ? 'Added' : 'Not downloaded'} · {@render link('Details')}{/if}
 	</p>
 {/if}
