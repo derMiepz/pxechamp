@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -165,6 +167,33 @@ func TestHeard(t *testing.T) {
 	}
 	if len(cs.devices) != maxClients || cs.devices[mac1] != nil {
 		t.Errorf("%d devices, the oldest is there: %v", len(cs.devices), cs.devices[mac1] != nil)
+	}
+}
+
+// The addresses in here go to no public DNS server, also not by way of systemd-resolved.
+func TestPrivateDNS(t *testing.T) {
+	dir := t.TempDir()
+	conf, resolved := filepath.Join(dir, "resolv.conf"), filepath.Join(dir, "resolved")
+	for _, c := range []struct{ conf, resolved, want string }{
+		{"# home\nsearch lan\nnameserver 192.168.1.1\n", "", "192.168.1.1"},
+		{"nameserver 1.1.1.1\nnameserver 2606:4700:4700::1111\nnameserver 100.100.100.100\n", "", ""},
+		{"nameserver 9.9.9.9\nnameserver fd00::1\n", "", "fd00::1"},
+		{"nameserver fe80::1%eth0", "", "fe80::1%eth0"},
+		{"nameserver 127.0.0.1\n", "", "127.0.0.1"},
+		{"nameserver 127.0.0.53\n", "nameserver 8.8.8.8\n", ""},
+		{"nameserver 127.0.0.53\n", "nameserver 8.8.8.8\nnameserver 10.0.0.1\n", "10.0.0.1"},
+		{"nameserver 127.0.0.53\n", "nameserver 127.0.0.53\n", ""},
+		{"nameserver 127.0.0.11\n", "", ""},
+		{"nameserver\nnameserver x\n", "", ""},
+	} {
+		os.WriteFile(conf, []byte(c.conf), 0o600)
+		os.WriteFile(resolved, []byte(c.resolved), 0o600)
+		if got := privateDNS(conf, resolved); got != c.want {
+			t.Errorf("%q, %q: %q, want %q", c.conf, c.resolved, got, c.want)
+		}
+	}
+	if got := privateDNS(filepath.Join(dir, "none"), resolved); got != "" {
+		t.Errorf("no file: %q", got)
 	}
 }
 

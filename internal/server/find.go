@@ -10,6 +10,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -205,8 +207,43 @@ func compareIP(a, b string) int {
 	return bytes.Compare(net.ParseIP(a), net.ParseIP(b))
 }
 
+// privateDNS finds the first DNS server that is in a private network: a public one shall not learn the addresses in here.
+// resolved is the file with the servers behind the one of systemd-resolved, which passes all on to them. That of Docker does
+// it, too, and nobody tells to whom.
+func privateDNS(conf, resolved string) string {
+	b, _ := os.ReadFile(conf)
+	for line := range strings.Lines(string(b)) {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != "nameserver" {
+			continue
+		}
+		ip, err := netip.ParseAddr(f[1])
+		if err != nil {
+			continue
+		}
+		if s := ip.String(); s == "127.0.0.53" || s == "127.0.0.54" || s == "127.0.0.11" {
+			if resolved == "" {
+				continue
+			}
+			if s := privateDNS(resolved, ""); s != "" {
+				return s
+			}
+		} else if ip = ip.Unmap(); ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			return ip.String()
+		}
+	}
+	return ""
+}
+
 // lookupNames asks the DNS server for the names: that of a home is mostly the router, which knows them.
 func lookupNames(list []neighbour) {
+	server := privateDNS("/etc/resolv.conf", "/run/systemd/resolve/resolv.conf")
+	if server == "" {
+		return
+	}
+	resolver := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, network, net.JoinHostPort(server, "53"))
+	}}
 	ctx, cancel := context.WithTimeout(context.Background(), namesIn)
 	defer cancel()
 	var wg sync.WaitGroup
@@ -215,7 +252,7 @@ func lookupNames(list []neighbour) {
 		wg.Go(func() {
 			room <- struct{}{}
 			defer func() { <-room }()
-			names, err := net.DefaultResolver.LookupAddr(ctx, list[i].ip)
+			names, err := resolver.LookupAddr(ctx, list[i].ip)
 			if err != nil || len(names) == 0 {
 				return
 			}
