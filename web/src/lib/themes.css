@@ -30,6 +30,7 @@
 	  Catppuccin    catppuccin/palette palette.json "latte" / "mocha"
 	  Zed           zed assets/themes/one/one.json "One Light" / "One Dark"
 	  Zed (Ayu)     zed assets/themes/ayu/ayu.json "Ayu Mirage" / "Ayu Light"
+	  Monokai       the colors of Wimer Hazenberg's scheme as editors have them; its light half is ours
 	  Weeb          our own: candy (light), Tokyo at night (dark). Its shapes and friends are in weeb/
 */
 
@@ -618,4 +619,63 @@
 	--chart-3: #ffd76b;
 	--chart-4: #ff6b81;
 	--chart-5: #c79bff;
+}
+
+/* --- Monokai: its dark colors, and the same ones on paper. Primary is the green, its gray of comments is lighter for text --- */
+:root[data-theme='monokai'] {
+	--radius: 0.375rem;
+	--background: #f3f1e8;
+	--foreground: #272822;
+	--card: #fdfcf7;
+	--card-foreground: #272822;
+	--popover: #fdfcf7;
+	--popover-foreground: #272822;
+	--primary: #4a7300;
+	--primary-foreground: #ffffff;
+	--secondary: #e6e3d5;
+	--secondary-foreground: #272822;
+	--muted: #27282212;
+	--muted-foreground: #63604f;
+	--accent: #e9edcf;
+	--accent-foreground: #272822;
+	--destructive: #c00d4f;
+	--warning: #995200;
+	--link: #0a6a7d;
+	--success: #456b00;
+	--border: #d8d4c3;
+	--input: #cbc7b4;
+	--ring: #5f8a10;
+	--chart-1: #0e7f96;
+	--chart-2: #5a8a00;
+	--chart-3: #b08800;
+	--chart-4: #d81159;
+	--chart-5: #7a4fd0;
+}
+:root[data-theme='monokai'].dark {
+	--background: #1e1f1a;
+	--foreground: #f8f8f2;
+	--card: #272822;
+	--card-foreground: #f8f8f2;
+	--popover: #2e2f28;
+	--popover-foreground: #f8f8f2;
+	--primary: #a6e22e;
+	--primary-foreground: #1e1f1a;
+	--secondary: #3e3d32;
+	--secondary-foreground: #f8f8f2;
+	--muted: #f8f8f214;
+	--muted-foreground: #b0ab92;
+	--accent: #49483e;
+	--accent-foreground: #f8f8f2;
+	--destructive: #ff9dbe;
+	--warning: #fd971f;
+	--link: #66d9ef;
+	--success: #a6e22e;
+	--border: #49483e;
+	--input: #5b594c;
+	--ring: #a6e22e;
+	--chart-1: #66d9ef;
+	--chart-2: #a6e22e;
+	--chart-3: #e6db74;
+	--chart-4: #f92672;
+	--chart-5: #ae81ff;
 }

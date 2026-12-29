@@ -20,6 +20,7 @@ export const themes = [
 	{ value: 'catppuccin', label: 'Catppuccin', light: ['#e6e9ef', '#8839ef'], dark: ['#181825', '#cba6f7'] },
 	{ value: 'zed', label: 'Zed', light: ['#fafafa', '#5c78e2'], dark: ['#282c33', '#74ade8'] },
 	{ value: 'ayu', label: 'Zed (Ayu)', light: ['#fcfcfc', '#3b9ee5'], dark: ['#242835', '#72cffe'] },
+	{ value: 'monokai', label: 'Monokai', light: ['#f3f1e8', '#4a7300'], dark: ['#1e1f1a', '#a6e22e'] },
 	{ value: 'weeb', label: 'Weeb', light: ['#ffeaf4', '#d6297f'], dark: ['#150b2b', '#ff6ec0'] }
 ];
 
