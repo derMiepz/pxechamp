@@ -1,7 +1,5 @@
 # pxechamp version
 
-Show the version.
-
 ## Usage
 
 ```text
