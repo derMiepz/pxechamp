@@ -35,7 +35,7 @@ func answersFor(image, key string) (a answers, ok bool) {
 		return answers{args: debianArgs + answersURL, file: preseed(in)}, true
 	case "kali": // as Debian, from its own mirrors. SSH is off there at first
 		file := regexp.MustCompile(`(?m)^d-i mirror/(country|http/hostname|http/directory) .*\n`).ReplaceAllString(preseed(in+"; systemctl enable ssh"), "")
-		return answers{args: debianArgs + answersURL, file: strings.Replace(file, "multiselect standard, ssh-server", "multiselect\nd-i pkgsel/include string openssh-server", 1)}, true
+		return answers{args: debianArgs + answersURL, file: strings.Replace(file, "multiselect standard, ssh-server", "multiselect\nd-i pkgsel/include string openssh-server\nd-i passwd/root-login boolean true", 1)}, true
 	case "ubuntu":
 		return answers{args: "autoinstall cloud-config-url=" + answersURL, file: autoinstall(key)}, true
 	case "opensuse":
