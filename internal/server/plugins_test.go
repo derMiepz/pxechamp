@@ -115,10 +115,10 @@ func TestPluginFaults(t *testing.T) {
 		{"js", map[string]string{"entry.yaml": boot, "resolve.js": "\nfunction resolve( {\n"}, "resolve.js:"},
 		{"always", map[string]string{"entry.yaml": boot + "always: true\n", "resolve.js": js}, "only for built-in images"},
 		{"uses", map[string]string{"entry.yaml": boot + "uses: no-yaml\n"}, "uses no-yaml, which is no built-in image"},
-		{"debian-trixie", map[string]string{"entry.yaml": boot, "resolve.js": js}, "a built-in image has this ID"},
+		{"debian-trixie", map[string]string{"entry.yaml": boot, "resolve.js": js}, `"debian-trixie" is already a built-in image. Give your folder another name.`},
 		{"Big", map[string]string{"entry.yaml": boot, "k": ""}, "only small letters"},
-		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "PXEChamp uses this ID itself"},
-		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "PXEChamp uses this ID itself"},
+		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
+		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
 		{"good", map[string]string{"entry.yaml": boot, "k": ""}, ""},
 	} {
 		writePlugin(t, data, c.id, c.files)

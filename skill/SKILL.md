@@ -19,7 +19,7 @@ for the user `pxechamp`. No links out of the folder.
 
 ## Test it
 
-1. `pxechamp check ID` finds faults, with file and line, and shows the newest version and the lines for the boot menu. It changes
+1. `pxechamp check ID`, or `pxechamp check ./ID/` for a folder that is elsewhere, finds faults, with file and line, and shows the newest version and the lines for the boot menu. It changes
    nothing and downloads no image, so it can't see a wrong path in `extract` or `boot`: step 2 does.
 2. `sudo pxechamp update ID` puts the image into the boot menu and downloads it. Again after each change of `extract` or `boot`: it
    takes the files anew, also when the version is the same.

@@ -44,7 +44,18 @@ cp ~/build/vmlinuz .new && mv .new vmlinuz
 A `resolve.js` beside `entry.yaml` returns the newest version and its files. PXEChamp downloads them when the version is a new one.
 The folders `tinycore`, `talos` and `winpe` are examples to copy.
 
-The [skill](skill.md) lists all fields and functions, and an AI agent can write both files with it. `pxechamp check my-linux` finds faults.
+The [skill](skill.md) lists all fields and functions, and an AI agent can write both files with it.
+
+### Check your plugin
+
+Write it in any folder and check it there:
+
+```sh
+pxechamp check --watch ./my-linux/
+```
+
+At each save it says `all fine`, or the file and the line with the fault. What `resolve.js` prints with `log()` is there, too.
+Then copy the folder into `custom/image-plugins/`.
 
 ### Windows PE
 

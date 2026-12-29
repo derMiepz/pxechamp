@@ -145,7 +145,7 @@ func (p *plugins) faults() []pluginFault {
 	list := []pluginFault{}
 	for id, s := range p.known {
 		if s.problem != "" {
-			list = append(list, pluginFault{id, s.problem})
+			list = append(list, pluginFault{ID: id, Problem: s.problem})
 		}
 	}
 	slices.SortFunc(list, func(a, b pluginFault) int { return cmp.Compare(a.ID, b.ID) })
@@ -179,6 +179,9 @@ func pluginIDs(dir string) (ids []string, err error) {
 	return ids, err
 }
 
+// editorFile is what an editor keeps beside a file while it is open.
+var editorFile = regexp.MustCompile(`^\..*\.sw.$|^4913$|~$`)
+
 // pluginStamp changes when a file in dir does.
 func pluginStamp(dir string) string {
 	var b strings.Builder
@@ -187,7 +190,9 @@ func pluginStamp(dir string) string {
 			fmt.Fprintln(&b, path, err)
 			return nil
 		}
-		if st, err := d.Info(); err == nil {
+		if d.IsDir() {
+			fmt.Fprintln(&b, path)
+		} else if st, err := d.Info(); err == nil && !editorFile.MatchString(d.Name()) {
 			fmt.Fprintln(&b, path, st.Mode(), st.Size(), st.ModTime().UnixNano())
 		}
 		return nil
@@ -211,9 +216,9 @@ func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 	case !validPluginID.MatchString(id):
 		return nil, errors.New("the name of the folder is the ID: only small letters, digits and -")
 	case hasEntry(builtIn, id):
-		return nil, errors.New("a built-in image has this ID: rename the folder")
+		return nil, fmt.Errorf("%q is already a built-in image. Give your folder another name.", id)
 	case slices.Contains(menuLabels, id) || strings.HasPrefix(id, "iso-"):
-		return nil, errors.New("PXEChamp uses this ID itself: rename the folder")
+		return nil, fmt.Errorf("PXEChamp uses the name %q itself. Give your folder another name.", id)
 	}
 	if err := filepath.WalkDir(path, func(file string, d fs.DirEntry, err error) error {
 		if err != nil || d.Type() != fs.ModeSymlink {
@@ -229,7 +234,9 @@ func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 		return nil, err
 	}
 	e, err := loadEntry(folder(path), mustSub(embeddedFiles, "entries"), id)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, errors.New("there is no entry.yaml in the folder")
+	} else if err != nil {
 		return nil, err
 	}
 	e.plugin = true
