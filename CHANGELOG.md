@@ -6,6 +6,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
   forgets it 5 minutes after the installation, with Windows too.
+- At the end of Quick install the page of the machine says how the post-install scripts went. **Show output** opens the output of
+  one that failed.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

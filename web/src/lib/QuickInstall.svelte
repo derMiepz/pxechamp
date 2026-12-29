@@ -14,6 +14,7 @@
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import PasswordButtons from '#lib/PasswordButtons.svelte';
+	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { focusError, plain, submit } from '#lib/form.js';
@@ -25,7 +26,8 @@
 
 	// step: where it is, for the card around it (MachineCard.svelte)
 	// name: what the tab says
-	let { c, step = $bindable(''), name = $bindable('') } = $props();
+	// details: GET /v1/machines/MAC
+	let { c, details, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
 
 	// browsers may know a zone by its old name (Asia/Calcutta), the list has the new one
@@ -461,6 +463,12 @@
 			{#if secret}{@render login()}{/if}
 			{@render row('Name', status.hostname)}
 			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : windows ? 'From DHCP' : 'From DHCP, the login screen shows it'))}
+			{#if details.installed?.scripts && details.installed.hostname === status.hostname}
+				<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+					<dt class="text-muted-foreground text-sm">Post-install scripts</dt>
+					<dd class="min-w-0 break-words"><ScriptsResult {mac} {details} /></dd>
+				</div>
+			{/if}
 			{#if networkLate(c)}
 				{@render row('Boot order', NETWORK_FIRST)}
 			{/if}

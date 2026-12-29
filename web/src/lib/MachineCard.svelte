@@ -16,8 +16,8 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize-2';
 
-	// follow(): whether somebody has just started something from this page
-	let { c, follow, onpress } = $props();
+	// details: GET /v1/machines/MAC. follow(): whether somebody has just started something from this page
+	let { c, details, follow, onpress } = $props();
 	let step = $state(''), name = $state(''), there = $state(false), tab = $state('screen');
 	let card = $state(null), screen = $state(), terminal = $state(), button = $state(null);
 	let shell = $state(null), opened = $state(false); // the first look at the console opens it
@@ -176,7 +176,7 @@
 					</Card.Content>
 				</Tabs.Content>
 				<Tabs.Content value="install" class={['outline-none', room && 'mx-auto w-full max-w-4xl min-h-0 flex-1 overflow-y-auto']}>
-					<QuickInstall bind:step bind:name {c} />
+					<QuickInstall bind:step bind:name {c} {details} />
 				</Tabs.Content>
 			</Card.Root>
 		</Tabs.Root>

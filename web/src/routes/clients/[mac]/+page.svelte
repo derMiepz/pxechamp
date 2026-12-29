@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate } from '#lib/format.js';
+	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate, scriptsText } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
@@ -19,6 +19,7 @@
 	import { testResult } from '#lib/HardwareTest.svelte';
 	import LogLines from '#lib/LogLines.svelte';
 	import MachineCard from '#lib/MachineCard.svelte';
+	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
@@ -57,11 +58,7 @@
 
 	const FEW = 8;
 	let allBoots = $state(false);
-	// how the post-install scripts of Quick install went (scriptsJSON in report.go)
-	const scriptsState = $derived.by(() => {
-		const s = details.installed?.scripts;
-		return s && { waiting: 'Not finished yet', ok: 'All ran', failed: `Failed: ${s.failed.join(', ')}`, restarted: 'The machine restarted while they ran', silent: 'No report came' }[s.state];
-	});
+	let scriptsOpen = $state(false); // their output, in the history
 	const scriptsFailed = $derived(details.installed?.scripts?.state === 'failed' && Date.now() - Date.parse(details.installed.at) < 86400_000);
 
 	// open by itself when something went wrong, until somebody opens or closes it
@@ -189,7 +186,7 @@
 			</Card.Action>
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
-			{#if scriptsFailed}<Card.Description><a href="#history" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsState}</a></Card.Description>{/if}
+			{#if scriptsFailed}<Card.Description><a href="#history" onclick={() => (scriptsOpen = true)} class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsText(details.installed.scripts)}</a></Card.Description>{/if}
 			{#if newTest}
 				{@const [result, color] = testResult(c.hwtest)}
 				<Card.Description><a href="#hardware-tests" class="{color} phone:py-2 inline-block break-words underline underline-offset-4">Hardware test: {result}{result.startsWith('Running') ? '' : ` · ${testDay} ${formatTime(new Date(c.hwtest.at))}`}</a></Card.Description>
@@ -215,7 +212,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	{#key c.mac}<MachineCard {c} {follow} onpress={act} />{/key}
+	{#key c.mac}<MachineCard {c} {details} {follow} onpress={act} />{/key}
 
 	{@render lastBoot()}
 
@@ -230,7 +227,12 @@
 					{#if details.installed}
 						{@const i = details.installed}
 						<dl>{@render row(i.system === 'Home Assistant OS' ? 'Installed' : i.system.startsWith('Windows') ? 'Unattended' : 'Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
-							{#if i.scripts}{@render row('Post-install scripts', scriptsState, '', i.scripts.state === 'failed' ? 'text-destructive' : '')}{/if}</dl>
+							{#if i.scripts}
+								<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+									<dt class="text-muted-foreground">Post-install scripts</dt>
+									<dd class="min-w-0 break-words"><ScriptsResult mac={c.mac} {details} bind:open={scriptsOpen} /></dd>
+								</div>
+							{/if}</dl>
 					{/if}
 					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}
 						<BootRow mac={c.mac} boot={b} />
