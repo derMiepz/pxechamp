@@ -1,6 +1,6 @@
 # Images
 
-"Boot failed" or "The system did not load"? The machine probably has too little RAM. What each image needs:
+What each image needs:
 
 | image | RAM | |
 |---|---|---|
@@ -57,10 +57,8 @@ the first FAT or Windows partition it finds.
 
 ## Hardware test
 
-Tests CPU and RAM under full load and reads the health of the disks. Your disks stay as they are. At the end it says PASS or
-FAIL. If the machine freezes or restarts, it has failed. The page of the machine shows the last 5 under **Hardware tests**.
-
-Run it again with `hwtest 60`, for 60 minutes. Memtest86+ tests the RAM more thoroughly.
+Does the hardware scan, then tests CPU and RAM under full load and checks the disks. Nothing on them is changed. If the machine
+freezes or restarts, it has failed. Memtest86+ tests the RAM more thoroughly.
 
 ## Options
 
@@ -68,7 +66,7 @@ Press `t` in the boot menu for more ways to start an image, like the rescue mode
 
 ## Kernel arguments
 
-You can add them on the page of an image. This gives you a German keyboard:
+You can add them on the page of an image. For example, for a German keyboard:
 
 | image | argument |
 |---|---|
