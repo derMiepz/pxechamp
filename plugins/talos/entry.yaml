@@ -1,5 +1,5 @@
 # An example with a project on GitHub. The simplest one is tinycore.
-# https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#your-own-images
+# https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#image-plugins
 name: Talos Linux
 category: install # install, rescue, security or tools
 tags: [linux, server]

@@ -5,13 +5,9 @@ The first time, open the link from the log and set a password. To read the log: 
 
 After that the web UI is at `http://SERVER:7930/`.
 
-Forgot your password? Run `sudo pxechamp passwd`.
-
 ## Images
 
 Click **Add image** and pick what you want in the boot menu. PXEChamp downloads it and looks for updates every day.
-
-A yellow triangle means that something went wrong. Point at it to see what. After a failed update the old version stays.
 
 ## API
 

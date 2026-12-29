@@ -1,14 +1,14 @@
 # Windows
 
 Install **Windows 11 Pro**, **Windows 10 Pro** or **Windows Server 2025** without a USB stick, at the machine or in the
-[web UI](clients.md#screen). All are in English, and you need your own licence. The machine needs 4 GB of RAM.
+[web UI](clients.md#screen). All are in English. Bring your own licence. Windows 10 and 11 also run without a key,
+not activated. Windows Server 2025 is a trial for 180 days, longer with your own key. The machine needs 4 GB of RAM.
 
 Another language, edition or Windows? Drop its [ISO](custom.md#your-own-iso) on the page **Images**: Windows 10, 11 or Server 2016
 and newer, for 64 bits.
 
 - Windows 10 and 11: pick "I don't have a product key", then **Pro**.
 - The machine restarts during the setup. Do not touch the boot menu then, it goes on by itself.
-- Windows Server runs for 180 days, longer only with your own key.
 
 ## Windows Unattended
 
@@ -32,7 +32,4 @@ Windows before 11 24H2 and Server 2025 has these drivers only during the setup. 
 
 In a virtual machine, use an Intel E1000E network card and a SATA disk.
 
-## Windows is not in the boot menu
-
-Is Samba running on the server? It uses the same port, 445. Stop it, or change **Windows share port** in the settings. Another
-port works only with Windows 11 24H2, Server 2025 and newer.
+Windows is not in the boot menu? See [Problems](problems.md#windows-is-not-in-the-boot-menu).

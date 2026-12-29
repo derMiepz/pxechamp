@@ -24,9 +24,6 @@ Leave it on. The boot menu shows which images need it off.
 Turn off **Secure Boot** in the settings only if a machine does not get to the menu. Then you have to turn it off on all your
 UEFI machines, too.
 
-Some new machines refuse Ubuntu, Linux Mint, Rescuezilla, AlmaLinux 8, Rocky Linux 8 and Oracle Linux 10: they only know the
-Microsoft certificate of 2023. Turn off Secure Boot there.
-
 ## Enroll the Secure Boot key
 
 Optional: with the key you see the boot menu in the web UI and control it from there, also while Secure Boot is on. Images start

@@ -63,7 +63,7 @@ The page **Clients** is called **Machines** now.
 ### 🛠️ For tinkerers
 
 - **Your own images:** three examples that explain themselves: Tiny Core, Talos Linux and your own Windows PE.
-  [Guide](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#your-own-images)
+  [Guide](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#image-plugins)
 - **UEFI Shell:** drop the `.zip` or `.tar.gz` of the maker and click **Unpack**.
 - `sudo pxechamp serve --daemon` runs the single program in the background, `sudo pxechamp stop` ends it.
 - **Set up with one click:** the log has a link, no code to type.

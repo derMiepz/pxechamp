@@ -1,14 +1,15 @@
-# Custom folder
+# Custom
 
 Your own files are in `/var/lib/pxechamp/custom/`.
+
+- **Your own ISO:** drop the file, and it is in the boot menu. It stays as it is.
+- **Image plugin:** a folder that says what to start, for your own kernel or Windows PE. It can also download new versions by itself.
 
 ## Your own ISO
 
 Drop an ISO on the page **Images**, or copy it into `custom/isos/`. **Add image** also takes the link of an ISO.
 
-It does not start? Try more RAM, or take the system from **Add image**.
-
-## Your own images
+## Image plugins
 
 Your own kernel in the boot menu:
 
@@ -37,14 +38,14 @@ cd /var/lib/pxechamp/custom/image-plugins/my-linux
 cp ~/build/vmlinuz .new && mv .new vmlinuz
 ```
 
-### What resolve() gives back
+### Always the newest version
 
 A `resolve.js` beside `entry.yaml` returns the newest version and its files. PXEChamp downloads them when the version is a new one.
 The folders `tinycore`, `talos` and `winpe` are examples to copy.
 
 The [skill](skill.md) lists all fields and functions, and an AI agent can write both files with it. `pxechamp check my-linux` finds faults.
 
-### A Windows PE
+### Windows PE
 
 It needs only your `boot.wim`, no wimboot and no BCD:
 
