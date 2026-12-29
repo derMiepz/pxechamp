@@ -26,6 +26,9 @@ export const themes = [
 	{ value: 'weeb', label: 'Weeb', light: ['#ffeaf4', '#d6297f'], dark: ['#150b2b', '#ff6ec0'] }
 ];
 
+// with those of the user, CSS files on the server (data.themes)
+export const allThemes = (own) => [...themes, ...own.map((t) => ({ value: `custom/${t.name}`, label: t.name.slice(0, -4) }))];
+
 // the theme that the settings only show while the mouse is on it, null = the chosen one
 export const peek = $state({ theme: null });
 

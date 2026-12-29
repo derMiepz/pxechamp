@@ -36,6 +36,12 @@
 		win98: () => import('#lib/win98/Win98.svelte')
 	};
 
+	// a theme of the user, a file on the server
+	const ownTheme = $derived.by(() => {
+		const own = data.themes.find((t) => `custom/${t.name}` === (peek.theme ?? theme.current));
+		return own && `/api/themes/${encodeURIComponent(own.name)}?v=${own.version}`;
+	});
+
 	// the link of the server log, /#setup=1234-5678: its code leaves the address bar and the history at once
 	let setupCode = $state('');
 	function takeCode() {
@@ -53,6 +59,8 @@
 
 <!-- the link in a tab that is open already loads nothing anew -->
 <svelte:window onhashchange={takeCode} />
+
+<svelte:head>{#if ownTheme}<link rel="stylesheet" href={ownTheme} />{/if}</svelte:head>
 
 <!-- what a theme has besides its colors, loaded only with it -->
 {#snippet friends()}

@@ -11,7 +11,7 @@
 	import { setMode, setTheme, theme, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';
-	import { peek, prefs, setPref, themes, weekStartsOn } from '#lib/prefs.svelte.js';
+	import { allThemes, peek, prefs, setPref, weekStartsOn } from '#lib/prefs.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
@@ -42,6 +42,7 @@
 	];
 	// the color theme: a hovered (or arrow-keyed) entry is shown right away, only on <html> and not
 	// saved; picking one saves it (mode-watcher), closing without a pick goes back to the saved one
+	const themes = $derived(allThemes(data.themes));
 	const currentTheme = $derived(theme.current || 'default');
 	const themeOf = (value) => themes.find((t) => t.value === value) ?? themes[0];
 	const showTheme = (value) => (document.documentElement.dataset.theme = (peek.theme = value) === 'default' ? '' : value);
