@@ -1,6 +1,7 @@
 # Machines
 
 Every machine that has booted from the network. Click one to open its page.
+
 ## Next boot
 
 Pick an image beside **Screen**, **Console** and **Quick install**, and click **Reboot**. The machine starts it once.

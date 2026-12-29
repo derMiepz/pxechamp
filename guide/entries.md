@@ -6,8 +6,7 @@
 |---|---|---|
 | Debian | | Is Forky or Sid broken? Try again tomorrow, they are new every day |
 | Ubuntu Server | 3 GB | 24.04: 4.5 GB |
-| Ubuntu Desktop, Manjaro, TrueNAS, Tails | 8 GB | |
-| Proxmox | 8 GB | |
+| Ubuntu Desktop, Manjaro, Proxmox, TrueNAS, Tails | 8 GB | |
 | Linux Mint, Bazzite | 5 GB | |
 | KDE neon, EndeavourOS, Void Linux | 6 GB | |
 | Artix Linux | 6 GB | only with UEFI |
