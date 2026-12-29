@@ -1,3 +1,9 @@
+<script module>
+	let loaded; // editor.js
+	// a page that has an editor in a dialog calls it early: then the dialog opens with the colors
+	export const loadEditor = () => import('#lib/editor.js').then((m) => (loaded = m));
+</script>
+
 <script>
 	// A Textarea with colors and line numbers. Until the editor is loaded, or if it can not be, it is a plain one.
 	import { flushSync, onMount } from 'svelte';
@@ -5,7 +11,7 @@
 	import { plain } from '#lib/form.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 
-	// language: shell, yaml or plain. broken: { line, reason } where the YAML can not be read, else null
+	// language: shell, yaml, xml or plain. broken: { line, reason } where the YAML can not be read, else null
 	let { value = $bindable(''), broken = $bindable(null), language, placeholder = '', oninput, class: className, ...rest } = $props();
 
 	let box = $state(null);
@@ -13,27 +19,26 @@
 	let editor = $state.raw(null);
 	onMount(() => {
 		let gone = false;
-		import('#lib/editor.js').then(
-			({ createEditor }) => {
-				if (gone) return;
-				const focused = document.activeElement === textarea;
-				const selection = { anchor: textarea.selectionStart, head: textarea.selectionEnd };
-				editor = createEditor(box, {
-					text: value,
-					onchange: (text) => {
-						if (text === value) return;
-						value = text;
-						oninput?.();
-					},
-					onbroken: (found) => (broken = found)
-				});
-				if (!focused) return;
-				flushSync(); // hidden until now, that takes no focus
-				editor.view.dispatch({ selection });
-				editor.view.focus();
-			},
-			() => {} // the plain one stays
-		);
+		function show({ createEditor }) {
+			if (gone) return;
+			const focused = document.activeElement === textarea;
+			const selection = { anchor: textarea.selectionStart, head: textarea.selectionEnd };
+			editor = createEditor(box, {
+				text: value,
+				onchange: (text) => {
+					if (text === value) return;
+					value = text;
+					oninput?.();
+				},
+				onbroken: (found) => (broken = found)
+			});
+			if (!focused) return;
+			flushSync(); // hidden until now, that takes no focus
+			editor.view.dispatch({ selection });
+			editor.view.focus();
+		}
+		if (loaded) show(loaded);
+		else loadEditor().then(show, () => {}); // else the plain one stays
 		return () => {
 			gone = true;
 			editor?.destroy();

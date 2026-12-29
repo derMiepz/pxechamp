@@ -1,11 +1,12 @@
 <script>
 	// The post-install scripts, for cloud-init of the new systems. Everything saves at once.
+	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { run } from '#lib/store.svelte.js';
-	import { focusError, plain, submit } from '#lib/form.js';
+	import { focusError, isSaveKey, plain, submit } from '#lib/form.js';
 	import { freeSpace } from '#lib/freespace.svelte.js';
 	import { scriptTypes } from '#lib/format.js';
-	import CodeEditor from '#lib/CodeEditor.svelte';
+	import CodeEditor, { loadEditor } from '#lib/CodeEditor.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -103,9 +104,10 @@
 		busy = false;
 		if (refused) focusError(element);
 	}
-	// Ctrl+S saves and goes on, instead of the dialog of the browser
+	onMount(() => void loadEditor().catch(() => {}));
+	// it saves and goes on
 	function onkeydown(ev) {
-		if (!open || ev.key.toLowerCase() !== 's' || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey) return;
+		if (!open || !isSaveKey(ev)) return;
 		ev.preventDefault();
 		save(true);
 	}

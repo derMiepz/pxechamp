@@ -72,7 +72,7 @@ func TestWindowsUnattended(t *testing.T) {
 				t.Errorf("it picks one of the editions in the ISO by itself: %s", offer)
 			}
 			start := time.Now()
-			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, run[1], image[1], c.user, password))
+			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"%s"}`, run[1], image[1], c.user, password, map[bool]string{true: "jp", false: "de"}[c.name == "win11-ja"]))
 			menus := func() int { return logs.count(fetched(ip, "/client/next", "200")) }
 			before := menus()
 			for shots := 1; menus() == before; shots++ {
