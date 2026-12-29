@@ -83,7 +83,7 @@ export async function setNextBoot(mac, next) {
 
 export async function load() {
 	if (!data.auth?.authenticated) data.auth = await api.get('/auth');
-	if (!data.auth.authenticated) return;
+	if (!data.auth.authenticated) return stop();
 	const [s, i] = await Promise.all([api.get('/state'), api.get('/v1/images'), loadClients()]);
 	data.about = { server: s.server, free: s.free, total: s.total, logs: s.logs, build: s.build };
 	data.entries = i.images;
@@ -154,6 +154,7 @@ function stop() {
 // proxy or a laptop that slept can leave a dead stream open, without any error
 function restart(ms = 25000) {
 	clearTimeout(restarting);
+	if (document.hidden) return;
 	restarting = setTimeout(() => {
 		stop();
 		restart(); // in case load gets no answer at all
@@ -161,12 +162,14 @@ function restart(ms = 25000) {
 	}, ms);
 }
 
-// the browser keeps a page for "back", with its stream: after five of them it has no connection left for the next
+// A browser has six connections to a server, for all its tabs together, and a stream takes one. So only a tab
+// that somebody looks at has a stream, and none that the browser keeps for "back"
+globalThis.document?.addEventListener('visibilitychange', () => (document.hidden ? stop() : restart(0)));
 globalThis.addEventListener?.('pagehide', stop);
 globalThis.addEventListener?.('pageshow', (ev) => ev.persisted && restart(0));
 
 function listen() {
-	if (events) return;
+	if (events || document.hidden) return;
 	events = new EventSource('/api/v1/events');
 	restart();
 	for (const kind of ['open', 'ping', 'progress', 'images', 'machine', 'run']) events.addEventListener(kind, () => restart());
