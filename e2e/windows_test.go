@@ -38,7 +38,7 @@ func TestWindows(t *testing.T) {
 				t.Parallel()
 				vm, _ := n.windowsSetup(t, logs, server2025, arch == "uefi")
 				n.toImages(t, vm)
-				if out := n.api(t, "GET", "/v1/machines", ""); !strings.Contains(out, `"last":{"label":"Windows Server 2025 26100.32230"`) || !strings.Contains(out, `"result":"loaded"`) {
+				if out := n.api(t, "GET", "/v1/machines", ""); !strings.Contains(out, `"last":{"label":"Windows Server 2025 26100.32230 · Setup"`) || !strings.Contains(out, `"result":"loaded"`) {
 					t.Errorf("clients: %s", out)
 				}
 			})

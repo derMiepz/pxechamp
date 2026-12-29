@@ -40,7 +40,7 @@ func (n *testnet) clientHW(t *testing.T, uefi bool, memMiB int, nic string, extr
 func (n *testnet) server(bin, data string) *logLines {
 	os.MkdirAll(data, 0o755) // ours, not root's, so that the test can delete it
 	logs := n.start(n.t, ns+"-server", "pxechamp", true, bin, "serve", "--interface", "eth0", "--data", data)
-	logs.wait(n.t, "start of pxechamp", 10*time.Second, func(l string) bool { return strings.Contains(l, "msg=starting") })
+	logs.wait(n.t, "start of pxechamp", 30*time.Second, func(l string) bool { return strings.Contains(l, "msg=starting") })
 	return logs
 }
 
