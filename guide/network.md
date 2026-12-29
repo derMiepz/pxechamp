@@ -1,6 +1,8 @@
 # Network
 
-Your router stays as it is. Give PXEChamp a fixed address, and turn off any other PXE server.
+Your router stays as it is. Turn off any other PXE server.
+
+Recommended: give PXEChamp a fixed address, so that you always find the web UI.
 
 More than one network card? Pick the right one in the settings, or start PXEChamp with `--interface`.
 
