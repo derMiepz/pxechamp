@@ -101,7 +101,7 @@
 					{#each yours.filter((p) => !uploads.some((u) => u.name === p.name)) as p (p.name)}{@render row(p)}{/each}
 				</Item.Group>
 			{:else}
-				<p class="text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">A .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
+				<p class="text-muted-foreground text-sm">Add a .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
 			{/if}
 			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}

@@ -206,7 +206,7 @@
 		<Card.Header>{@render heading(off)}</Card.Header>
 		<Card.Content class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
 			<Button variant="outline" class="max-sm:h-11" onclick={() => addImage(off)}><PlusIcon /> Add {off.name}</Button>
-			<span class="text-muted-foreground">{['Not in the boot menu yet', off.download_size && `${bytes(off.download_size)} download`, off.note].filter(Boolean).join(' · ')}</span>
+			<span class="text-muted-foreground">{[off.download_size && `${bytes(off.download_size)} download`, off.note].filter(Boolean).join(' · ')}</span>
 		</Card.Content>
 	</Card.Root>
 {:else if data.loaded}

@@ -64,6 +64,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   so after 2 minutes instead of 5.
 - Clonezilla updates again: its site lets no programs in any more, so the checksums come from another server of its makers.
 - With BIOS, some virtual machines did not get from the boot menu to their disk.
+- Many tabs of the web UI: the seventh no longer stays empty.
 
 ## 0.1.0-beta.1 - 2026-12-27
 
