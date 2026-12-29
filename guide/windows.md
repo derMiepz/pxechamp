@@ -16,6 +16,8 @@ and newer, for 64 bits.
 2. Open the page of the machine, pick the edition and the disk, and click **Install**. The disk is erased.
 3. Wait for the desktop, 20 to 45 minutes. Nobody has to touch the machine.
 
+By installing it you accept the licence terms of Microsoft: Unattended does not show them.
+
 The password goes to the machine unencrypted.
 
 Your own `autounattend.xml`: add it on the page **Images**, **Windows**, then pick it as **System** on the page of the machine.
