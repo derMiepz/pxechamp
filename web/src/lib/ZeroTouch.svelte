@@ -46,6 +46,7 @@
 		errors = {};
 		review = false;
 		start = true;
+		pattern = '';
 		const picked = machines.map((c) => ({ mac: c.mac, arch: c.arch, title: clientName(c), called: hostname(c.name || c.hostname || '') }));
 		try {
 			offer = await api.get('/install/plans');
@@ -77,6 +78,13 @@
 				for (const r of rows) if (!r.disks.length && machines[r.mac]?.disks.length) Object.assign(r, machines[r.mac]);
 			}, () => {});
 	});
+
+	// {n} counts the machines
+	let pattern = $state('');
+	function rename(text) {
+		pattern = text;
+		if (text.trim()) rows.forEach((r, i) => (r.hostname = text.includes('{n}') ? text.replaceAll('{n}', i + 1) : `${text}-${i + 1}`));
+	}
 
 	const diskOf = (r) => r.disks.find((d) => d.key === r.disk);
 	const holds = (d) => (d.has ? (d.has.length ? `Holds ${d.has.join(', ')}` : 'Empty') : 'Nobody has looked what is on it');
@@ -233,6 +241,12 @@
 								{/each}
 							</Field.Set>
 						{/if}
+					{/if}
+					{#if rows.length > 1 && !own}
+						<Field.Field>
+							<Field.Label for="zt-names">Names</Field.Label>
+							<Input id="zt-names" class="phone:h-11 sm:max-w-72" bind:value={() => pattern, rename} placeholder={'pc-{n}'} {...plain} />
+						</Field.Field>
 					{/if}
 				</Field.Group>
 				<ul class="divide-y border-y">
