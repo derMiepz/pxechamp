@@ -4,6 +4,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was
+  deleted after an installation and came back.
+
 ## 0.1.0-beta.2 - 2026-12-29
 
 - Downloads are up to three times faster on a Raspberry Pi 4 and other CPUs without instructions for AES.
