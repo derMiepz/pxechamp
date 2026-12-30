@@ -152,7 +152,9 @@ func accept(db *sql.DB, e *Entry) error {
 	if accepted(db, e) {
 		return nil
 	}
-	return setSetting(db, "terms", strings.TrimSpace(settingOr(db, "terms", "")+" "+e.ID))
+	_, err := db.Exec(`INSERT INTO settings (key, value) VALUES ('terms', ?)
+		ON CONFLICT(key) DO UPDATE SET value = value || ' ' || excluded.value`, e.ID) // in one step: two at once lose none
+	return err
 }
 
 // syncEntries adds rows for new entries and makes the versions match the files on disk
