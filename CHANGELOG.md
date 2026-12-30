@@ -8,6 +8,18 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. While the dialog is open it searches every
   30 seconds. Thanks to thakilla.
 - A click on a column sorts the machines, the last boot first by default. On a phone there is a list to pick from.
+- The boot menu shows on **Screen** after an image was started before. "No connection" came and went each second, and after a key the
+  screen was gone.
+- The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was
+  deleted after an installation and came back.
+- A deleted machine no longer comes back with its old installation. While an installation runs on it, it can't be deleted.
+- The page of a machine no longer changes to **Quick install** by itself, its tab lights up. The tab is in the address, so a reload keeps it.
+- **Wake up** instead of **Turn on**: it is there at once for every machine without a connection to PXEChamp, not only after 5 minutes of
+  silence.
+- A machine that is turned off in its boot menu loses its screen here after half a minute.
+- In the boot menu the button beside **Next boot** is called **Start**: it starts the image at once.
+- **Screen**, **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key and Ctrl+Alt+F1 to F6, for Windows Setup Shift+F10.
+- The words over a screen that is gone no longer jump at each refresh.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

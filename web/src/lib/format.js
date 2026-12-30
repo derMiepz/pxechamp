@@ -101,6 +101,16 @@ export function onDisk(system, own = '') {
 // ms until the page of a machine no longer waits for it: the slowest start in the tests took 3 minutes until its screen was there
 export const LATE = 5 * 60_000;
 
+// the machine has a connection to PXEChamp: its boot menu, a Linux or Windows Setup that shows its screen, or our GRUB
+export const connected = (c) => !!(c.screen || c.awaits?.here || c.awaits?.setup || ['menu', 'reboots'].includes(c.found?.state));
+
+// startsUntil is when a machine that starts something should have its connection (ms), 0: it starts nothing that gets one
+export function startsUntil(c) {
+	const loads = c.last?.result === 'loading';
+	if (!loads && !(c.awaits && !c.awaits.seen) && c.install?.state !== 'starting' && c.found?.state !== 'starting') return 0;
+	return Math.max(...[c.last?.at, !loads && c.awaits?.since].map((t) => Date.parse(t) || 0)) + 2 * 60_000;
+}
+
 // Home Assistant OS starts the small Linux of Quick install, but is an image of its own: its disk is picked at its
 // screen, and nothing calls it Quick install
 const home = 'Home Assistant OS';

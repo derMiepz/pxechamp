@@ -422,7 +422,7 @@ const routes = {
 	'POST /api/v1/machines/{mac}/restart': (s, { mac }) => s.machine(mac).restart(true),
 	'POST /api/v1/machines/{mac}/wake': (s, { mac }) => {
 		if (s.machine(mac).view) throw new Problem(409, 'the machine is on');
-		s.machine(mac).turnOn();
+		s.machine(mac).wakeUp();
 	},
 	'GET /api/install/{mac}': (s, { mac }, body, query) => {
 		const i = s.machine(mac).install, a = i?.answers;

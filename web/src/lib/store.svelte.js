@@ -43,7 +43,7 @@ function tellInstalled(c) {
 	if (['keyboard', 'answered', 'started', 'loading', 'writing', 'finishing'].includes(install?.state)) return installing.add(mac);
 	const path = `/clients/${mac}`;
 	if (!installing.delete(mac) || page.url.pathname === path) return; // its own page shows the end
-	const action = { label: 'Open', onClick: () => goto(path) };
+	const action = { label: 'Open', onClick: () => goto(`${path}?tab=install`) };
 	if (install?.state === 'done') toast.success(`${name || install.hostname} is installed`, { description: install.system, action });
 	else if (install?.state === 'failed')
 		toast.error(`${name || install.hostname}: ${installName(c)} failed`, { description: install.text?.split('\n')[0], action, duration: Infinity, closeButton: true });

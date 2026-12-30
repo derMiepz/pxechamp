@@ -91,7 +91,7 @@
 	// how the last boot went: [result, what that means, color]
 	const outcome = $derived.by(() => {
 		if (!c) return [];
-		if (c.added) return ['Not booted yet', `Turn on network boot in its BIOS setup and put the network first in the boot order. Then ${c.off ? 'turn the machine on' : 'restart it'}.`];
+		if (c.added) return ['Not booted yet', `Turn on network boot in its BIOS setup and put the network first in the boot order. Then wake it up or restart it.`];
 		if (!c.last && c.ip) return ['Menu shown'];
 		if (!c.last)
 			return [

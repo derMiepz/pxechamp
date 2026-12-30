@@ -55,9 +55,9 @@ type client struct {
 	since     time.Time  // when that began, was loaded, or its screen was lost: the page waits for it
 	restart   string     // it restarts, asked for in the web UI: what decides what it boots from (restart.go)
 	restarted *logLine   // of that, for the log of the next boot
-	rebooted  time.Time  // when somebody asked for that in the browser, or turned it on there: the menu waits for them
+	rebooted  time.Time  // when somebody asked for that in the browser, or woke it up there: the menu waits for them
 
-	woken time.Time // when it was turned on in the web UI, zero = it was not, or is in the menu since (wake.go)
+	woken time.Time // when it was woken in the web UI, zero = it was not, or is in the menu since (wake.go)
 	came  string    // see wakeJSON
 
 	answered time.Time // Added: when it was in the network last, zero = not since the start of PXEChamp (find.go)
@@ -340,12 +340,13 @@ func (cs *clients) loads(mac string) bool {
 	return c != nil && len(c.loading) > 0
 }
 
-// loaded: the machine has all files of its image, and the program that shows its screen when it gets one.
+// loaded: the machine has all files of its image, and the program that shows its screen when it gets one. Not in the
+// menu after that boot.
 func (cs *clients) loaded(mac string) bool {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	c := cs.byMAC[mac]
-	return c != nil && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
+	return c != nil && c.started && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
 }
 
 // quickInstall: it booted Quick install, a system of it that is an image of its own, or Windows Unattended.
@@ -842,7 +843,8 @@ func (cs *clients) takeBackIf(why func(id string) string) {
 	}
 }
 
-// handleRemoveClient forgets a machine. When it boots from the network again, it is a new one.
+// handleRemoveClient forgets a machine, also what it said of its installation. When it boots from the network again, it is a
+// new one. Not while it is installed: the new Windows gets its password from us.
 func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	cs := app.clients
 	cs.mu.Lock()
@@ -850,6 +852,10 @@ func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	c := cs.find(parseMAC(r.PathValue("mac")))
 	if c == nil {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
+		return
+	}
+	if !app.installs.forget(append([]string{c.MAC}, c.MACs...)) {
+		problem(w, http.StatusConflict, "an installation runs on this machine, delete it after that")
 		return
 	}
 	cs.consoles.close(c.MAC)
