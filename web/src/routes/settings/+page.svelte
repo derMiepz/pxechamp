@@ -27,7 +27,7 @@
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import MoonIcon from '@lucide/svelte/icons/moon';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
-	import UploadIcon from '@lucide/svelte/icons/upload';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
 
@@ -430,7 +430,7 @@
 		<Card.Description>Click a picture to turn it on or off. PNG, 1024&nbsp;×&nbsp;768.</Card.Description>
 		<Card.Action>
 			<input type="file" accept="image/png" multiple hidden bind:this={fileInput} onchange={uploadPictures} />
-			<Button variant="outline" loading={uploading} onclick={() => fileInput.click()}><UploadIcon /> Add picture</Button>
+			<Button variant="outline" loading={uploading} onclick={() => fileInput.click()}><PlusIcon /> Add picture</Button>
 		</Card.Action>
 	</Card.Header>
 	<Card.Content>
