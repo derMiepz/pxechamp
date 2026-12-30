@@ -59,6 +59,25 @@ func TestCompletionInstall(t *testing.T) {
 		run("is not from pxechamp: remove it first", "--install")
 		run("nothing removed", "--uninstall")
 	}
+	// the line of an older one, and behind it one of the user without a newline
+	zshrc := "source old " + completionMark + "\nexport D=1"
+	os.WriteFile(dotfiles, []byte(zshrc), 0o600)
+	run("installed the zsh completion", "--install", "zsh")
+	if b, _ := os.ReadFile(dotfiles); !strings.HasPrefix(string(b), "export D=1\n_pxechamp=") || strings.Count(string(b), "\n") != 2 {
+		t.Errorf(".zshrc:\n%s", b)
+	}
+	// what the user has added to our file stays
+	for shell, path := range map[string]string{"bash": ".local/share/bash-completion/completions/pxechamp", "fish": ".config/fish/completions/pxechamp.fish"} {
+		path = filepath.Join(home, path)
+		os.Remove(path)
+		run("installed the", "--install", shell)
+		appendFile(path, "complete mine\n")
+		run("already installed", "--install", shell)
+		run("removed the", "--uninstall", shell)
+		if b, _ := os.ReadFile(path); string(b) != "complete mine\n" {
+			t.Errorf("left in %s: %q", path, b)
+		}
+	}
 	if st, _ := os.Stat(dotfiles); st.Mode().Perm() != 0o600 {
 		t.Error("the mode of .zshrc is another one", st.Mode())
 	}
@@ -70,6 +89,33 @@ func TestCompletionInstall(t *testing.T) {
 	t.Setenv("SHELL", "/bin/tcsh")
 	run("name the shell: bash, zsh or fish", "--install")
 	run("either --install or --uninstall", "--install", "--uninstall")
+}
+
+// A pxechamp in PATH that does not know the command prints its help to stdout: the shell stays silent and runs none of it.
+func TestCompletionOlder(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	for _, v := range []string{"XDG_DATA_HOME", "XDG_CONFIG_HOME", "ZDOTDIR"} {
+		t.Setenv(v, "")
+	}
+	program := filepath.Join(bin, "pxechamp")
+	for _, shell := range shells {
+		if _, err := exec.LookPath(shell); err != nil {
+			continue
+		}
+		_, line, err := completionFile(shell)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for text, want := range map[string]string{"echo echo the help; exit 1": "", "echo echo loaded": "loaded\n"} {
+			os.WriteFile(program, []byte("#!/bin/sh\n"+text+"\n"), 0o755)
+			out, err := exec.Command(shell, "-c", line).CombinedOutput()
+			if string(out) != want || shell == "bash" && (err == nil) != (want != "") { // bash-completion tries again and again after a 0
+				t.Errorf("%s, %s: %q, %v", shell, text, out, err)
+			}
+		}
+	}
 }
 
 // The shells load the script and complete with it.

@@ -191,7 +191,7 @@ func TestPluginWarns(t *testing.T) {
 	ts := newTestApp(t)
 	data, p, c := ts.app.about.Data, ts.app.plugins, ts.loggedIn(t)
 	const warning = `entry.yaml:2: script has the file \"a.efi\", which is not beside entry.yaml, and no resolve.js downloads it`
-	writePlugin(t, data, "mine", map[string]string{"entry.yaml": "name: X\nscript: |\n  initrd {{.URL}}/extra x ||\n  chain {{.URL}}/a.efi || goto failed\n"})
+	writePlugin(t, data, "mine", map[string]string{"entry.yaml": "name: X\nscript: |\n  # chain {{.URL}}/old.efi\n  initrd {{.URL}}/extra x ||\n  chain {{.URL}}/a.efi || goto failed\n"})
 	p.scan()
 	ts.want(t, c, "PUT", "/api/entries/mine", `{"enabled":true}`, 204, "")
 	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"warning":"`+warning+`"`)

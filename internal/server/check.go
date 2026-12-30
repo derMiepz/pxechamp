@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/wubbl0rz/pxechamp/internal/ui"
 )
@@ -58,7 +59,7 @@ func checkCmd(args []string) error {
 			folders = append(folders, own)
 		} else if !isFolder(name, data, builtIn) {
 			ids = append(ids, name)
-		} else if path, err := pluginFolder(name); err != nil {
+		} else if path, err := pluginFolder(name, data); err != nil {
 			return err
 		} else {
 			folders = append(folders, path)
@@ -137,8 +138,9 @@ func isDir(path string) bool {
 	return err == nil && st.IsDir()
 }
 
-// pluginFolder is the whole path of a folder that somebody typed.
-func pluginFolder(name string) (string, error) {
+// pluginFolder is the whole path of a folder that somebody typed. Links to it do not matter, but the server takes none in
+// data: loadPlugin says so.
+func pluginFolder(name, data string) (string, error) {
 	st, err := os.Stat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -148,7 +150,11 @@ func pluginFolder(name string) (string, error) {
 	case !st.IsDir():
 		return "", ui.Fix(fmt.Errorf("%s is a file, not the folder of an image plugin", name), "pxechamp check "+filepath.Dir(name)+"/")
 	}
-	return filepath.Abs(name)
+	path, err := filepath.Abs(name)
+	if err != nil || sameFile(filepath.Dir(path), pluginDir(data)) {
+		return path, err
+	}
+	return filepath.EvalSymlinks(path)
 }
 
 func lookedIn(w io.Writer, dir string) {
@@ -174,17 +180,17 @@ func checkEntry(ctx context.Context, w io.Writer, e *Entry) (version, files stri
 	}
 	r, err := resolve(ctx, e, func(text string) {
 		if e.plugin {
-			fmt.Fprintf(w, "%s: %s\n", e.ID, ui.Dim(text))
+			fmt.Fprintf(w, "%s: %s\n", e.ID, ui.Dim(noControl(text)))
 		}
 	})
 	if err != nil {
-		return "", "", []string{err.Error()}
+		return "", "", []string{noControl(err.Error())}
 	}
 	var names []string
 	for _, f := range r.Files {
 		sum := "no checksum"
 		if err := checkSigned(f); err != nil {
-			faults = append(faults, f.Name+": "+hideLogin(err.Error()))
+			faults = append(faults, noControl(f.Name+": "+hideLogin(err.Error())))
 		}
 		switch {
 		case f.signed:
@@ -202,6 +208,16 @@ func checkEntry(ctx context.Context, w io.Writer, e *Entry) (version, files stri
 		names = append(names[:3], fmt.Sprintf("and %d more", n-3))
 	}
 	return r.Version, strings.Join(names, ", "), faults
+}
+
+// noControl is text that can neither color nor clear the terminal: it can be from a page, or somebody else's script.
+func noControl(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, text)
 }
 
 // checkSigned checks what is there without the download: a signed list, or whose key signed the file.

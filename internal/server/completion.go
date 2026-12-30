@@ -78,7 +78,7 @@ func completionCmd(args []string) error {
 }
 
 // completionFile is the file of the user that loads the completion, and the line in it: it runs the pxechamp in PATH,
-// else this one, so an upgrade needs nothing.
+// else this one, so an upgrade needs nothing. One that does not know the command prints its help: that is not run.
 func completionFile(shell string) (path, line string, err error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -98,13 +98,13 @@ func completionFile(shell string) (path, line string, err error) {
 	switch shell {
 	case "bash":
 		path = filepath.Join(xdg("XDG_DATA_HOME", ".local/share"), "bash-completion/completions/pxechamp")
-		line = `source <("$(type -P pxechamp || echo ` + exe + `)" completion bash 2>/dev/null)`
+		line = `if _pxechamp=$("$(type -P pxechamp || echo ` + exe + `)" completion bash 2>/dev/null); then eval "$_pxechamp"; else false; fi`
 	case "zsh":
 		path = filepath.Join(xdg("ZDOTDIR", ""), ".zshrc")
-		line = `source <(${commands[pxechamp]:-` + exe + `} completion zsh 2>/dev/null)`
+		line = `_pxechamp=$(${commands[pxechamp]:-` + exe + `} completion zsh 2>/dev/null) && eval "$_pxechamp"; unset -v _pxechamp`
 	case "fish":
 		path = filepath.Join(xdg("XDG_CONFIG_HOME", ".config"), "fish/completions/pxechamp.fish")
-		line = `begin; set -l p (command -s pxechamp; or echo ` + exe + `); test -x $p; and $p completion fish | source; end`
+		line = `begin; set -l p (command -s pxechamp; or echo ` + exe + `); and $p completion fish >/dev/null 2>&1; and $p completion fish | source; end`
 	}
 	return path, line + " " + completionMark + "\n", nil
 }
@@ -129,14 +129,15 @@ func installCompletion(shell string) error {
 	case bytes.Contains(old, []byte(line)):
 		fmt.Printf("already installed: %s\n", path)
 		return nil
-	case shell != "zsh" && len(rest) > 0:
+	case shell != "zsh" && len(rest) > 0 && !had:
 		return fmt.Errorf("%s is not from pxechamp: remove it first", path)
-	case had:
+	}
+	if len(rest) > 0 && rest[len(rest)-1] != '\n' {
+		line = "\n" + line
+	}
+	if had { // the line of an older one
 		err = replaceFile(path, append(rest, line...))
-	default:
-		if len(old) > 0 && old[len(old)-1] != '\n' {
-			line = "\n" + line
-		}
+	} else {
 		err = appendFile(path, line)
 	}
 	if err != nil {
@@ -166,7 +167,7 @@ func uninstallCompletion(shell string) error {
 	case !had:
 		fmt.Printf("nothing removed%s\n", ui.Aside("--install has installed nothing for "+shell))
 		return nil
-	case shell == "zsh":
+	case shell == "zsh" || len(rest) > 0: // the user has added something
 		err = replaceFile(path, rest)
 	default:
 		err = os.Remove(path)

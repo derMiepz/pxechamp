@@ -271,8 +271,8 @@ func (e *Entry) lacks() string {
 		return ""
 	}
 	for l := range strings.Lines(e.Script) {
-		if strings.HasSuffix(strings.TrimSpace(l), "||") {
-			continue // goes on without it
+		if l = strings.TrimSpace(l); strings.HasPrefix(l, "#") || strings.HasSuffix(l, "||") {
+			continue // a comment, or it goes on without the file
 		}
 		for _, m := range inURL.FindAllStringSubmatch(l, -1) {
 			if _, err := fs.Stat(e.dir, strings.TrimSuffix(m[1], "/")); err != nil {

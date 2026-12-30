@@ -94,6 +94,27 @@ func TestCheck(t *testing.T) {
 	t.Chdir("my-linux")
 	has(check(false, "."), "checked "+away+"/my-linux\n")
 
+	// through a link; one in DATA is a fault, as for the server
+	os.Symlink("my-linux", filepath.Join(away, "link"))
+	os.Symlink(filepath.Join(away, "my-linux"), filepath.Join(pluginDir(data), "linked"))
+	for _, path := range []string{filepath.Join(away, "link"), filepath.Join(pluginDir(data), "linked")} {
+		t.Chdir(path)
+		inData := filepath.Base(path) == "linked"
+		want := map[bool]string{false: "checked " + away + "/my-linux\n", true: "this is a link: put the folder itself here"}[inData]
+		has(check(inData, "."), want)
+		has(check(inData, path+"/"), want)
+	}
+	os.Remove(filepath.Join(pluginDir(data), "linked"))
+	t.Chdir(away)
+
+	// what a stranger wrote does not reach the terminal as it is
+	for _, js := range []string{`log("\x1b[2J\x1b]0;title\x07\r\u009bb\nsecond line"); return {version: "1", url: "ftp://x/a"}`, `throw new Error("\x1b[2Jb")`} {
+		out := check(true, put("escape", map[string]string{"entry.yaml": jsYAML, "resolve.js": "function resolve() { " + js + " }"}))
+		if strings.ContainsAny(out, "\x1b\x07\r\u009b") || !strings.Contains(out, "\ufffd[2J") {
+			t.Errorf("%q", out)
+		}
+	}
+
 	// --entries: the folder with the images itself, and one that has an ID of DATA, too
 	has(check(false, "--entries", pluginDir(data), "js"), "looked in "+pluginDir(data)+" · ")
 	has(check(false, "--entries", pluginParent(t, "js"), "js"), "js")
