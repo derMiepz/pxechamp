@@ -457,8 +457,9 @@ stops="Installs by itself in a moment. Any key stops it."
 plan=$(get "$saved" plan | head -n 1) # disk|system|name|user|time zone|keyboard
 i=$(echo "$plan" | cut -d '|' -f 2)
 ! fits "$i" '[a-z0-9.-]+' || ! echo "$systems" | grep -q "^$i|" || use "$i" # so this one loads
+[ "$state" != auto ] || drain # before the screen says that a key stops it: none is thrown away after that
 draw
-drain
+[ "$state" = auto ] || drain
 while :; do
 	if ! IFS= read -r -s -n 1 -t 2 k; then
 		new=$(disks) # a driver or a slow disk may come later
