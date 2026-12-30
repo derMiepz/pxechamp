@@ -213,16 +213,18 @@ var firstLogon = []string{
 	`cmd /c del %windir%\Panther\unattend*.xml`,
 	`reg add "` + winLogon + `" /v AutoAdminLogon /d 0 /f`, // else it signs in once more
 	`reg delete "` + winLogon + `" /v AutoLogonCount /f`,
-	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user 'USER' *"`,
+	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user $env:USERNAME *"`,
 }
 
 const winLogon = `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`
 
-// passwordScript sets the password in the new Windows, and says that it is there.
-func passwordScript(url, token, user, password string) string {
+// passwordScript sets the password in the new Windows, and says that it is there. The account is the one that has signed in: the
+// answer file calls that of a server Administrator in every language (learn.microsoft.com, AutoLogon, Username), but a French
+// Windows has it as Administrateur.
+func passwordScript(url, token, password string) string {
 	return "$ErrorActionPreference='Stop'\n" +
 		"$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(password)) + "'))\n" +
-		"Set-LocalUser '" + user + "' -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
+		"Set-LocalUser $env:USERNAME -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
 		"irm " + url + "/client/install -Method Post -Body 'token=" + token + "&state=done'\n"
 }
 
@@ -246,7 +248,7 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	var b strings.Builder
 	var first []string
 	for _, c := range firstLogon {
-		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url, "USER", a.User).Replace(c))
+		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url).Replace(c))
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
 		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],

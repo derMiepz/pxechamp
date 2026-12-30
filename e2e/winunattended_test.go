@@ -23,6 +23,7 @@ func TestWindowsUnattended(t *testing.T) {
 	}{
 		{"win11", win11, "Windows 11 Pro", "champ", true, true},
 		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
+		{"server-fr", server2025 + "-fr-fr", "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false}, // its account is Administrateur
 		{"win10", win10, "Windows 10 Pro", "champ", true, false},
 		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false},
 		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false},
