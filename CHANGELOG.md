@@ -4,6 +4,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- Boot menu: some uploaded pictures were not shown, the menu was plain blue.
 - Theme Weeb: no coloured frame around a screen that fills the window.
 - New themes: Monokai, Windows 98 and Cats.
 - Settings: the page always has the theme that is chosen, also when the mouse moves on quickly.

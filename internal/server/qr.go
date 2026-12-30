@@ -195,9 +195,7 @@ func paint(pic []byte, url string, pixie bool) ([]byte, error) {
 		}
 		draw.Draw(to, img.Bounds().Add(at), img, image.Point{}, draw.Over)
 	}
-	var b bytes.Buffer
-	err = png.Encode(&b, to)
-	return b.Bytes(), err
+	return encodePNG(to)
 }
 
 func paintCode(to draw.Image, url string) error {
