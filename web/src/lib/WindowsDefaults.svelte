@@ -41,8 +41,8 @@
 		<Card.Title>Defaults</Card.Title>
 		<Card.Description>Filled in for every Windows. You set the password on the page of each machine.</Card.Description>
 	</Card.Header>
-	<Card.Content>
-		<form novalidate onsubmit={save} bind:this={element}>
+	<form class="contents" novalidate onsubmit={save} bind:this={element}>
+		<Card.Content>
 			<Field.Group>
 				<Field.Field data-invalid={!!errors.user}>
 					<Field.Label for="w-user">User</Field.Label>
@@ -69,11 +69,11 @@
 					/>
 					{#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
 				</Field.Field>
-				<div class="flex flex-wrap items-center gap-2">
-					<Button type="submit" variant="outline" loading={busy} disabled={!dirty}>Save</Button>
-					{#if dirty}<Button variant="ghost" onclick={discard}>Discard changes</Button>{/if}
-				</div>
 			</Field.Group>
-		</form>
-	</Card.Content>
+		</Card.Content>
+		<Card.Footer class="justify-end gap-2">
+			{#if dirty}<Button variant="ghost" disabled={busy} onclick={discard}>Discard changes</Button>{/if}
+			<Button type="submit" loading={busy} disabled={!dirty}>Save</Button>
+		</Card.Footer>
+	</form>
 </Card.Root>

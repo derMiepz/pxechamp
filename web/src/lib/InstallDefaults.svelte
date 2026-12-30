@@ -15,7 +15,6 @@
 	const fresh = () => ({ user: saved.user, keymap: saved.keymap, timezone: saved.timezone, password: '', forget: false });
 	let form = $state(fresh());
 	let errors = $state({});
-	let refused = $state(false);
 	let busy = $state(false);
 	let element = $state(null);
 	const dirty = $derived(JSON.stringify(form) !== JSON.stringify(fresh()));
@@ -24,15 +23,13 @@
 	function discard() {
 		form = fresh();
 		errors = {};
-		refused = false;
 	}
 	async function save(ev) {
 		ev.preventDefault();
 		busy = true;
-		const result = await submit(() => api.put('/install/defaults', form));
+		const refused = await submit(() => api.put('/install/defaults', form));
 		busy = false;
-		errors = result ?? {};
-		refused = !!result;
+		errors = refused ?? {};
 		if (refused) return focusError(element);
 		toast.success('Saved');
 		await reload();
@@ -45,8 +42,8 @@
 		<Card.Title>Defaults</Card.Title>
 		<Card.Description>Filled in for every installation.</Card.Description>
 	</Card.Header>
-	<Card.Content>
-		<form novalidate onsubmit={save} bind:this={element}>
+	<form class="contents" novalidate onsubmit={save} bind:this={element}>
+		<Card.Content>
 			<Field.Group>
 				<Field.Field data-invalid={!!errors.user}>
 					<Field.Label for="d-user">User</Field.Label>
@@ -93,12 +90,11 @@
 					/>
 					{#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
 				</Field.Field>
-				<div class="flex flex-wrap items-center gap-2">
-					<Button type="submit" variant="outline" loading={busy} disabled={!dirty}>Save</Button>
-					{#if dirty}<Button variant="ghost" onclick={discard}>Discard changes</Button>{/if}
-					{#if refused}<p class="text-destructive text-sm">Nothing was saved.</p>{/if}
-				</div>
 			</Field.Group>
-		</form>
-	</Card.Content>
+		</Card.Content>
+		<Card.Footer class="justify-end gap-2">
+			{#if dirty}<Button variant="ghost" disabled={busy} onclick={discard}>Discard changes</Button>{/if}
+			<Button type="submit" loading={busy} disabled={!dirty}>Save</Button>
+		</Card.Footer>
+	</form>
 </Card.Root>

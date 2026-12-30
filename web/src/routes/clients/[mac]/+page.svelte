@@ -38,7 +38,7 @@
 	});
 
 	// every client event reloads the clients: c is a new object then, and the log comes along
-	let log = $state([]);
+	let log = $state(null);
 	let details = $state({ boots: [], installed: null, hwtests: [] });
 	$effect(() => {
 		if (!c) return;
@@ -55,7 +55,7 @@
 	const newTest = $derived(!!c?.hwtest && Date.now() - Date.parse(c.hwtest.at) < 86400_000);
 	const testDay = $derived(newTest && new Date(c.hwtest.at).getDate() === new Date().getDate() ? 'today' : 'yesterday');
 	const failed = $derived(['broken', 'skipped'].includes(c?.last?.result));
-	const error = $derived(failed && log.findLast((l) => l.source === 'iPXE' && l.bad)?.text);
+	const error = $derived(failed && log?.findLast((l) => l.source === 'iPXE' && l.bad)?.text);
 
 	const FEW = 8;
 	let allBoots = $state(false);
@@ -66,7 +66,6 @@
 	let logOpen = $state(null);
 	const boot = $derived(c?.last?.at);
 	let logOf = $derived((boot, 'pxechamp')); // another boot has other messages
-	const showLog = $derived(logOpen ?? (failed || (!!c && !c.last && !c.ip)));
 
 	// the post-install scripts belong to the last boot while that is the installation. When the firmware starts the network first,
 	// the new system starts from here: for a day, as the server does not list the same start twice
@@ -77,7 +76,14 @@
 		return since(c.last) <= 0 || (since(c.last) < 86400_000 && c.last.label === data.entries.find((e) => e.id === 'local')?.name && !details.boots.some((b) => b.result !== 'scripts' && since(b) > 0));
 	});
 	let scriptsPicked = $state(false);
-	const logShown = $derived(scriptsPicked && scriptsHere ? 'scripts' : logOf);
+	// what the system has said stays readable when its machine goes
+	const logs = $derived([
+		{ id: 'pxechamp', label: 'PXEChamp', there: !!log?.length, none: 'Nothing about the last boot' },
+		{ id: 'system', label: 'System', there: !!c?.awaits?.here || (logOf === 'system' && !scriptsPicked), none: 'Only while a Linux from PXEChamp runs' },
+		{ id: 'scripts', label: 'Scripts', there: scriptsHere, none: details.installed?.scripts ? 'Those of the last installation are in the history' : 'No scripts ran in the last installation' }
+	]);
+	const logShown = $derived((logs.find((l) => l.there && l.id === (scriptsPicked ? 'scripts' : logOf)) ?? logs.find((l) => l.there))?.id ?? '');
+	const showLog = $derived(logOpen ?? (!!logShown && (failed || (!!c && !c.last && !c.ip))));
 	function pickLog(v) {
 		scriptsPicked = v === 'scripts';
 		if (!scriptsPicked) logOf = v;
@@ -176,25 +182,26 @@
 				{#if image?.login}{@render row('Login', image.login)}{/if}
 				{#if image?.note}{@render row('Note', image.note[0].toUpperCase() + image.note.slice(1))}{/if}
 			</dl>
-			{#if log.length || scriptsHere}
-				<div id="log" class="scroll-mt-4">
-					<Fold title="Log" description={count(log.length, 'line')} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
-						<!-- a click on the selected one would clear it -->
-						<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="pt-1 pb-3" bind:value={() => logShown, (v) => v && pickLog(v)}>
-							<ToggleGroup.Item value="pxechamp" class="phone:h-11 px-3 text-xs">PXEChamp</ToggleGroup.Item>
-							<ToggleGroup.Item value="system" class="phone:h-11 px-3 text-xs" disabled={!c.awaits?.here && logShown !== 'system'}>System</ToggleGroup.Item>
-							{#if scriptsHere}<ToggleGroup.Item value="scripts" class="phone:h-11 px-3 text-xs">Scripts</ToggleGroup.Item>{/if}
-						</ToggleGroup.Root>
-						{#if logShown === 'scripts'}
-							<div class="text-sm"><ScriptsResult mac={c.mac} {details} always /></div>
-						{:else if logShown === 'system'}
-							<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
-						{:else}
-							<LogLines lines={log} />
-						{/if}
-					</Fold>
-				</div>
-			{/if}
+			<div id="log" class="scroll-mt-4">
+				<!-- not known yet: only its room -->
+				<Fold title="Log" description={!log ? '\u00a0' : logShown ? count(log.length, 'line') : 'No logs'} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
+					<!-- a click on the selected one would clear it -->
+					<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="pt-1 pb-3" bind:value={() => logShown, (v) => v && pickLog(v)}>
+						{#each logs as { id, label, there, none } (id)}
+							<ToggleGroup.Item value={id} class="phone:h-11 px-3 text-xs disabled:pointer-events-auto disabled:hover:bg-transparent" disabled={!there} title={there ? undefined : none}>{label}</ToggleGroup.Item>
+						{/each}
+					</ToggleGroup.Root>
+					{#if logShown === 'scripts'}
+						<div class="text-sm"><ScriptsResult mac={c.mac} {details} always /></div>
+					{:else if logShown === 'system'}
+						<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
+					{:else if logShown}
+						<LogLines lines={log} />
+					{:else if log}
+						<p class="text-muted-foreground pb-2.5 text-sm">No logs</p>
+					{/if}
+				</Fold>
+			</div>
 		</Card.Content>
 	</Card.Root>
 {/snippet}

@@ -10,6 +10,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   the last boot, which has their output under **Scripts** when one failed.
 - Quick install and Windows Unattended: set the time zone under **Defaults**.
 - Windows Unattended: your own answer file has a line of its own on the page of the machine, above System.
+- **Discard changes** in the settings, box **Server**, too. **Save** is at the same place in every box with several fields.
+- The name of your own ISO is changed at the top of its page, with the pencil.
+- **Last boot**, **Log** is always there, with **PXEChamp**, **System** and **Scripts**. What has nothing in it is greyed out.
 - Downloads and uploads show their speed in MB/s, the upgrade of PXEChamp also how far it is.
 - `pxechamp completion --install` completes commands, options and images with Tab in bash, zsh and fish.
 - `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
