@@ -20,5 +20,8 @@ export async function focusError(form) {
 	form?.querySelector('[aria-invalid=true]')?.focus();
 }
 
+// Ctrl+S or Cmd+S: an editor saves, instead of the dialog of the browser
+export const isSaveKey = (ev) => ev.key.toLowerCase() === 's' && (ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey;
+
 // for names and code: the browser neither fills in nor corrects
 export const plain = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' };

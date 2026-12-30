@@ -138,7 +138,9 @@ func (app *webApp) handleUpgrade(w http.ResponseWriter, r *http.Request) {
 // upgrade returns only when it failed: else the new program runs in the place of this one.
 func (app *webApp) upgrade(n newRelease) {
 	slog.Info("upgrade", "from", release, "to", n.Version)
-	err := replaceProgram(n.exe, n.Version, releases+"/download/v"+n.Version+"/"+n.name, n.sum)
+	err := replaceProgram(n.exe, n.Version, releases+"/download/v"+n.Version+"/"+n.name, n.sum, func(done, total int64) {
+		app.upd.ev.send("progress", &progressEvent{ID: "pxechamp", Phase: "downloading", Done: done, Total: total})
+	})
 	if err == nil {
 		app.clients.save()
 		app.clients.saveLogs(true)

@@ -172,7 +172,7 @@ func (s *winShare) medium(share string) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	m = withDrivers{m, s.data}
+	m = withDrivers{m, s.data, versionBuild(v)}
 	s.media[id] = medium{v, m}
 	return m, nil
 }
@@ -270,22 +270,35 @@ func (s *winShare) problem() error {
 	return s.err
 }
 
-// oldWindows tells whether the Windows entry e is one before win24H2.
-func (app *webApp) oldWindows(e *Entry) bool {
-	if e.iso != nil {
-		return e.iso.info.Windows.Build < win24H2
-	}
-	version, _, _ := strings.Cut(installed(app.about.Data, e.ID), ".")
-	build, err := strconv.Atoi(version)
-	return err == nil && build < win24H2
+// isWindows11 tells whether the Windows entry e is a Windows 11: its setup checks the PC.
+func (e *Entry) isWindows11() bool {
+	const id = "windows-11-pro"
+	return e.ID == id || e.iso != nil && e.iso.info.Same == id
 }
+
+// windowsBuild returns the build of the Windows entry e, like 26100, 0 = not known.
+func (app *webApp) windowsBuild(e *Entry) int {
+	if e.iso != nil {
+		return e.iso.info.Windows.Build
+	}
+	return versionBuild(installed(app.about.Data, e.ID))
+}
+
+func versionBuild(version string) int {
+	version, _, _ = strings.Cut(version, ".")
+	build, _ := strconv.Atoi(version)
+	return build
+}
+
+// oldWindows tells whether a build of Windows is one before win24H2.
+func oldWindows(build int) bool { return build > 0 && build < win24H2 }
 
 // windowsProblem says why the Windows entry e can not boot, nil for any other.
 func (app *webApp) windowsProblem(e *Entry) error {
 	if !e.Windows {
 		return nil
 	}
-	if app.oldWindows(e) && settingOr(app.db, "windows_port", "445") != "445" {
+	if oldWindows(app.windowsBuild(e)) && settingOr(app.db, "windows_port", "445") != "445" {
 		return errors.New("this Windows needs the Windows share port 445, see the settings")
 	}
 	return app.share.problem()
@@ -306,7 +319,7 @@ func (app *webApp) syncShare() {
 			if m, err := e.iso.open(); err != nil {
 				slog.Error("iso", "file", e.iso.Name, "err", err)
 			} else {
-				isos[e.shareName(app.about.Data)] = withDrivers{m, app.about.Data}
+				isos[e.shareName(app.about.Data)] = withDrivers{m, app.about.Data, app.windowsBuild(e)}
 			}
 		}
 	}
@@ -345,9 +358,10 @@ func (app *webApp) followShare() {
 
 // windowsFS is what iPXE loads for the entry with the share id: our files, and the rest from the medium.
 type windowsFS struct {
-	app *webApp
-	id  string
-	old bool // before 24H2
+	app   *webApp
+	id    string
+	build int
+	w11   bool // Windows 11
 }
 
 func (w windowsFS) Open(name string) (fs.File, error) {
@@ -357,10 +371,10 @@ func (w windowsFS) Open(name string) (fs.File, error) {
 	case "wimboot":
 		b.Write(embedded("windows/wimboot"))
 	case driversCab:
-		b.Write(packDrivers(w.app.about.Data))
+		b.Write(packDrivers(w.app.about.Data, w.build))
 	case "winpeshl.ini", "pxechamp.cmd":
 		var text strings.Builder
-		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "Page": w.app.webURL(), "Drivers": !w.old && hasDrivers(w.app.about.Data), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
+		if err := template.Must(template.New(name).Parse(string(embedded("windows/"+name)))).Execute(&text, map[string]any{"Unattended": alone, "NoTPM": w.w11 && noTPM(w.app.db), "Page": w.app.webURL(), "Drivers": len(pickDrivers(w.app.about.Data, w.build)) > 0, "Old": oldWindows(w.build), "Share": `\\` + w.app.net.Load().IP + `\` + w.id,
 			"Port": settingOr(w.app.db, "windows_port", "445"), "Password": w.app.share.password}); err != nil {
 			return nil, err
 		}

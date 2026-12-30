@@ -1,10 +1,11 @@
 <script>
 	// Answer files of one's own for Windows Setup. They can hold passwords, so nobody gets to see them again.
+	import { onMount } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { run } from '#lib/store.svelte.js';
-	import { focusError, plain, submit } from '#lib/form.js';
+	import { focusError, isSaveKey, plain, submit } from '#lib/form.js';
 	import { freeSpace } from '#lib/freespace.svelte.js';
-	import CodeEditor from '#lib/CodeEditor.svelte';
+	import CodeEditor, { loadEditor } from '#lib/CodeEditor.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -33,8 +34,10 @@
 		form.name ||= file.name.replace(/\.xml$/i, '');
 		errors = {};
 	}
+	onMount(() => void loadEditor().catch(() => {}));
 	async function save(ev) {
 		ev.preventDefault();
+		if (busy || !form.text) return;
 		busy = true;
 		const refused = await submit(() => api.post('/install/answer-files', form));
 		busy = false;
@@ -50,6 +53,8 @@
 		await reload();
 	};
 </script>
+
+<svelte:window onkeydown={(ev) => open && isSaveKey(ev) && save(ev)} />
 
 {#snippet addButton()}<Button onclick={add}><PlusIcon /> Add file</Button>{/snippet}
 
@@ -120,7 +125,7 @@
 			<Field.Field data-invalid={!!errors.text} class="flex-1">
 				<CodeEditor
 					bind:value={form.text}
-					language="plain"
+					language="xml"
 					oninput={() => delete errors.text}
 					placeholder="Paste or drop the file"
 					class="min-h-44 flex-1 sm:h-80 sm:flex-none"
@@ -128,7 +133,11 @@
 					aria-invalid={!!errors.text}
 				/>
 				{#if errors.text}<Field.Error>{errors.text}</Field.Error>{/if}
-				<Field.Description>It goes to the machine unencrypted, with the passwords in it.</Field.Description>
+				<Field.Description>
+					It goes to the machine unencrypted, with the passwords in it. No file yet? Make one at
+					<a href="https://unattend.tools/" target="_blank" rel="noreferrer">unattend.tools</a> or
+					<a href="https://schneegans.de/windows/unattend-generator/" target="_blank" rel="noreferrer">schneegans.de</a>. Set the passwords here afterwards.
+				</Field.Description>
 				<input type="file" accept=".xml,text/xml" hidden bind:this={picker} onchange={(e) => (take(e.target.files[0]), (e.target.value = ''))} />
 				<Button variant="link" size="sm" class="phone:h-11 w-fit! px-0 underline" onclick={() => picker.click()}>Pick a file</Button>
 			</Field.Field>

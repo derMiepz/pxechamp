@@ -69,8 +69,10 @@ type Entry struct {
 	CustomFiles bool `yaml:"custom_files"`
 	// ForbiddenArgs are parts of extra kernel arguments that this entry refuses, in lower case.
 	ForbiddenArgs []string `yaml:"forbidden_args"`
-	Size          int64    `yaml:"size"`  // of a big download in bytes, about; shown before it is turned on
-	Note          string   `yaml:"note"`  // shown before it is turned on
+	Size          int64    `yaml:"size"`      // of a big download in bytes, about; shown before it is turned on
+	Note          string   `yaml:"note"`      // shown before it is turned on
+	Languages     []string `yaml:"languages"` // to pick one of, resolve() gets it. en-us when nobody has
+	language      string   // the picked one
 	Login         string   `yaml:"login"` // of the system that starts, for the page of the machine
 	Keys          []string `yaml:"keys"`  // files with OpenPGP keys of the maker, in entries/ID/ or entries/: for http.signed and sigUrl
 	keys          openpgp.EntityList
@@ -78,6 +80,7 @@ type Entry struct {
 	Resolve       string   `yaml:"-"` // the source of resolve.js, empty for entries without downloads
 	system        *Option  // the only one of the entry it uses that it starts, see Option.Entry
 	plugin        bool     // of the user, see plugins.go
+	warning       string   // about a plugin that is in the menu all the same
 	iso           *isoFile // the ISO in DATA/custom/isos that it boots, see isos.go
 	dir           fs.FS    // entries/ID/
 	shared        fs.FS    // entries/, with the scripts that several entries use
@@ -373,9 +376,6 @@ const afterScript = "imgfree\nchain --replace --autofree --timeout 10000 ${serve
 // with args appended to the kernel command line. A download without progress for a minute
 // fails, so that a dead connection ends in the menu and not in a client that waits forever.
 func (e *Entry) ipxe(url, args string) (string, error) {
-	if e.iso != nil {
-		url += "/" + e.iso.stamp()
-	}
 	text := strings.TrimSpace(e.Script) + "\n" + afterScript
 	if e.Boot != nil {
 		watch, end, net := " ", "", ""
@@ -541,7 +541,7 @@ func (e *Entry) choices(data string) (list []choice, def int) {
 	for _, v := range e.variants(data) {
 		list = append(list, choice{id: v, name: e.Variants + " " + v, dir: "/" + v})
 	}
-	if e.ours() {
+	if e.unattends() {
 		return []choice{{id: "setup", name: "Setup"}, {id: unattended, name: "Unattended", dir: "/" + unattended}}, 0
 	}
 	if len(e.Options) == 0 || e.systems() {
@@ -557,8 +557,10 @@ func (e *Entry) choices(data string) (list []choice, def int) {
 	return list, def
 }
 
-// ours tells whether e is a Windows of ours: its setup runs with or without somebody at the machine.
-func (e *Entry) ours() bool { return e.Windows && e.iso == nil && !e.plugin }
+// unattends tells whether e is a Windows whose setup also runs without somebody at the machine.
+func (e *Entry) unattends() bool {
+	return e.Windows && !e.plugin && (e.iso == nil || e.iso.info.Windows.Unattended)
+}
 
 // files is the ID of the entry whose files e boots: its own, or those it uses.
 func (e *Entry) files() string { return cmp.Or(e.Uses, e.ID) }
