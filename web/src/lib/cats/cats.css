@@ -1,6 +1,6 @@
 /* The shapes of the theme Cats, loaded by Cats.svelte. The colors are in themes.css, the pictures are ours.
    Everything hangs on data-theme: another theme that is only looked at in the settings shows without it. */
-:root:not([data-theme='cats']) .cat {
+:root:not([data-theme='cats']) .cat, main:not(:has([data-slot='card'])) .cat {
 	display: none;
 }
 
@@ -15,35 +15,17 @@
 /* A picture has six layers of 800 x 616 points, --u is the size of a point: tail, iris, pupils, the rest of the cat with
    holes for the eyes, closed eyes, and the cat curled up. The rest is there twice: only the back breathes, behind the still
    one, which fades out into it behind the head and above the belly. Its belly is at 500, what hangs over the card is below that.
-   --cat-u and the room for it are in themes.css */
+   --cat-u, the card (--cat) and the room above it are in themes.css */
 .cat {
 	--u: var(--cat-u);
-	position: relative;
+	position: absolute;
+	position-anchor: --cat;
+	bottom: anchor(top);
+	left: anchor(30%);
 	z-index: 1;
 	width: calc(800 * var(--u));
 	height: calc(500 * var(--u));
-	margin: 0 0 -1.5rem 8rem;
 	pointer-events: none;
-}
-header + .cat {
-	margin-top: calc(-500 * var(--cat-u));
-	margin-left: 30%;
-}
-/* not on a card: smaller, on a cushion */
-.cat:not(:has(+ [data-slot='card'])) {
-	--u: calc(var(--cat-u) - 1.5rem / 500);
-	margin-bottom: 0;
-	&::before {
-		content: '';
-		position: absolute;
-		top: 100%;
-		left: 2%;
-		width: 88%;
-		height: 1.125rem;
-		border-radius: 0.75rem;
-		background: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--border);
-	}
 }
 .cat i {
 	position: absolute;
@@ -106,8 +88,9 @@ header + .cat {
 	white-space: nowrap;
 }
 @media (width < 40rem) {
-	main .cat {
-		margin-left: 0.5rem;
+	.cat {
+		left: auto;
+		right: anchor(right);
 	}
 }
 

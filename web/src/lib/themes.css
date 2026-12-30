@@ -740,14 +740,36 @@
 	--chart-4: #ff8080;
 	--chart-5: #c6a2ec;
 }
-/* room for the cat (cats/), which comes later: the page does not jump then */
+/* the cat (cats/) comes later and lies on the first card. The room above it is there from the start, so the page does not jump */
 :root[data-theme='cats'] {
 	--cat-u: 0.25px;
-	& main > header {
-		margin-bottom: calc(500 * var(--cat-u) - 1.5rem);
+	--cat-room: calc(500 * var(--cat-u));
+	& :is(main, main > :only-child) > :nth-child(1 of [data-slot='card']) {
+		anchor-name: --cat;
+	}
+	& main > :only-child > [data-slot='card'] {
+		margin-top: var(--cat-room);
+	}
+	/* what comes after the header: the card itself, or the link back or tabs, with the cat beside them */
+	& main > :nth-child(2 of :not(.cat)) {
+		&[data-slot='card'] {
+			margin-top: calc(var(--cat-room) - 1.5rem);
+		}
+		&:not([data-slot='card']):has(+ [data-slot='card']) {
+			min-height: calc(var(--cat-room) - 3rem);
+		}
+	}
+	& main > h1 + :has(+ [data-slot='card']) {
+		margin-bottom: calc(var(--cat-room) - 1.5rem);
 	}
 	@media (width < 40rem) {
 		--cat-u: 0.18px;
+		& main > [data-slot='tabs'] {
+			margin-bottom: 1rem;
+			&:has(+ [data-slot='card']) {
+				margin-bottom: calc(var(--cat-room) - 1.5rem);
+			}
+		}
 	}
 }
 

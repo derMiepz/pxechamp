@@ -1,8 +1,6 @@
 <script>
-	// The cat of the theme Cats: it lies on the first card and looks at the mouse, and it sleeps while no machine does
-	// anything. A click purrs, a double click
-	// brings the next cat with a meow. Loaded by the layout only with this theme.
-	import { data, needsLogin, needsSetup } from '#lib/store.svelte.js';
+	// The cat of the theme Cats: it lies on the first card and looks at the mouse, and it sleeps when nobody does anything
+	// here for 5 minutes. A click purrs, a double click brings another cat with a meow. Loaded by the layout only with this theme.
 	import style from './cats.css?url'; // a plain import would load it with every theme
 	import meow from './meow.mp3?url';
 	import purr from './purr.mp3?url';
@@ -17,11 +15,19 @@
 
 	let styled = $state(false), cat = $state(), look = $state({ x: 0, y: 0 }), petted = $state(false), timer;
 	let mouse, last = 0, frame = 0, sound;
-	const asleep = $derived(!needsSetup() && !needsLogin() && data.loaded && !data.clients.some((c) => Date.now() - Date.parse(c.last_seen) < 60 * 60_000));
+	let asleep = $state(false), idle;
+	function wake() {
+		asleep = false;
+		clearTimeout(idle);
+		idle = setTimeout(() => (asleep = true), 5 * 60_000);
+	}
+	wake();
 
 	function move(ev) {
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		if (ev.clientX === mouse?.clientX && ev.clientY === mouse.clientY) return; // only the page has moved
 		mouse = ev;
+		wake();
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		if (!frame) (last = performance.now()), (frame = requestAnimationFrame(follow));
 	}
 	// the eyes go after the mouse, softly and a little later
@@ -51,15 +57,15 @@
 	}
 	function next(ev) {
 		if (!cat?.contains(ev.target)) return;
-		n = (n + 1) % cats.length;
+		n = (n + 1 + Math.floor(Math.random() * (cats.length - 1))) % cats.length;
 		petted = false; // to see its eyes
 		say(meow);
 	}
-	$effect(() => () => (clearTimeout(timer), cancelAnimationFrame(frame), sound?.pause()));
+	$effect(() => () => (clearTimeout(timer), clearTimeout(idle), cancelAnimationFrame(frame), sound?.pause()));
 </script>
 
 <svelte:head><link rel="stylesheet" href={style} onload={() => (styled = true)} /></svelte:head>
-<svelte:window onpointermove={move} onclick={pet} ondblclick={next} />
+<svelte:window onpointermove={move} onpointerdown={wake} onkeydown={wake} onwheel={wake} onclick={pet} ondblclick={next} />
 
 {#if styled}
 	<div class={['cat', petted ? 'petted' : asleep && 'asleep']} style="--cat: url({pictures[`./${cats[n][0]}.webp`]}); --x: {look.x}; --y: {look.y}; --tail-x: {cats[n][1]}; --tail-y: {cats[n][2]}" aria-hidden="true">
