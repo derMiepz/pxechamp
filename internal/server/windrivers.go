@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/wubbl0rz/pxechamp/internal/cab"
 )
@@ -74,10 +75,11 @@ func missingDrivers(data string) (names []string) {
 func updateDrivers(ctx context.Context, data string, logf func(string)) {
 	catalogMu.Lock()
 	defer catalogMu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, 2*hookTimeout)
-	defer cancel()
 	for _, d := range catalogDrivers {
-		if version, err := updateDriver(ctx, data, d.name, d.card, d.products); err != nil {
+		ctx, cancel := context.WithTimeout(ctx, hookTimeout)
+		version, err := updateDriver(ctx, data, d.name, d.card, d.products)
+		cancel()
+		if err != nil {
 			logf("the driver " + d.name + " of the Microsoft Update Catalog: " + err.Error())
 		} else if version != "" {
 			logf("the driver " + d.name + " " + version + " is new")
@@ -161,52 +163,115 @@ func newestDriver(page, products string) (id, version string) {
 	return id, version
 }
 
-// pickDrivers returns the .inf files that a build of Windows gets, 0 = the newest. Of several for the same card that is
-// the one made for this Windows, one of the user before ours, and then the one for the newest Windows.
-func pickDrivers(data string, build int) (picked []string) {
+// readDrivers is what DATA/drivers has. A pack has thousands of files, so they are read once, until one of them changes.
+var readDrivers struct {
+	sync.Mutex
+	dir, stamp string
+	looked     time.Time
+	found      []foundDriver
+	picked     map[int][]string // by build
+}
+
+type foundDriver struct {
+	file    string // the .inf
+	inf     inf
+	problem string
+}
+
+// driversOf returns the drivers in DATA/drivers and those of them that a build of Windows gets. It looks for changes when the
+// last look is older than age.
+func driversOf(data string, build int, age time.Duration) ([]foundDriver, []string) {
+	r, dir := &readDrivers, filepath.Join(data, driversDir)
+	r.Lock()
+	defer r.Unlock()
+	if r.dir != dir || time.Since(r.looked) > age {
+		if stamp := driversStamp(dir); r.dir != dir || r.stamp != stamp {
+			r.dir, r.stamp, r.found, r.picked = dir, stamp, findDrivers(dir), map[int][]string{}
+		}
+		r.looked = time.Now()
+	}
+	picked, ok := r.picked[build]
+	if !ok {
+		picked = pickFrom(r.found, catalogDir(data), build)
+		r.picked[build] = picked
+	}
+	return r.found, picked
+}
+
+// driversStamp is another one when a file in dir is new, gone or changed.
+func driversStamp(dir string) string {
+	h := sha256.New()
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil {
+			if st, err := d.Info(); err == nil {
+				fmt.Fprintln(h, p, st.Size(), st.ModTime().UnixNano())
+			}
+		}
+		return nil
+	})
+	return string(h.Sum(nil))
+}
+
+func findDrivers(dir string) (found []foundDriver) {
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() && isINF(p) {
+			rel, _ := filepath.Rel(dir, p)
+			i := readINF(dir, rel)
+			found = append(found, foundDriver{p, i, i.problem(folderFiles(filepath.Dir(p)))})
+		}
+		return nil
+	})
+	return found
+}
+
+// pickDrivers returns the .inf files that a build of Windows gets, 0 = the newest.
+func pickDrivers(data string, build int) []string {
+	_, picked := driversOf(data, build, 0)
+	return picked
+}
+
+// pickFrom: of several drivers for the same card a Windows gets the one made for it, one of the user before ours, and then the
+// one for the newest Windows. Only those of the same class compete: a chipset or an extension names the card, too.
+func pickFrom(found []foundDriver, ours string, build int) (picked []string) {
 	type driver struct {
-		file string
-		ids  []string
-		rank int
+		file, class string
+		ids         []string
+		rank        int
 	}
 	if build == 0 {
 		build = 1 << 20
 	}
 	var all []driver
-	best := map[string]int{} // by hardware ID
-	filepath.WalkDir(filepath.Join(data, driversDir), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() || !isINF(p) {
-			return nil
-		}
-		i := readINF(p)
+	best := map[[2]string]int{} // by class and hardware ID
+	for _, f := range found {
+		i := f.inf
 		if len(i.models) > 0 && !slices.ContainsFunc(i.models, func(m infModels) bool { return m.build <= build }) {
-			return nil
+			continue
 		}
-		one := driver{p, i.ids(build), i.build}
+		one := driver{f.file, strings.ToLower(i.class), i.ids(build), i.build}
 		if i.build <= build {
 			one.rank += 2 << 20
 		}
-		if !strings.HasPrefix(p, catalogDir(data)+string(filepath.Separator)) {
+		if !strings.HasPrefix(f.file, ours+string(filepath.Separator)) {
 			one.rank += 1 << 20
 		}
-		if i.problem(folderFiles(filepath.Dir(p))) == "" {
+		if f.problem == "" {
 			for _, id := range one.ids {
-				best[id] = max(best[id], one.rank)
+				best[[2]string{one.class, id}] = max(best[[2]string{one.class, id}], one.rank)
 			}
 		}
 		all = append(all, one)
-		return nil
-	})
-	first := func(rank int, id string) bool { // a driver for PCI\VEN_1&DEV_1 is one for PCI\VEN_1&DEV_1&REV_1, too
+	}
+	first := func(d driver, id string) bool { // a driver for PCI\VEN_1&DEV_1 is one for PCI\VEN_1&DEV_1&REV_1, too
 		for ok := true; ok; id, ok = id[:max(strings.LastIndex(id, "&"), 0)], strings.Contains(id, "&") {
-			if best[id] > rank {
+			if best[[2]string{d.class, id}] > d.rank {
 				return false
 			}
 		}
 		return true
 	}
 	for _, d := range all {
-		if len(d.ids) == 0 || slices.ContainsFunc(d.ids, func(id string) bool { return first(d.rank, id) }) {
+		if len(d.ids) == 0 || slices.ContainsFunc(d.ids, func(id string) bool { return first(d, id) }) {
 			picked = append(picked, d.file)
 		}
 	}
@@ -216,8 +281,10 @@ func pickDrivers(data string, build int) (picked []string) {
 // driverFolders returns the folders below dir with a driver for x86_64 that WinPE needs.
 func driverFolders(dir string) (dirs []string) {
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() && isINF(p) && !slices.Contains(dirs, filepath.Dir(p)) && readINF(p).inWinPE() {
-			dirs = append(dirs, filepath.Dir(p))
+		if err == nil && d.Type().IsRegular() && isINF(p) && !slices.Contains(dirs, filepath.Dir(p)) {
+			if rel, _ := filepath.Rel(dir, p); readINF(dir, rel).inWinPE() {
+				dirs = append(dirs, filepath.Dir(p))
+			}
 		}
 		return nil
 	})
@@ -245,19 +312,35 @@ func driverFiles(dir string) (files []string) {
 	return files
 }
 
+// loadedDrivers returns the files that a build of Windows loads before its setup: by folder, their paths in it.
+func loadedDrivers(data string, build int) (dirs []string, files map[string][]string) {
+	found, picked := driversOf(data, build, 0)
+	if oldWindows(build) { // its answer file names all of them, and the setup could stop at one that Windows refuses
+		picked = slices.DeleteFunc(slices.Clone(picked), func(p string) bool {
+			return slices.ContainsFunc(found, func(f foundDriver) bool { return f.file == p && f.problem != "" })
+		})
+	}
+	files = map[string][]string{}
+	for _, f := range found {
+		dir := filepath.Dir(f.file)
+		if files[dir] != nil || !f.inf.inWinPE() || !slices.ContainsFunc(picked, func(p string) bool { return filepath.Dir(p) == dir }) {
+			continue
+		}
+		dirs = append(dirs, dir)
+		files[dir] = slices.DeleteFunc(driverFiles(dir), func(name string) bool {
+			return isINF(name) && !slices.Contains(picked, filepath.Join(dir, name))
+		})
+	}
+	return dirs, files
+}
+
 // packDrivers returns drivers.cab. Each driver has a folder of its own in there: wimboot puts all
 // its files into one, where two drivers could have files of the same name.
 func packDrivers(data string, build int) []byte {
 	var files []cab.File
-	picked := pickDrivers(data, build)
-	for i, dir := range driverFolders(filepath.Join(data, driversDir)) {
-		if !slices.ContainsFunc(picked, func(p string) bool { return filepath.Dir(p) == dir }) {
-			continue
-		}
-		for _, name := range driverFiles(dir) {
-			if isINF(name) && !slices.Contains(picked, filepath.Join(dir, name)) {
-				continue
-			}
+	dirs, names := loadedDrivers(data, build)
+	for i, dir := range dirs {
+		for _, name := range names[dir] {
 			b, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil {
 				slog.Warn("windows driver left out", "err", err)
@@ -312,7 +395,7 @@ type driverFile struct {
 func (f driverFile) ReadDir(n int) ([]fs.DirEntry, error) {
 	list, err := f.File.ReadDir(n)
 	if slices.ContainsFunc(list, func(d fs.DirEntry) bool { return isINF(d.Name()) }) {
-		picked := pickDrivers(f.medium.data, f.medium.build)
+		_, picked := driversOf(f.medium.data, f.medium.build, 2*time.Second) // setup.exe asks for one folder after the other
 		list = slices.DeleteFunc(list, func(d fs.DirEntry) bool {
 			return isINF(d.Name()) && !slices.Contains(picked, filepath.Join(f.path, d.Name()))
 		})

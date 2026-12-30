@@ -105,7 +105,7 @@
 			{:else}
 				<p class="text-muted-foreground text-sm">Add or drop a .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
 			{/if}
-			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
+			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">A machine loads up to {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}
 				<Fold title="From the Microsoft Update Catalog" description="{count(own.length)}, downloaded with Windows" open={showOwn} onchange={(open) => (showOwn = open)} class="mt-6" titleClass="text-sm">
 					<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>

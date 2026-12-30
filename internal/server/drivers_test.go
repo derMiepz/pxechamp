@@ -39,7 +39,7 @@ func TestReadINF(t *testing.T) {
 	name := filepath.Join(t.TempDir(), "card.inf")
 	read := func(text string) inf {
 		os.WriteFile(name, []byte(text), 0o644)
-		return readINF(name)
+		return readINF(filepath.Dir(name), filepath.Base(name))
 	}
 	want := inf{class: "Net", provider: `Card "Inc"`, version: "1.2.3.4", date: "2025-06-02", devices: []string{"Fast card", "Slow; card"}, amd64: true,
 		build: 22000, models: []infModels{{22000, []string{`PCI\VEN_1234&DEV_0001`, `PCI\VEN_1234&DEV_0002`, `PCI\VEN_1234&DEV_0003`}}, {26100, nil}}, catalogs: []string{"card.cat"}, programs: []string{"card.sys"}}

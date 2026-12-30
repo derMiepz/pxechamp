@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/wubbl0rz/pxechamp/internal/cab"
 	"github.com/wubbl0rz/pxechamp/internal/smb/smbtest"
@@ -230,5 +231,155 @@ func TestWindowsDrivers(t *testing.T) {
 	}
 	if _, _, err := share.Create(`drivers\disk\db`, smbtest.Read, smbtest.OpenFile); err == nil {
 		t.Error("the share follows a link out of the folder")
+	}
+}
+
+// putDriver writes an .inf file with its .cat into the folder dir of DATA/drivers; tested "-": without a .cat.
+func putDriver(data, dir, class, system, ids, tested string) {
+	p := filepath.Join(data, driversDir, dir)
+	os.MkdirAll(p, 0o755)
+	os.WriteFile(filepath.Join(p, "a.inf"), []byte("[Version]\nClass = "+class+"\nCatalogFile = A.cat\n[Manufacturer]\n%R%=R, "+system+"\n[R."+system+"]\n%D% = I, "+ids+"\n"), 0o644)
+	if tested != "-" {
+		os.WriteFile(filepath.Join(p, "a.cat"), []byte(tested), 0o644)
+	}
+}
+
+func pickedFolders(data string, build int) string {
+	var got []string
+	for _, p := range pickDrivers(data, build) {
+		rel, _ := filepath.Rel(filepath.Join(data, driversDir), filepath.Dir(p))
+		got = append(got, rel)
+	}
+	return strings.Join(got, " ")
+}
+
+// TestPickDriversClass: the .inf file of a chipset or an extension has the hardware ID of the card, too, and is no driver for it.
+func TestPickDriversClass(t *testing.T) {
+	const card = `PCI\VEN_1&DEV_1`
+	data := t.TempDir()
+	putDriver(data, "chipset", "System", "NTamd64.10.0...22000", card, "")
+	putDriver(data, "disk", "SCSIAdapter", "NTamd64.10.0...19041", card, "")
+	if got := pickedFolders(data, 26100); got != "chipset disk" {
+		t.Errorf("picked %s", got)
+	}
+	if files, err := cab.Files(packDrivers(data, 26100)); err != nil || len(files) != 2 {
+		t.Errorf("WinPE gets %d files, %v", len(files), err)
+	}
+	data = t.TempDir()
+	putDriver(data, "microsoft/netkvm_1", "Net", "NTamd64.10.0...16299", card, "_v100_X64_24H2")
+	putDriver(data, "mine", "Extension", "NTamd64.10.0", card, "")
+	if got := pickedFolders(data, 26100); got != "microsoft/netkvm_1 mine" {
+		t.Errorf("picked %s", got)
+	}
+}
+
+// TestPickDriversOnce: the files are read once, until one of them changes.
+func TestPickDriversOnce(t *testing.T) {
+	data := t.TempDir()
+	putDriver(data, "a", "Net", "NTamd64.10.0", `PCI\VEN_1&DEV_1`, "")
+	putDriver(data, "b", "Net", "NTamd64.10.0...17763", `PCI\VEN_1&DEV_1`, "")
+	list := func() string {
+		files, _ := fs.Glob(withDrivers{os.DirFS(data), data, 26100}, "drivers/*/a.inf")
+		return strings.Join(files, " ")
+	}
+	if got := list(); got != "drivers/b/a.inf" {
+		t.Fatalf("on the share: %s", got)
+	}
+	// another text with the same size and time: only who reads the file again sees it
+	file := filepath.Join(data, driversDir, "a", "a.inf")
+	st, _ := os.Stat(file)
+	b, _ := os.ReadFile(file)
+	os.WriteFile(file, []byte(strings.ReplaceAll(string(b), "DEV_1", "DEV_2")), 0o644)
+	os.Chtimes(file, st.ModTime(), st.ModTime())
+	for _, build := range []int{26100, 19045} {
+		if got := pickedFolders(data, build); got != "b" {
+			t.Errorf("%d: read again: %s", build, got)
+		}
+	}
+	if got := list(); got != "drivers/b/a.inf" {
+		t.Errorf("read again for the share: %s", got)
+	}
+	os.Chtimes(file, st.ModTime(), st.ModTime().Add(time.Second))
+	if got := pickedFolders(data, 26100); got != "a b" {
+		t.Errorf("a file has changed: %s", got)
+	}
+}
+
+// TestOldWindowsBadDriver: the answer file of an older setup names all that is in the cabinet, and one that Windows refuses could stop it.
+func TestOldWindowsBadDriver(t *testing.T) {
+	data := t.TempDir()
+	putDriver(data, "unsigned", "SCSIAdapter", "NTamd64.10.0", `PCI\VEN_1&DEV_1`, "-")
+	putDriver(data, "good", "Net", "NTamd64.10.0", `PCI\VEN_1&DEV_2`, "")
+	for build, want := range map[int]string{19045: `1\a.cat 1\a.inf drivers.xml`, 26100: `1\a.cat 1\a.inf 2\a.inf`} {
+		files, err := cab.Files(packDrivers(data, build))
+		var names []string
+		for _, f := range files {
+			names = append(names, f.Name)
+		}
+		if got := strings.Join(names, " "); err != nil || got != want {
+			t.Errorf("%d: %s %v, want %s", build, got, err, want)
+		}
+	}
+}
+
+// TestDriverPath: only a folder in DATA/drivers can name a Windows, not the path of DATA.
+func TestDriverPath(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "w11", "pxechamp")
+	putDriver(data, "old", "Net", "NTamd64.10.0", `PCI\VEN_1&DEV_1`, "")
+	putDriver(data, "w11", "Net", "NTamd64.10.0", `PCI\VEN_1&DEV_2`, "")
+	app := &webApp{about: about{Data: data}, upd: &updater{}}
+	packs, err := app.driverPacks()
+	if err != nil || len(packs) != 2 || packs[0].Drivers[0].Windows != "" || packs[1].Drivers[0].Windows != "Windows 11" {
+		t.Errorf("%+v %v", packs, err)
+	}
+}
+
+type slowCatalog struct{ http.RoundTripper }
+
+func (c slowCatalog) RoundTrip(r *http.Request) (*http.Response, error) {
+	select {
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	case <-time.After(100 * time.Millisecond):
+		return c.RoundTripper.RoundTrip(r)
+	}
+}
+
+// TestUpdateDriversSlow: on a slow line all drivers come, each has its own time.
+func TestUpdateDriversSlow(t *testing.T) {
+	old := hookTimeout
+	hookTimeout = time.Second
+	t.Cleanup(func() { hookTimeout = old })
+	c := &fakeCatalog{}
+	c.publish("1127.9", cab.File{Name: "a.inf", Data: []byte(netINF)})
+	withTransport(t, slowCatalog{c})
+	data := t.TempDir()
+	updateDrivers(context.Background(), data, func(string) {})
+	if m := missingDrivers(data); len(m) > 0 {
+		t.Errorf("missing: %v", m)
+	}
+}
+
+// TestDriverLoads: a machine loads the drivers for its Windows, not those for each.
+func TestDriverLoads(t *testing.T) {
+	ts := newTestApp(t)
+	data := ts.app.about.Data
+	putDriver(data, "microsoft/net_1", "Net", "NTamd64.10.0", `PCI\VEN_1&DEV_1`, "_v100_X64_24H2")
+	putDriver(data, "microsoft/net-old_1", "Net", "NTamd64.10.0", `PCI\VEN_1&DEV_1`, "_v100_X64_RS1")
+	for _, c := range [][2]string{{"", "net_1"}, {"19045.1", "net-old_1"}} {
+		version, want := c[0], c[1]
+		if version != "" {
+			install(t, data, "windows-10-pro", version)
+		}
+		packs, err := ts.app.driverPacks()
+		var loads []string
+		for _, p := range packs {
+			if p.Loads > 0 {
+				loads = append(loads, p.Name)
+			}
+		}
+		if got := strings.Join(loads, " "); err != nil || got != want {
+			t.Errorf("Windows %q loads %s %v, want %s", version, got, err, want)
+		}
 	}
 }

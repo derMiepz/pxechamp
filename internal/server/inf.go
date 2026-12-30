@@ -43,9 +43,9 @@ var (
 	infDate   = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
 )
 
-// readINF reads the .inf file name. What it does not understand stays empty.
-func readINF(name string) inf {
-	b, _ := os.ReadFile(name)
+// readINF reads the .inf file name in dir. What it does not understand stays empty.
+func readINF(dir, name string) inf {
+	b, _ := os.ReadFile(filepath.Join(dir, name))
 	text := infText(b)
 	sections := map[string][][2]string{} // lines as key and value, by the name in lower case
 	section := ""
@@ -110,7 +110,7 @@ func readINF(name string) inf {
 		}
 	}
 	if len(builds) > 0 {
-		i.build = max(slices.Min(builds), i.madeFor(name))
+		i.build = max(slices.Min(builds), i.madeFor(dir, name))
 	}
 	for _, s := range []string{"sourcedisksfiles", "sourcedisksfiles.amd64"} {
 		for _, l := range sections[s] {
@@ -122,18 +122,19 @@ func readINF(name string) inf {
 	return i
 }
 
-// madeFor returns the oldest build that the driver in the .inf file name was made for, 0 = nothing says it. The .inf file
+// madeFor returns the oldest build that the driver in the .inf file name in dir was made for, 0 = nothing says it. The .inf file
 // itself often takes an older one, too.
-func (i inf) madeFor(name string) (build int) {
+func (i inf) madeFor(dir, name string) (build int) {
 	if m := infFolder.FindStringSubmatch(filepath.Dir(name)); m != nil {
 		build = infReleases[strings.ToLower(m[1])]
 	}
-	list, _ := os.ReadDir(filepath.Dir(name))
+	dir = filepath.Join(dir, filepath.Dir(name))
+	list, _ := os.ReadDir(dir)
 	for _, f := range list {
 		if !slices.ContainsFunc(i.catalogs, func(c string) bool { return strings.EqualFold(c, f.Name()) }) {
 			continue
 		}
-		b, _ := os.ReadFile(filepath.Join(filepath.Dir(name), f.Name()))
+		b, _ := os.ReadFile(filepath.Join(dir, f.Name()))
 		tested := []int{}
 		for _, m := range infTested.FindAllSubmatch(bytes.ReplaceAll(b, []byte{0}, nil), -1) {
 			if n := infReleases[strings.ToLower(string(m[1]))]; n > 0 {
