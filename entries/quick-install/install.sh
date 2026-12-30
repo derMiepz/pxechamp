@@ -242,7 +242,28 @@ row() { # ID LABEL VALUE
 	[ -z "$3" ] || printf '\033[%d;14H%s%.*s\033[0m' "$n" "$c$v" $((left - 13)) "$3"
 }
 show_password() { case $secret in random) echo "$password" ;; saved) echo "saved in the web UI" ;; *) echo "as typed" ;; esac; }
+# paint_plan: what goes on by itself, for somebody who stands here
+paint_plan() {
+	n=5
+	IFS='|' read -r p_disk p_image p_name p_user p_zone p_keymap <<-END
+		$plan
+	END
+	row - System "$(echo "$systems" | awk -F '|' -v i="$p_image" '$1 == i {print $2}')"
+	row - Disk "$(about "$(echo "$table" | grep "^$p_disk|" | head -n 1)")"
+	row - Name "$p_name"
+	row - User "$p_user"
+	row - "Time zone" "$p_zone"
+	row - Keyboard "$(sed -n "s/^$p_keymap //p" /layouts)"
+	for i in $(seq $((n + 1)) 23); do put "$i" '' ''; done
+	p_held=$(has "$p_disk")
+	[ -z "$p_held" ] || put $((n + 2)) '' "  $p_disk holds:"
+	n=$((n + 2))
+	echo "$p_held" | head -n 8 | while read -r i; do n=$((n + 1)) && put "$n" '' "    $i"; done
+	put 22 "$esc[1m$ink" "  Erases $p_disk and installs by itself."
+	put 23 "$esc[1m" "  Any key stops it."
+}
 paint() {
+	[ "$state" != auto ] || [ -z "$plan" ] || { paint_plan; return; }
 	n=5
 	[ "$whole" ] || row system System "$name" # it is an image of its own
 	if [ "$disk" ]; then row disk Disk "$(about "$line")"
@@ -433,6 +454,9 @@ note='' mine='' web='' said=''
 state=waiting
 stops="Installs by itself in a moment. Any key stops it."
 [ -z "$(get "$saved" auto)" ] || state=auto said=$stops note=$stops
+plan=$(get "$saved" plan | head -n 1) # disk|system|name|user|time zone|keyboard
+i=$(echo "$plan" | cut -d '|' -f 2)
+! fits "$i" '[a-z0-9.-]+' || ! echo "$systems" | grep -q "^$i|" || use "$i" # so this one loads
 draw
 drain
 while :; do
@@ -442,7 +466,7 @@ while :; do
 		before=$state state=$(get "$web" state | head -n 1)
 		[ "$state" != start ] || break # its disk is one of the old table, which the page has shown
 		text=$(get "$web" note)
-		[ "$state" != auto ] || text=$stops
+		[ "$state" != auto ] || text=$stops plan=$(get "$web" plan | head -n 1)
 		[ "$new" = "$table" ] && [ "$text" = "$said" ] || {
 			table=$new said=$text note=$text
 			look

@@ -665,6 +665,7 @@ func (o installOffer) system(id string) installSystem {
 //     for every installation, an empty line and the QR code
 //   - only the token (and its disks, when they have changed), again and again while it waits: state=waiting, open (somebody has the page
 //     in the web UI open), conflict, keyboard, start and the answers, or gone
+//     With auto comes what the plan does: plan=disk|system|name|user|time zone|keyboard
 //   - keyboard=1: somebody goes on at the machine. The answers all the same when the web UI was first
 //   - start=SYSTEM, hostname, address: the installation starts from the keyboard
 //   - erase=1: one that goes by itself asks once more: erase=yes or no
@@ -749,7 +750,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if plan != nil {
-			io.WriteString(w, "auto=1\n")
+			io.WriteString(w, "auto=1\n"+i.planLine())
 		}
 		fmt.Fprintf(w, "image=%s\nuser=%s\nkeymap=%s\n", offer.Image, d.User, d.Keymap)
 		for _, s := range d.Scripts {
@@ -824,6 +825,9 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			state = "open"
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
+		if state == "auto" {
+			io.WriteString(w, i.planLine())
+		}
 		if i.note != "" {
 			fmt.Fprintf(w, "note=Not by itself: %s\n", i.note)
 		}

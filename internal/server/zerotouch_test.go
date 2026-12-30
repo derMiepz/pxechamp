@@ -334,7 +334,7 @@ func TestZeroTouchRefused(t *testing.T) {
 	ts.boots(t, mac1, "PC1")
 	allow()
 	ts.boots(t, mac1, "PC1")
-	if got := ts.comesUp(t, a, mac1, "sda|"+disk1); got != "state=auto\n" {
+	if got := ts.comesUp(t, a, mac1, "sda|"+disk1); got != "state=auto\nplan=sda|debian-13|box|champ|Europe/Berlin|de\n" {
 		t.Errorf("at once: %s", got)
 	}
 	ts.want(t, c, "GET", "/api/install/"+mac1, "", 200, `"state":"auto"`)
@@ -487,7 +487,7 @@ func TestPlanTakenBack(t *testing.T) {
 			ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
 			ts.boots(t, mac1, "PC1")
 			planSettles = time.Hour
-			if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); got != "state=auto\n" {
+			if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); got != "state=auto\nplan=sda|debian-13|box|champ|Europe/Berlin|de\n" {
 				t.Fatal(got)
 			}
 			planSettles = 0

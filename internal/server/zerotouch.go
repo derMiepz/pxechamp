@@ -382,6 +382,15 @@ func (cs *clients) takePlan(mac string, boot int64, isNew bool) *plan {
 	return p
 }
 
+// planLine tells a Linux what it will do, for its screen. Without a disk that is there it does nothing.
+func (i *installRun) planLine() string {
+	name, err := i.plan.find(i.offer.Disks)
+	if a := i.plan.answers; err == nil && i.offer.Windows == nil {
+		return "plan=" + strings.Join([]string{name, a.Image, a.Hostname, a.User, a.Timezone, a.Keymap}, "|") + "\n"
+	}
+	return ""
+}
+
 // mayErase: a machine that installs itself has loaded the image, and asks once more before it erases the disk.
 func (i *installRun) mayErase() string {
 	if i.plan == nil || i.plan.start() != "" {
