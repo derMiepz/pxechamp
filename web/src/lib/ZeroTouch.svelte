@@ -95,11 +95,13 @@
 			do n++;
 			while (taken.has(plainName(named(n))));
 			r.hostname = named(n);
+			delete errors[`hostname ${r.mac}`];
 		}
 	}
 
 	const diskOf = (r) => r.disks.find((d) => d.key === r.disk);
 	const holds = (d) => (d.has ? (d.has.length ? `Holds ${d.has.join(', ')}` : 'Empty') : 'Nobody has looked what is on it');
+	const titles = $derived(form ? rows.map((r) => r.title) : machines.map(clientName)); // without those that were left out
 	const drop = (r) => ((rows = rows.filter((o) => o !== r)), (errors = {}));
 
 	function send(confirm) {
@@ -182,7 +184,7 @@
 <Dialog.Root bind:open={() => open, (on) => busy || (open = on)}>
 	<Dialog.Content class="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-w-2xl" interactOutsideBehavior="ignore">
 		<Dialog.Header>
-			<Dialog.Title>{review ? `Erase ${rows.length === 1 ? 'this disk' : `these ${rows.length} disks`}?` : `Install ${machines.length === 1 ? clientName(machines[0]) : `${machines.length} machines`}`}</Dialog.Title>
+			<Dialog.Title>{review ? `Erase ${rows.length === 1 ? 'this disk' : `these ${rows.length} disks`}?` : `Install ${titles.length === 1 ? titles[0] : `${titles.length} machines`}`}</Dialog.Title>
 			<Dialog.Description>
 				{review ? `${system.label} installs itself at the next boot within 24 hours. Nobody is asked again.` : 'Nobody has to answer at the machine.'}
 			</Dialog.Description>
@@ -286,7 +288,7 @@
 								{#if !own}
 									<Field.Field data-invalid={!!errors[`hostname ${r.mac}`]}>
 										<Field.Label for="zt-name-{r.mac}" class="text-xs">New name</Field.Label>
-										<Input id="zt-name-{r.mac}" bind:value={r.hostname} class="phone:h-11" aria-invalid={!!errors[`hostname ${r.mac}`]} {...plain} />
+										<Input id="zt-name-{r.mac}" bind:value={r.hostname} oninput={() => delete errors[`hostname ${r.mac}`]} class="phone:h-11" aria-invalid={!!errors[`hostname ${r.mac}`]} {...plain} />
 										{@render problem(`hostname ${r.mac}`)}
 										{#if taken.has(plainName(r.hostname))}<Field.Description>Another machine has this name.</Field.Description>{/if}
 									</Field.Field>
@@ -294,7 +296,7 @@
 								{#if r.disks.length}
 									<Field.Field data-invalid={!!errors[`disk ${r.mac}`]}>
 										<Field.Label for="zt-disk-{r.mac}" class="text-xs">Disk to erase</Field.Label>
-										<Select.Root type="single" bind:value={r.disk}>
+										<Select.Root type="single" bind:value={r.disk} onValueChange={() => delete errors[`disk ${r.mac}`]}>
 											<Select.Trigger id="zt-disk-{r.mac}" class="phone:h-11! w-full min-w-0" aria-invalid={!!errors[`disk ${r.mac}`]}>
 												<span class="truncate">{diskOf(r)?.text ?? `Pick one of ${r.disks.length} disks`}</span>
 											</Select.Trigger>
