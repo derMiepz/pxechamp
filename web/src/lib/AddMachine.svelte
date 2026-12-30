@@ -1,6 +1,7 @@
 <script>
-	// Machines that never booted from here: what is known without sending anything, what a search adds to it, or a MAC that
-	// somebody types. The server cannot tell a PC from a phone, so nothing is added by itself. It stays open: several can be added.
+	// Machines that never booted from here: what is known already, what a search adds to it, or a MAC that somebody types. It
+	// searches as long as it is open and somebody can see it. The server cannot tell a PC from a phone, so nothing is added by
+	// itself. It stays open: several can be added.
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
 	import { ago, matches } from '#lib/format.js';
@@ -15,27 +16,33 @@
 	import { toast } from 'svelte-sonner';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import SearchIcon from '@lucide/svelte/icons/search';
 
 	let { open = $bindable(false) } = $props();
-	const MANY = 10;
-	let devices = $state([]), network = $state(''), search = $state('');
+	let devices = $state([]), network = $state(''), part = $state(false), search = $state('');
 	let looking = $state(false), searching = $state(false), searched = $state(false), failed = $state('');
 	let mac = $state(''), name = $state(''), errors = $state({}), saving = $state(false);
 	let form = $state(null), content = $state(null);
 
 	let asks = 0; // an answer to a dialog that was closed since is dropped
-	async function find(all) {
+	let next = 0; // when it searches again. The server decides, and sends nothing more often, however many ask
+	let used = false; // somebody was at the list: from then on no row moves, new ones come at its end
+	async function find(all, now = false) {
 		const ask = ++asks;
+		if (all) next = Date.now() + 30_000;
 		looking = true;
 		searching = all;
 		failed = '';
 		try {
-			const found = await (all ? api.post : api.get)('/clients/find');
+			const found = await (all ? api.post : api.get)(`/clients/find${now ? '?now=1' : ''}`);
 			if (ask !== asks) return;
-			({ devices, network } = found);
-			searched = all;
+			const there = new Map(found.devices.map((d) => [d.mac, d])), had = new Set(devices.map((d) => d.mac));
+			devices = used || searched
+				? [...devices.map((d) => there.get(d.mac) ?? d), ...found.devices.filter((d) => !had.has(d.mac))]
+				: [...found.devices, ...devices.filter((d) => !there.has(d.mac))];
+			({ network, part } = found);
+			if (all) next = Date.now() + found.again;
+			searched ||= all;
 		} catch (e) {
 			if (ask !== asks) return;
 			failed = e.message;
@@ -47,9 +54,17 @@
 		devices = [];
 		network = search = mac = name = '';
 		errors = {};
-		searched = false;
-		find(false);
-		return () => asks++;
+		searched = used = false;
+		next = 0;
+		let closed = false;
+		const due = () => closed || looking || document.hidden || Date.now() < next || find(true);
+		find(false).then(due);
+		const timer = setInterval(due, 1000);
+		return () => {
+			closed = true;
+			clearInterval(timer);
+			asks++;
+		};
 	});
 
 	const kinds = { netboot: 'Asked for network boot', windows: 'Windows', android: 'Android', random: 'Random MAC', router: 'Router' };
@@ -84,14 +99,19 @@
 			<Dialog.Title>Add machine</Dialog.Title>
 			<Dialog.Description>Likely PCs come first. Is it a laptop? Plug in its cable first: over Wi-Fi it has another MAC.</Dialog.Description>
 		</Dialog.Header>
-		{#if devices.length > MANY}
-			<Input type="search" bind:value={search} class="max-sm:h-11" placeholder="Name, maker or address" aria-label="Search" autocomplete="off" spellcheck="false" />
-		{/if}
+		<!-- always there: it would move the list when it comes with the eleventh device -->
+		<Input type="search" bind:value={search} class="max-sm:h-11" placeholder="Name, maker or address" aria-label="Search the list" autocomplete="off" spellcheck="false" />
 		<!-- one height, so that the dialog does not move while you type or it searches -->
 		<div class="@container -mx-4 overflow-hidden border-y">
-			<div class="h-[min(20rem,40dvh)] [scrollbar-width:thin] overflow-x-hidden overflow-y-auto" aria-busy={looking}>
+			<div
+				class="h-[min(20rem,40dvh)] [scrollbar-width:thin] overflow-x-hidden overflow-y-auto"
+				aria-busy={looking}
+				onpointermovecapture={() => (used = true)}
+				onpointerdowncapture={() => (used = true)}
+				onfocusincapture={() => (used = true)}
+			>
 				<div class="ml-4 w-[calc(100cqw-2rem)]">
-					{#if failed}
+					{#if failed && !devices.length}
 						<p class="text-destructive py-8 text-center text-sm break-words" role="alert">{failed}</p>
 					{:else if looking && !devices.length}
 						<p class="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm" role="status"><Spinner /> {searching ? 'Searching the network' : 'Loading'}</p>
@@ -127,10 +147,9 @@
 			</div>
 		</div>
 		<div class="flex items-center justify-between gap-2">
-			<p class="text-muted-foreground min-w-0 text-xs">{network && (searched ? `Searched: ${network}` : `The search sends a small packet to each address in ${network}.`)}</p>
-			<Button variant={searched ? 'outline' : 'default'} size="sm" class="phone:h-11" loading={searching} onclick={() => find(true)}>
-				{#if searched}<RefreshIcon /> Search again{:else}<SearchIcon /> Search{/if}
-			</Button>
+			{#if failed && devices.length}<p class="text-destructive min-w-0 text-xs break-words" role="alert">{failed}</p>
+			{:else}<p class="text-muted-foreground min-w-0 text-xs">{network && `While this is open, PXEChamp asks each address in ${network} every 30 seconds.${part ? ' Your network is larger: for other machines type the MAC.' : ''}`}</p>{/if}
+			<Button variant="outline" size="sm" class="phone:h-11" loading={searching} onclick={() => find(true, true)}><SearchIcon /> Search</Button>
 		</div>
 		<form novalidate class="grid gap-2 border-t pt-4" onsubmit={addTyped} bind:this={form}>
 			<p class="text-sm font-medium">Is it off? Type its MAC</p>

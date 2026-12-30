@@ -5,7 +5,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 ## Unreleased
 
 - **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
-  has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. Thanks to thakilla.
+  has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. While the dialog is open it searches every
+  30 seconds. Thanks to thakilla.
 - A click on a column sorts the machines, the last boot first by default. On a phone there is a list to pick from.
 - **Turn on** comes within about a minute when a machine has gone and its page is open. Before, it took 5 minutes.
 

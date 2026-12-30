@@ -34,6 +34,9 @@ const (
 	answersIn  = 2 * time.Second // the kernel asks again after one
 	settlesIn  = 9 * time.Second // one that it knows from before it asks only after 5, up to three times
 	namesIn    = 2 * time.Second
+
+	searchEvery = 30 * time.Second // while somebody looks, however many they are and however often they come back
+	searchNow   = 10 * time.Second // the button Search
 )
 
 // device is something in the network that is not in the list of machines. Only in memory.
@@ -365,7 +368,7 @@ func gateway(routes, ifname string) string {
 	return ""
 }
 
-// search looks who is in the network of an interface, and tells which part of it that was. quiet: sends nothing, so it
+// search looks who is in the network of an interface, and tells which one that is. quiet: sends nothing, so it
 // finds only who the kernel knows already.
 func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 	n, err := interfaceNet(ifname)
@@ -376,7 +379,6 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	in := searched(n)
 	routes, _ := os.ReadFile("/proc/net/route")
 	router := gateway(string(routes), ifname)
 	mark := func(list []neighbour) {
@@ -388,10 +390,10 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 		list, err := neighbours(iface.Index)
 		list = present(list)
 		mark(list)
-		return list, in, err
+		return list, n, err
 	}
 	began := time.Now()
-	if err := knock(ifname, n.IP, slices.DeleteFunc(hosts(in), n.IP.Equal)); err != nil {
+	if err := knock(ifname, n.IP, slices.DeleteFunc(hosts(searched(n)), n.IP.Equal)); err != nil {
 		return nil, nil, err
 	}
 	time.Sleep(answersIn)
@@ -406,7 +408,7 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 	list = present(list)
 	mark(list)
 	lookupNames(list)
-	return list, in, nil
+	return list, n, nil
 }
 
 type deviceJSON struct {
@@ -420,23 +422,32 @@ type deviceJSON struct {
 }
 
 // handleFind lists who is in the network and is no machine yet: those that asked for an address since the start of
-// PXEChamp, and those the kernel knows. A POST looks for more first, which takes some seconds.
+// PXEChamp, and those the kernel knows. A POST looks for more first, which takes some seconds: not when that was done just
+// now, whoever asked for it. now=1: somebody clicked.
 func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
 	search := r.Method == http.MethodPost
+	n := app.net.Load().Interface
 	if search {
 		app.findMu.Lock()
 		defer app.findMu.Unlock()
 		if r.Context().Err() != nil { // nobody waits for it any more
 			return
 		}
+		least := searchEvery
+		if r.URL.Query().Has("now") {
+			least = searchNow
+		}
+		if search = app.findOn != n || time.Since(app.findAt) >= least; search {
+			app.findOn, app.findAt = n, time.Now()
+		}
 	}
-	n := app.net.Load().Interface
-	near, in, err := app.search(n, !search || !app.about.PXE) // a dev server sends nothing into the network
+	near, own, err := app.search(n, !search || !app.about.PXE) // a dev server sends nothing into the network
 	if err != nil {
 		slog.Error("find machines", "interface", n, "err", err)
 		problem(w, http.StatusBadGateway, "the network could not be searched: "+err.Error())
 		return
 	}
+	in := searched(own)
 	if search {
 		slog.Info("find machines", "interface", n, "network", in, "found", len(near))
 	}
@@ -471,7 +482,11 @@ func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(list, func(a, b deviceJSON) int {
 		return cmp.Or(a.rank-b.rank, compareIP(a.IP, b.IP), strings.Compare(a.MAC, b.MAC))
 	})
-	writeJSON(w, map[string]any{"network": in.String(), "devices": list})
+	answer := map[string]any{"network": in.String(), "part": !bytes.Equal(in.Mask, own.Mask), "devices": list}
+	if r.Method == http.MethodPost {
+		answer["again"] = max(searchEvery-time.Since(app.findAt), 0).Milliseconds() // then the next one is due
+	}
+	writeJSON(w, answer)
 }
 
 var bareMAC = regexp.MustCompile(`^[0-9A-Fa-f]{12}$`)

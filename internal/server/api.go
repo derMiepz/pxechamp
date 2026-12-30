@@ -91,6 +91,8 @@ type webApp struct {
 	search   func(ifname string, quiet bool) ([]neighbour, *net.IPNet, error)
 	ask      func(ifname, addr string) (mac string, asked bool, err error)
 	findMu   sync.Mutex // one search at a time
+	findAt   time.Time  // when the last one began
+	findOn   string     // and on which interface
 }
 
 // newWebApp opens the database in the data directory and logs the setup code when needed.

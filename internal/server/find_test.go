@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -118,6 +120,7 @@ func TestTypedMAC(t *testing.T) {
 
 // finds lets the search find these.
 func (ts *testApp) finds(t *testing.T, near ...neighbour) {
+	ts.app.findAt = time.Time{}
 	ts.app.search = func(string, bool) ([]neighbour, *net.IPNet, error) {
 		return near, parseNet(t, "10.0.0.0/24"), nil
 	}
@@ -139,15 +142,16 @@ func TestFind(t *testing.T) {
 	ts.want(t, c, "POST", find, "", 502, "network is down")
 	ts.app.about.PXE = true
 	ts.want(t, c, "GET", find, "", 502, "network is down") // only a POST sends something
+	ts.app.findAt = time.Time{}
 	ts.want(t, c, "POST", find, "", 502, "network is down")
 	if !slices.Equal(asked, []string{"eth0 true", "eth0 true", "eth0 false"}) {
 		t.Errorf("asked %q", asked)
 	}
 
 	ts.finds(t)
-	ts.want(t, c, "POST", find, "", 200, `{"devices":[],"network":"10.0.0.0/24"}`)
+	ts.want(t, c, "POST", find, "", 200, `"devices":[],"network":"10.0.0.0/24","part":false}`)
 	ts.finds(t, neighbour{mac: mac2, ip: "10.0.0.100", at: time.Unix(1800000000, 0)}, neighbour{mac: mac1, ip: "10.0.0.9", hostname: "from-dns", at: time.Now()})
-	ts.want(t, c, "POST", find, "", 200, `{"devices":[{"mac":"`+mac1+`","hostname":"from-dns","ip":"10.0.0.9","maker":"QEMU","last_seen":"`)
+	ts.want(t, c, "POST", find, "", 200, `"devices":[{"mac":"`+mac1+`","hostname":"from-dns","ip":"10.0.0.9","maker":"QEMU","last_seen":"`)
 	ts.want(t, c, "POST", find, "", 200, `{"mac":"`+mac2+`","hostname":"","ip":"10.0.0.100","maker":"QEMU","last_seen":"2027-01-15T08:00:00Z"`) // not now
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, "[]")                                                                                     // nothing is added by itself
 
@@ -323,4 +327,68 @@ func TestAddedStays(t *testing.T) {
 	}
 	cs.mu.Unlock()
 	ts.want(t, c, "POST", "/api/clients", `{"mac":"`+mac2+`"}`, 409, "no room")
+}
+
+// The dialog can be opened and closed as wildly as somebody likes, in many tabs: a search that is young is not sent again.
+func TestFindNotTooOften(t *testing.T) {
+	ts := newTestApp(t)
+	c, find := ts.loggedIn(t), "/api/clients/find"
+	ts.app.about.PXE = true
+	var sent, at, most atomic.Int32
+	own := "10.0.0.2/24"
+	ts.app.search = func(_ string, quiet bool) ([]neighbour, *net.IPNet, error) {
+		if !quiet {
+			sent.Add(1)
+			most.Store(max(most.Load(), at.Add(1)))
+			time.Sleep(50 * time.Millisecond)
+			at.Add(-1)
+		}
+		return []neighbour{{mac: mac1, ip: "10.0.0.9", at: time.Now()}}, parseNet(t, own), nil
+	}
+	ago := func(d time.Duration) {
+		ts.app.findMu.Lock()
+		defer ts.app.findMu.Unlock()
+		ts.app.findAt = time.Now().Add(-d)
+	}
+	many := func(path string) {
+		var wg sync.WaitGroup
+		for range 20 {
+			wg.Go(func() { ts.want(t, c, "POST", path, "", 200, mac1) }) // each gets what is known
+		}
+		wg.Wait()
+	}
+	for _, s := range []struct {
+		what string
+		ago  time.Duration
+		path string
+		sent int32
+	}{
+		{"never searched", time.Hour, find, 1},
+		{"by itself, 29 seconds later", 29 * time.Second, find, 0},
+		{"by itself, 30 seconds later", 30 * time.Second, find, 1},
+		{"a click, 9 seconds later", 9 * time.Second, find + "?now=1", 0},
+		{"a click, 10 seconds later", 10 * time.Second, find + "?now=1", 1},
+		{"by itself, 10 seconds later", 10 * time.Second, find, 0},
+	} {
+		sent.Store(0)
+		ago(s.ago)
+		if many(s.path); sent.Load() != s.sent {
+			t.Errorf("%s: %d searches, not %d", s.what, sent.Load(), s.sent)
+		}
+	}
+	if most.Load() != 1 {
+		t.Errorf("%d searches at the same time", most.Load())
+	}
+	ago(20 * time.Second)
+	if _, body := ts.call(t, c, "POST", find, ""); !strings.Contains(body, `"again":99`) && !strings.Contains(body, `"again":10000`) {
+		t.Errorf("when to ask again: %s", body)
+	}
+	ts.app.findOn = "eth1" // another network since then
+	sent.Store(0)
+	ts.want(t, c, "POST", find, "", 200, `"part":false`)
+	own = "10.0.5.2/16"
+	ts.want(t, c, "GET", find, "", 200, `"network":"10.0.4.0/23","part":true`)
+	if sent.Load() != 1 {
+		t.Errorf("another interface: %d searches", sent.Load())
+	}
 }

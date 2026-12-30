@@ -51,8 +51,8 @@ func TestAddMachine(t *testing.T) {
 	for arch := range pcs { // off
 		sudo(t, "ip", "-n", ns+"-"+arch, "link", "del", "eth0")
 	}
-	time.Sleep(3 * time.Second) // the kernel only remembers them now
-	n.api(t, "POST", "/clients/find", "")
+	time.Sleep(10 * time.Second) // the kernel only remembers them now, and the next search is due
+	n.api(t, "POST", "/clients/find?now=1", "")
 	// the server itself, whose namespace the log is from, still has the router
 	logs.wait(t, "the search without them", 5*time.Second, func(l string) bool {
 		return strings.Contains(l, `msg="find machines"`) && strings.HasSuffix(l, "found=1")
