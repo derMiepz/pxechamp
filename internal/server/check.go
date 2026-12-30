@@ -199,6 +199,8 @@ func checkEntry(ctx context.Context, w io.Writer, e *Entry) (version, files stri
 			sum = "sha512"
 		case f.SHA256 != "":
 			sum = "sha256"
+		case f.SHA1 != "":
+			sum = "sha1"
 		case f.SumsURL != "":
 			sum = "sums file"
 		}

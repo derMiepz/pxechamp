@@ -119,6 +119,11 @@ export function startsUntil(c) {
 const home = 'Home Assistant OS';
 export const atScreen = (c) => [c.last?.label, c.install?.system].includes(home); // also after its restart
 export const noQuick = (c) => atScreen(c) || c.last?.label === 'Hardware scan'; // no tab for it
+const languageNames = new Intl.DisplayNames('en', { type: 'language', languageDisplay: 'standard' });
+const languageName = (tag) => languageNames.of(tag.replace(/-(\w)(\w{3})\b/, (_, a, b) => `-${a.toUpperCase()}${b}`)); // sr-latn-rs
+// items for a SearchSelect, of tags as de-de
+export const languageItems = (tags) => tags.map((value) => ({ value, label: languageName(value) })).sort((a, b) => a.label.localeCompare(b.label));
+
 export const installName = (c) => (atScreen(c) ? home : c.install?.unattended ? 'Windows Unattended' : 'Quick install');
 
 // Quick install is through, and the firmware starts the disk first

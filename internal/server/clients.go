@@ -317,6 +317,7 @@ func (cs *clients) served(ip, file string, sent, size int64) {
 func (cs *clients) starts(c *client, t target) {
 	c.remember(t.label)
 	c.LastEntry, c.LastAt, c.LastResult, c.LastReason = t.label, time.Now().Unix(), "", ""
+	c.Unattended = t.unattended
 	c.loading, c.failed, c.installer, c.since = slices.Clone(t.files), false, time.Time{}, time.Now()
 	c.restart, c.found, c.started = "", nil, true
 	if t.label == startSystem {
@@ -351,11 +352,7 @@ func (cs *clients) loaded(mac string) bool {
 
 // quickInstall: it booted Quick install, a system of it that is an image of its own, or Windows Unattended.
 func (c *client) quickInstall() bool {
-	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS" || c.unattended()
-}
-
-func (c *client) unattended() bool {
-	return strings.HasPrefix(c.LastEntry, "Windows ") && strings.HasSuffix(c.LastEntry, " · Unattended")
+	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS" || c.Unattended
 }
 
 // installerCame notes that Quick install has come up on a machine.
@@ -405,6 +402,8 @@ type target struct {
 	label   string   // both, with the version
 	files   []string // ID/PATH of its kernel and initrds
 	problem string   // why it cannot boot, "" = it can
+
+	unattended bool // it is Windows Unattended
 }
 
 // image is its name without the version.
@@ -417,7 +416,7 @@ func (t target) image() string {
 
 // startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
 func (app *webApp) startID(id string) string {
-	if e := app.upd.entry(id); e != nil && e.ours() {
+	if e := app.upd.entry(id); e != nil && e.unattends() {
 		return id + "/setup"
 	}
 	return id
@@ -428,7 +427,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
-		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.ours()) {
+		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.unattends()) {
 			e, id, variant = b, base, v
 		}
 	}
@@ -464,6 +463,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 			return t, false
 		}
 		t.variant = choices[i].name
+		t.unattended = e.unattends() && variant == unattended
 		t.label += " · " + t.variant
 		dir += choices[i].dir
 	}
@@ -715,7 +715,7 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 			j.Next = &nextJSON{id, t.name, t.variant, t.problem}
 		}
 		if ago := time.Since(c.installer); ago < time.Hour && !c.failed {
-			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds()), Unattended: c.unattended()}
+			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds()), Unattended: c.Unattended}
 		}
 		j.Off = c.off(app.consoles.get(c.MAC), j.Install)
 		if time.Since(c.woken) < wakeCounts {

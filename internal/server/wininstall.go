@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/xml"
@@ -15,6 +16,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf16"
+
+	"github.com/wubbl0rz/pxechamp/internal/wim"
 )
 
 // Windows Unattended: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
@@ -32,14 +35,17 @@ const (
 
 // winInstall is what the answer file needs of the medium and the machine.
 type winInstall struct {
-	Server   bool `json:"server"`
-	language string
-	uefi     bool
-	old      bool   // before 24H2, with drivers.xml
-	url      string // of PXEChamp, as the machine reaches it
+	Server    bool              `json:"server"`
+	Keymap    string            `json:"keymap,omitempty"` // of its language, when all of them have the same and that is not English
+	languages map[string]string // of its images, by name
+	uefi      bool
+	old       bool   // before 24H2, with drivers.xml
+	url       string // of PXEChamp, as the machine reaches it
 }
 
-// winKeyboards are the layouts of the small Linux of Quick install in Windows: the language, and the layout.
+// winKeyboards: the language for formats, and the layout as Windows has it by default for that language
+// (learn.microsoft.com, "Default input profiles"). Where the letters are not Latin ones, the US layout comes first: the
+// user and the password need it.
 var winKeyboards = map[string][2]string{
 	"us": {"en-US", "0409:00000409"}, "gb": {"en-GB", "0809:00000809"}, "de": {"de-DE", "0407:00000407"}, "ch": {"de-CH", "0807:00000807"},
 	"fr": {"fr-FR", "040c:0000040c"}, "be": {"fr-BE", "080c:0000080c"}, "es": {"es-ES", "0c0a:0000040a"}, "latam": {"es-MX", "080a:0000080a"},
@@ -47,6 +53,14 @@ var winKeyboards = map[string][2]string{
 	"dk": {"da-DK", "0406:00000406"}, "no": {"nb-NO", "0414:00000414"}, "se": {"sv-SE", "041d:0000041d"}, "fi": {"fi-FI", "040b:0000040b"},
 	"pl": {"pl-PL", "0415:00000415"}, "cz": {"cs-CZ", "0405:00000405"}, "sk": {"sk-SK", "041b:0000041b"}, "hu": {"hu-HU", "040e:0000040e"},
 	"si": {"sl-SI", "0424:00000424"}, "hr": {"hr-HR", "041a:0000041a"}, "ro": {"ro-RO", "0418:00010418"}, "tr": {"tr-TR", "041f:0000041f"},
+	"ee": {"et-EE", "0425:00000425"}, "lt": {"lt-LT", "0427:00010427"}, "lv": {"lv-LV", "0426:00020426"}, "rs": {"sr-Latn-RS", "241a:0000081a"},
+	"ca": {"fr-CA", "0c0c:00001009"}, "bg": {"bg-BG", "0409:00000409;0402:00030402"}, "gr": {"el-GR", "0409:00000409;0408:00000408"},
+	"ru": {"ru-RU", "0409:00000409;0419:00000419"}, "ua": {"uk-UA", "0409:00000409;0422:00020422"}, "il": {"he-IL", "0409:00000409;040d:0002040d"},
+	"sa": {"ar-SA", "0409:00000409;0401:00000401"}, "th": {"th-TH", "0409:00000409;041e:0000041e"},
+	"jp": {"ja-JP", "0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}"},
+	"kr": {"ko-KR", "0412:{A028AE76-01B1-46C2-99C4-ACD9858AE02F}{B5FE1F02-D5F2-4445-9C03-C568F23C99A1}"},
+	"cn": {"zh-CN", "0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}{FA550B04-5AD7-411F-A5AC-CA038EC515D7}"},
+	"tw": {"zh-TW", "0404:{B115690A-EA02-48D5-A231-E3578D2FDF80}{B2F9C502-1742-11D4-9790-0080C882687E}"},
 }
 
 // winZones are the time zones by their usual name.
@@ -67,6 +81,24 @@ var (
 	winTake = regexp.MustCompile(`(?i)^(administrator|guest|defaultaccount|wdagutilityaccount|system|none)$`)
 )
 
+// systems returns what there is to install in w. The questions for a desktop Windows and a server differ, so
+// of an ISO that has both only the kind of the first one.
+func (win *winInstall) systems(w *wim.WIM) (list []installSystem) {
+	win.languages = map[string]string{}
+	for _, i := range w.Images {
+		server := strings.HasPrefix(i.Type, "Server")
+		if i.Type != "Client" && !server || len(list) > 0 && server != win.Server {
+			continue
+		}
+		win.Server = server
+		if win.languages[i.Name] == "" {
+			win.languages[i.Name] = i.Language
+		}
+		list = append(list, installSystem{ID: i.Name, Label: cmp.Or(i.Display, i.Name)})
+	}
+	return list
+}
+
 // winOffer completes the offer of a machine that says it is in Windows Setup. e: what it shall install.
 func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOffer) error {
 	if e == nil {
@@ -82,24 +114,22 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	}
 	win := &winInstall{old: oldWindows(app.windowsBuild(e)), uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
 	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
+	o.Systems = win.systems(w)
 	for _, i := range w.Images {
-		if i.Type != "Client" && !strings.HasPrefix(i.Type, "Server") {
-			continue
-		}
-		win.Server, win.language = i.Type != "Client", i.Language
-		label := i.Display
-		if label == "" {
-			label = i.Name
-		}
-		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
-		if o.Image == "" && (label == e.Name || i.Type == "Server") { // with a desktop
+		if o.Image == "" && e.iso == nil && (i.Name == e.Name || i.Type == "Server") { // with a desktop. The label is translated: "Windows 11 Professionnel"
 			o.Image = i.Name
 		}
 	}
 	if len(o.Systems) == 0 {
 		return errors.New("there is no Windows in its install file")
 	}
-	if o.Image == "" {
+	for k, v := range winKeyboards {
+		other := func(s installSystem) bool { return !strings.EqualFold(v[0], win.languages[s.ID]) }
+		if k != "us" && !slices.ContainsFunc(o.Systems, other) {
+			win.Keymap = k
+		}
+	}
+	if o.Image == "" && (e.iso == nil || len(o.Systems) == 1) { // of several in an ISO somebody picks one
 		o.Image = o.Systems[0].ID
 	}
 	o.Keymaps = slices.Sorted(maps.Keys(winKeyboards))
@@ -200,16 +230,18 @@ var firstLogon = []string{
 	`cmd /c del %windir%\Panther\unattend*.xml`,
 	`reg add "` + winLogon + `" /v AutoAdminLogon /d 0 /f`, // else it signs in once more
 	`reg delete "` + winLogon + `" /v AutoLogonCount /f`,
-	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user 'USER' *"`,
+	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user $env:USERNAME *"`,
 }
 
 const winLogon = `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`
 
-// passwordScript sets the password in the new Windows, and says that it is there.
-func passwordScript(url, token, user, password string) string {
+// passwordScript sets the password in the new Windows, and says that it is there. The account is the one that has signed in: the
+// answer file calls that of a server Administrator in every language (learn.microsoft.com, AutoLogon, Username), but a French
+// Windows has it as Administrateur.
+func passwordScript(url, token, password string) string {
 	return "$ErrorActionPreference='Stop'\n" +
 		"$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(password)) + "'))\n" +
-		"Set-LocalUser '" + user + "' -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
+		"Set-LocalUser $env:USERNAME -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
 		"irm " + url + "/client/install -Method Post -Body 'token=" + token + "&state=done'\n"
 }
 
@@ -233,10 +265,10 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	var b strings.Builder
 	var first []string
 	for _, c := range firstLogon {
-		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url, "USER", a.User).Replace(c))
+		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url).Replace(c))
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
-		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
+		"Language": w.languages[a.Image], "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
 		"UEFI": w.uefi, "Drivers": w.old, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
 		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})

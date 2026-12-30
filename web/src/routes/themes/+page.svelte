@@ -37,7 +37,6 @@
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TrashIcon from '@lucide/svelte/icons/trash-2';
-	import UploadIcon from '@lucide/svelte/icons/upload';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import OctagonAlertIcon from '@lucide/svelte/icons/octagon-alert';
@@ -404,7 +403,7 @@
 		</ToggleGroup.Root>
 	{/snippet}
 	{#snippet disabledControl()}<Input class="w-56" value="eth0 · 192.168.1.2" disabled />{/snippet}
-	{#snippet uploadControl()}<Button variant="outline"><UploadIcon /> Add picture</Button>{/snippet}
+	{#snippet uploadControl()}<Button variant="outline"><PlusIcon /> Add picture</Button>{/snippet}
 
 	<!-- a card with a footer, like the server settings with Save -->
 	<Card.Root>

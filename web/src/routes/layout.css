@@ -99,7 +99,7 @@
 	--sidebar-ring: oklch(0.556 0 0);
 }
 
-/* colors of code in the editor of the scripts: those of the theme, mixed until they reach 4.5:1 on it */
+/* colors of code in the editors: those of the theme, mixed until they reach 4.5:1 on it */
 :root {
 	--code-mix: black;
 	--code-comment: color-mix(in oklab, var(--muted-foreground) 75%, var(--code-mix));
