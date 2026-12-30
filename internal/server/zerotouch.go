@@ -542,45 +542,49 @@ type planSystem struct {
 	Windows *winInstall `json:"windows,omitempty"`
 	Disk    string      `json:"disk,omitempty"` // that an own answer file names
 	Bad     string      `json:"bad,omitempty"`  // why it can not be picked
+	Keymaps []string    `json:"keymaps"`
 
 	offer installOffer
 }
 
+// linuxKeymaps are those of the small Linux of Quick install (installer/pack). It tells them itself, but not beforehand.
+var linuxKeymaps = strings.Fields("be br ch cz de dk es fi fr gb hr hu it latam nl no pl pt ro se si sk tr us")
+
 func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error) {
-	keymaps, zones := slices.Sorted(maps.Keys(winKeyboards)), app.planZones()
-	linux := installOffer{Keymaps: keymaps, Zones: zones, Defaults: d}
+	zones := app.planZones()
+	linux := installOffer{Keymaps: linuxKeymaps, Zones: zones, Defaults: d}
 	if err := app.addSystems(&linux); err != nil {
 		return nil, err
 	}
 	for _, s := range linux.Systems {
 		if t, _ := app.target("quick-install", ""); t.problem == "" {
-			list = append(list, planSystem{Next: "quick-install", Image: s.ID, Label: s.Label, offer: linux})
+			list = append(list, planSystem{Next: "quick-install", Image: s.ID, Label: s.Label, Keymaps: linux.Keymaps, offer: linux})
 		}
 	}
 	for _, e := range app.upd.list() {
 		next := e.ID + "/" + unattended
-		if !e.ours() {
+		if !e.unattends() {
 			continue
 		}
 		if t, ok := app.target(next, ""); !ok || t.problem != "" {
 			continue
 		}
-		o := installOffer{Keymaps: keymaps, Zones: zones}
+		o := installOffer{}
 		if err := app.winSystems(e, &o); err != nil {
 			slog.Warn("zero touch", "image", e.ID, "err", err)
 			continue
 		}
-		o.Defaults = d.of(o.Windows)
+		o.Zones, o.Defaults = zones, d.of(o.Windows)
 		for _, s := range o.Systems {
 			label := s.Label
 			if !strings.Contains(label, e.Name) {
 				label = e.Name + ": " + label
 			}
-			list = append(list, planSystem{Next: next, Image: s.ID, Label: label, Arch: e.Arch, Windows: o.Windows, offer: o})
+			list = append(list, planSystem{Next: next, Image: s.ID, Label: label, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
 		}
 		for _, f := range d.AnswerFiles {
 			disk, bad := f.onlyDisk()
-			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, Label: e.Name + ", answer file " + f.Name, Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, offer: o})
+			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, Label: e.Name + ", answer file " + f.Name, Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
 		}
 	}
 	return list, nil
@@ -691,11 +695,10 @@ func (app *webApp) handlePlanOffer(w http.ResponseWriter, r *http.Request) {
 	out := struct {
 		Systems  []planSystem       `json:"systems"`
 		Last     string             `json:"last"` // the image that was installed last
-		Keymaps  []string           `json:"keymaps"`
 		Zones    []string           `json:"zones"`
 		Defaults installDefaults    `json:"defaults"`
 		Machines map[string]machine `json:"machines"`
-	}{append([]planSystem{}, systems...), "", slices.Sorted(maps.Keys(winKeyboards)), app.planZones(), d.forWeb(), map[string]machine{}}
+	}{append([]planSystem{}, systems...), "", app.planZones(), d.forWeb(), map[string]machine{}}
 	if out.Last, err = getSetting(app.db, "installed_last"); err != nil {
 		internal(w, err)
 		return

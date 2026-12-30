@@ -10,6 +10,13 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - **Select** in the list of machines installs several at once, each with a name and a disk of its own. The list shows how far each is.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
 - Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
+- Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
+- Windows Unattended works with your own ISO, too: Windows 10, 11 or Server, with the editions that are in it.
+- Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
+- Images, Windows: the editor for your own answer file has colours, and Ctrl+S saves. Links lead to unattend.tools
+  and schneegans.de, which make such files.
+- The editors open with their colours at once, also on a slow line.
+- By adding a Windows you accept Microsoft's licence terms. Windows Unattended may accept them in the setup for you.
 - Windows installs on VirtIO disks and network cards, as in Proxmox, with nothing to add. The drivers come from the Microsoft
   Update Catalog, together with Windows.
 - Windows drivers: of several for one card, each Windows gets the one made for it. Windows 10 and other older ones keep the drivers

@@ -426,8 +426,8 @@ const routes = {
 		s.machine(mac).wakeUp();
 	},
 	'GET /api/install/plans': (s) => ({
-		systems: s.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: y.name })),
-		last: '', keymaps: s.keymaps, zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
+		systems: s.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: y.name, keymaps: s.keymaps })),
+		last: '', zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
 		machines: Object.fromEntries(s.machines.map((m) => [m.mac, { at: ago(1440), disks: m.planDisks().map((d) => ({ key: d.serial, text: `${Math.round(d.size / 1e9)} GB ${d.model.replace(/ sata$/, '')} ${d.serial}`, has: d.has })) }]))
 	}),
 	'POST /api/install/plans': (s, p, { confirm, next, image, machines, user, timezone, keymap, scripts }) => {

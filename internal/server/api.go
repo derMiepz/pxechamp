@@ -296,10 +296,12 @@ type entryJSON struct {
 	DownloadSize int64          `json:"download_size,omitempty"` // bytes of a big download, about
 	Note         string         `json:"note,omitempty"`          // to know before turning it on
 	Login        string         `json:"login,omitempty"`
-	Problem      string         `json:"problem,omitempty"` // on and downloaded, but not in the menu
-	Warning      string         `json:"warning,omitempty"` // in the menu, but not right for every machine
-	SecureBoot   bool           `json:"secure_boot"`       // starts with Secure Boot on
-	Screen       string         `json:"screen"`            // yes, graphical or no: the web UI can show its screen
+	Languages    []string       `json:"languages,omitempty"` // to pick one of
+	Language     string         `json:"language,omitempty"`  // the picked one
+	Problem      string         `json:"problem,omitempty"`   // on and downloaded, but not in the menu
+	Warning      string         `json:"warning,omitempty"`   // in the menu, but not right for every machine
+	SecureBoot   bool           `json:"secure_boot"`         // starts with Secure Boot on
+	Screen       string         `json:"screen"`              // yes, graphical or no: the web UI can show its screen
 }
 
 type systemJSON struct {
@@ -349,6 +351,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
+		j.Languages, j.Language = e.Languages, states[e.ID].language(e)
 		if !st.Enabled && e.system == nil && installed(app.about.Data, e.files()) != "" { // another image has loaded them
 			j.DownloadSize = 0
 		}
@@ -513,9 +516,25 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 		Picked  []string `json:"picked"` // the systems to download, all of them
 		Add     string   `json:"add"`    // or one more, or one less: two clicks at once lose none
 		Remove  string   `json:"remove"`
+
+		Language string `json:"language"` // of a Windows
 	}
 	if e == nil || !readJSON(w, r, &req) {
 		return
+	}
+	if req.Language != "" {
+		if !slices.Contains(e.Languages, req.Language) {
+			problem(w, http.StatusBadRequest, e.Name+" is not there in the language "+req.Language)
+			return
+		}
+		states, err := loadStates(app.db)
+		if err == nil && states[e.ID].language(e) != req.Language {
+			err = app.upd.speak(e, req.Language)
+		}
+		if err != nil {
+			internal(w, err)
+			return
+		}
 	}
 	if req.Args != nil {
 		if !e.takesArgs() {
@@ -604,6 +623,7 @@ type settings struct {
 	KeepLogs    int    `json:"keep_logs"`         // days, 0 = for ever (logs.go)
 	Machines    bool   `json:"automatic_scan"`    // also while nobody has Add machine open (find.go)
 	ScanEvery   int    `json:"scan_every"`        // seconds
+	NoTPM       bool   `json:"windows_no_tpm"`    // Windows 11 leaves out checks of the PC (windowsFS)
 	ZeroTouch   bool   `json:"zero_touch"`        // machines may be installed with nobody there (zerotouch.go)
 }
 
@@ -619,11 +639,14 @@ func loadSettings(db *sql.DB) (settings, error) {
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
 	machines, every := automaticScan(db)
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), zeroTouch(db)}, errors.Join(err, err2, err3)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), noTPM(db), zeroTouch(db)}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
 func secureBoot(db *sql.DB) bool { return settingOr(db, "secure_boot", "true") == "true" }
+
+// noTPM is the setting Windows 11 on a PC without TPM 2.0, off until somebody turns it on.
+func noTPM(db *sql.DB) bool { return settingOr(db, "windows_no_tpm", "false") == "true" }
 
 // uefiFile is the boot file of UEFI machines.
 func uefiFile(db *sql.DB) string {
@@ -639,7 +662,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, ZeroTouch: old.ZeroTouch}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, NoTPM: old.NoTPM, ZeroTouch: old.ZeroTouch}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -677,7 +700,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
 		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs),
-		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "zero_touch": strconv.FormatBool(s.ZeroTouch)} {
+		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "windows_no_tpm": strconv.FormatBool(s.NoTPM), "zero_touch": strconv.FormatBool(s.ZeroTouch)} {
 		if err = setSetting(app.db, k, v); err != nil {
 			break
 		}

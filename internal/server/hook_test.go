@@ -181,6 +181,27 @@ func TestResolveEntries(t *testing.T) {
 	}
 }
 
+// Another language is a version of its own, so that changing it downloads.
+func TestResolveLanguage(t *testing.T) {
+	withTransport(t, upstream{})
+	entries, _ := loadEntries("")
+	for id, want := range map[string]string{
+		"windows-10-pro": "19045.3803-ja-jp http://dl.delivery.mp.microsoft.com/filestreamingservice/files/",
+		server2025:       "26100.32230-de-de https://",
+	} {
+		sel, _ := selectEntries(entries, []string{id})
+		e := *sel[0]
+		_, e.language, _ = strings.Cut(strings.Fields(want)[0], "-")
+		r, err := resolve(context.Background(), &e, func(string) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f := r.Files[0]; !strings.HasPrefix(r.Version+" "+f.URL, want) || !strings.Contains(strings.ToLower(f.URL), "_"+e.language+".") || id == "windows-10-pro" && len(f.SHA1) != 40 {
+			t.Errorf("%s: %s %+v", id, r.Version, f)
+		}
+	}
+}
+
 // Without a system there are only the kernel and its drivers, for entries/hwinfo.
 func TestResolveQuickInstallNoSystem(t *testing.T) {
 	withTransport(t, upstream{})

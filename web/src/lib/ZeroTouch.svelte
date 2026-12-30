@@ -29,11 +29,13 @@
 	const windows = $derived(system?.windows);
 	const own = $derived(!!system?.disk); // an answer file: it has all the answers
 	const scripts = $derived((!windows && offer?.defaults.scripts) || []);
-	const keymaps = $derived(keymapItems(offer?.keymaps));
+	const keymaps = $derived(keymapItems(system?.keymaps));
 	const shared = $derived(Object.entries(errors).filter(([f]) => !f.includes(' ') && !['user', 'timezone', 'keymap'].includes(f)));
 
-	// the defaults follow the system until somebody picks another keyboard or zone. windows.keymap: that of its language
-	const keymap = $derived(form?.keymap || (windows ? offer.defaults.windows?.keymap || windows.keymap : offer?.defaults.keymap) || guessKeymap(offer?.keymaps));
+	// the defaults follow the system until somebody picks another zone, or a keyboard that the system has. windows.keymap: that of its language
+	const keymap = $derived(
+		[form?.keymap, ...(windows ? [offer.defaults.windows?.keymap, windows.keymap] : [offer?.defaults.keymap])].find((k) => system?.keymaps.includes(k)) ?? guessKeymap(system?.keymaps)
+	);
 	const timezone = $derived.by(() => {
 		const saved = windows ? offer.defaults.windows?.timezone : offer?.defaults.timezone;
 		return form?.timezone || (offer?.zones.includes(saved) ? saved : browserZone(offer?.zones ?? []));

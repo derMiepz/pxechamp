@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -232,6 +233,24 @@ func TestZeroTouchDefaults(t *testing.T) {
 	}
 }
 
+// A Windows has more keyboards than the small Linux of Quick install, which would refuse them at the machine.
+func TestPlanKeymaps(t *testing.T) {
+	pack, err := os.ReadFile("installer/pack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, list, _ := strings.Cut(string(pack), "\nfor k in ")
+	list, _, _ = strings.Cut(list, ";")
+	if got := slices.Sorted(slices.Values(strings.Fields(list))); !slices.Equal(got, linuxKeymaps) {
+		t.Errorf("the small Linux has %s", got)
+	}
+	ts, c := newPlanApp(t)
+	ts.want(t, c, "POST", planPath, strings.Replace(planBody(true, [3]string{mac1, "box", disk1}), `"keymap":"de"`, `"keymap":"ru"`, 1), 422, `"field":"keymap"`)
+	if _, s := ts.call(t, c, "GET", planPath, ""); !strings.Contains(s, `"keymaps":["be",`) || strings.Contains(s, `"ru"`) {
+		t.Errorf("not the keyboards of the small Linux: %s", s)
+	}
+}
+
 func TestZeroTouchRefused(t *testing.T) {
 	ts, c := newPlanApp(t)
 	good := planBody(true, [3]string{mac1, "box", disk1})
@@ -435,7 +454,7 @@ func TestZeroTouchWindows(t *testing.T) {
 	ts, _ := withWindows(t, true)
 	sources := filepath.Join(ts.app.about.Data, "entries", server2025, "26100.1/sources")
 	os.Remove(filepath.Join(sources, "install.esd"))
-	os.WriteFile(filepath.Join(sources, "install.wim"), []byte(fakeWIM(winImage{"</NAME><WINDOWS><LANGUAGES><DEFAULT>it-IT</DEFAULT></LANGUAGES></WINDOWS><NAME>SERVERSTANDARD", "Server", 9, 26100, "Windows Server 2025 Standard"})), 0o644)
+	os.WriteFile(filepath.Join(sources, "install.wim"), []byte(fakeWIM(winImage{"SERVERSTANDARD", "Server|it-IT", 9, 26100, "Windows Server 2025 Standard"})), 0o644)
 	ts.app.syncShare()
 	c := ts.loggedIn(t)
 	ts.setZeroTouch(t, c, true)

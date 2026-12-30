@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -18,9 +19,13 @@ import (
 // scan, a Linux, tells the disks, so this shows how Windows calls the same ones. Nobody presses a key at the machine.
 // eui64: the NVMe disk has an identifier, as most real ones, which Windows tells instead of the serial number. This one
 // ends when Windows writes to the disk.
+// server: Windows Server 2025 on a VirtIO disk, as Proxmox makes them, but with serial numbers.
 func TestZeroTouchWindows(t *testing.T) {
 	t.Run("serial", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "") })
 	t.Run("eui64", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "0x0025385b01b41c2d") })
+	t.Run("server", func(t *testing.T) {
+		zeroTouchWindows(t, server2025, "Windows Server 2025 Standard[^\"]*Desktop Experience[^\"]*", "Administrator", "")
+	})
 }
 
 func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string) {
@@ -31,8 +36,13 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string) {
 	if eui64 != "" {
 		hw = append(hw[:len(hw)-1], "nvme,serial=pxechamp,id=nvme", "-device", "nvme-ns,drive=d0,bus=nvme,bootindex=2,eui64="+eui64)
 	}
-	hw = append(hw, "-drive", "if=none,id=data,format=raw,file="+data, "-device", "ide-hd,drive=data,bus=ide.0,serial=E2EKEEP1")
-	vm, ip := n.clientHW(t, true, 4096, "e1000e", hw...)
+	other := "ide-hd,drive=data,bus=ide.0,serial=E2EKEEP1"
+	if windows == server2025 {
+		hw = n.virtio(t, hw, "virtio-scsi-pci,id=scsi -device scsi-hd,drive=d0,bus=scsi.0,scsi-id=1,serial=pxechamp,bootindex=2")
+		other = "scsi-hd,drive=data,bus=scsi.0,scsi-id=0,serial=E2EKEEP1"
+	}
+	hw = append(hw, "-drive", "if=none,id=data,format=raw,file="+data, "-device", other)
+	vm, ip := n.clientHW(t, true, 4096, cmp.Or(n.windowsNIC, "e1000e"), hw...)
 	mac, menu := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load()), fetched(ip, "/client/next", "200")
 	defer func() {
 		if t.Failed() {
