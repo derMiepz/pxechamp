@@ -8,6 +8,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   beforehand and see which disk gets erased. It counts for 24 hours and for one start.
 - **Select** in the list of machines installs several at once, each with a name and a disk of its own. The list shows how far each is.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
+- Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

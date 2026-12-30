@@ -27,7 +27,7 @@ const unattended = "unattended"
 
 const (
 	winKept   = time.Hour        // after the last word of Setup, which says how far it is every 3 seconds
-	winStarts = 45 * time.Minute // from a restart until the new Windows says that it is there, mostly 10
+	winStarts = 90 * time.Minute // from a restart until the new Windows says that it is there, mostly 10. 47 on a busy host
 )
 
 // winInstall is what the answer file needs of the medium and the machine.
