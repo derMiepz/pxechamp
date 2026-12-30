@@ -206,7 +206,7 @@ func (info *isoInfo) starts() bool {
 const (
 	noNetwork = "Can't start over the network: "
 	noLinux   = noNetwork + "there is no Linux in its boot menu."
-	noARM     = "Can't start: this ISO is for ARM computers, PXEChamp starts only PCs. Take the one for x86-64 (amd64)."
+	noARM     = "ARM is currently not supported. Take the x86-64 (amd64) ISO."
 	gb        = 1 << 30
 )
 

@@ -4,8 +4,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
-- An ISO for ARM computers: the page says so, and which one to take instead. Fedora Workstation for ARM was offered as if it could
-  start.
+- An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.
 - CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
 - The container has a title, a description and a licence as labels.
 - Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.

@@ -34,7 +34,7 @@
 			const stop = () => run(() => api.del(`/isos/${encodeURIComponent(i.file)}`));
 			if (i.state === 'failed') return { ...e, reason: i.text, action: { label: 'Delete', run: stop } };
 			const ask = { label: 'Delete', run: () => ((iso = i), (removing = true)) };
-			if (i.state === 'problem') return { ...e, reason: `${i.text}${same && !same.enabled ? ` Take ${same.name} from Add image.` : ''} · ${bytes(i.size)}`, action: ask };
+			if (i.state === 'problem') return { ...e, reason: `${i.text}${same && !same.enabled && !i.text.startsWith('ARM') ? ` Take ${same.name} from Add image.` : ''} · ${bytes(i.size)}`, action: ask };
 			const phase = { loading: 'downloading', copying: 'copying', checking: 'resolving' }[i.state];
 			return { ...e, status: 'updating', progress: { phase, done: i.size, total: i.state === 'checking' ? 0 : i.total }, action: i.state === 'loading' ? { label: 'Cancel', run: stop } : ask };
 		})
