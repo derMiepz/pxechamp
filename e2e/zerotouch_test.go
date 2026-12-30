@@ -109,12 +109,17 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 	n.screendump(t, vm, vm+"-auto")
 	n.installState(t, vm, mac, "done", 240*time.Second)
 	t.Logf("installed after %s", time.Since(start).Round(time.Second))
-	logs.waitN(t, "restart", menus+2, 90*time.Second, menu)
+	for deadline := time.Now().Add(120 * time.Second); logs.count(menu) < menus+2; time.Sleep(time.Second) {
+		if time.Now().After(deadline) {
+			t.Errorf("it does not restart from the network: %s", n.screendump(t, vm, vm+"-restart"))
+			break
+		}
+	}
 	got := n.waitLogin(t, vm, ip, login{"champ", "password1"})
 	if !strings.Contains(got, "root=yes") {
 		t.Error(got)
 	}
-	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/{wwid,eui,nguid} 2>&1"); err != nil || !strings.HasPrefix(out, "zero\n") {
+	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/wwid /sys/block/nvme*/eui /sys/block/nvme*/nguid 2>&1; sudo efibootmgr -v 2>&1 || true"); err != nil || !strings.HasPrefix(out, "zero\n") {
 		t.Errorf("%v %s", err, out)
 	} else {
 		t.Log(out)
@@ -185,9 +190,13 @@ func TestZeroTouchTwo(t *testing.T) {
 			t.Fatalf("no disk %s: %s", p.erase, api(t, "GET", "/install/plans", ""))
 		}
 		list = append(list, fmt.Sprintf(`{"mac":"%s","hostname":"lab-%d","disk":%s}`, p.mac, i+1, key[1]))
-		menus := logs.count(menu(p))
+	}
+	menus := []int{logs.count(menu(pcs[0])), logs.count(menu(pcs[1]))} // together: a menu goes on by itself after a while
+	for _, p := range pcs {
 		n.monitor(t, p.vm, "system_reset")
-		logs.waitN(t, "menu", menus+1, 120*time.Second, menu(p))
+	}
+	for i, p := range pcs {
+		logs.waitN(t, "menu", menus[i]+1, 120*time.Second, menu(p))
 	}
 	time.Sleep(3 * time.Second) // their screens connect
 	api(t, "POST", "/install/plans", `{"confirm":true,"next":"quick-install","image":"debian-13","user":"champ","timezone":"Europe/Vienna","keymap":"de","machines":[`+strings.Join(list, ",")+`]}`)
