@@ -29,6 +29,9 @@ func TestWindowsUnattended(t *testing.T) {
 		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, virtioSCSI},
 		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, virtioBlk},
 		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, virtioSCSI},
+		{"win11-proxmox", win11, "Windows 11 Pro", "champ", true, false, "proxmox"},
+		{"server-proxmox", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "proxmox"},
+		{"win10-proxmox", win10, "Windows 10 Pro", "champ", false, false, "proxmox"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			n, logs := newWindows(t, c.version)
@@ -38,12 +41,14 @@ func TestWindowsUnattended(t *testing.T) {
 				}
 			}
 			hardware, disk := n.sataDisk, "disk.img"
-			if c.version == win11 {
+			if c.virtio == "proxmox" {
+				hardware = func(t *testing.T) []string { return n.proxmox(t, c.uefi, false) }
+			} else if c.version == win11 {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
 			id, _, _ := strings.Cut(c.version, "/")
 			args := hardware(t)
-			if c.virtio != "" {
+			if c.virtio != "" && c.virtio != "proxmox" {
 				args = n.virtio(t, args, c.virtio)
 			}
 			vm, ip := n.clientHW(t, c.uefi, 4096, cmp.Or(n.windowsNIC, "e1000e"), append([]string{"-cpu", "host", "-smp", "4"}, args...)...)
