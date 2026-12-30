@@ -10,6 +10,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - **Select** in the list of machines installs several at once, each with a name and a disk of its own. The list shows how far each is.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
 - Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
+- An ISO that is broken, or made to do harm, can no longer take gigabytes of memory while PXEChamp looks into it.
+- The installers of Debian and Kali no longer hang at "Checking the Debian archive mirror" when the network announces IPv6 that does
+  not work.
 - Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
 - Windows Unattended works with your own ISO, too: Windows 10, 11 or Server, with the editions that are in it.
 - Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
