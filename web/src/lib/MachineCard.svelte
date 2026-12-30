@@ -164,7 +164,7 @@
 				class={['scroll-mt-4', (room || tab !== 'install') && 'pb-(--card-spacing)!', room && 'side:gap-1! phone:gap-1 h-full gap-3 overflow-visible rounded-none bg-transparent p-0! ring-0']}
 			>
 				<Card.Header class={['side:gap-x-3 flex flex-wrap items-center gap-x-1 gap-y-2 md:gap-x-3', room && 'side:pr-10 px-0 md:pr-10']}>
-					<Tabs.List class={['order-1 shrink-0', !flat && 'phone:h-11!']} aria-label="What the machine does">
+					<Tabs.List class={['order-1 shrink-0 cursor-default', !flat && 'phone:h-11!']} aria-label="What the machine does">
 						{@render trigger('screen', 'Screen', !there && !seen)}
 						{@render trigger('console', 'Console', !shell)}
 						{#if !noQuick(c)}{@render trigger('install', name || 'Quick install', !ready)}{/if}

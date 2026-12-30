@@ -186,7 +186,7 @@
 				<!-- not known yet: only its room -->
 				<Fold title="Log" description={!log ? '\u00a0' : logShown ? count(log.length, 'line') : 'No logs'} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
 					<!-- a click on the selected one would clear it -->
-					<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="pt-1 pb-3" bind:value={() => logShown, (v) => v && pickLog(v)}>
+					<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="cursor-default pt-1 pb-3" bind:value={() => logShown, (v) => v && pickLog(v)}>
 						{#each logs as { id, label, there, none } (id)}
 							<ToggleGroup.Item value={id} class="phone:h-11 px-3 text-xs disabled:pointer-events-auto disabled:hover:bg-transparent" disabled={!there} title={there ? undefined : none}>{label}</ToggleGroup.Item>
 						{/each}
@@ -197,8 +197,6 @@
 						<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
 					{:else if logShown}
 						<LogLines lines={log} />
-					{:else if log}
-						<p class="text-muted-foreground pb-2.5 text-sm">No logs</p>
 					{/if}
 				</Fold>
 			</div>
