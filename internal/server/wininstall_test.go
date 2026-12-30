@@ -145,10 +145,13 @@ func TestUnattended(t *testing.T) {
 
 // Two Windows that are added at the same moment: both yes stay.
 func TestAcceptTwo(t *testing.T) {
+	ts := newTestApp(t)
+	entries := []*Entry{{ID: "a", Terms: true}, {ID: "b", Terms: true}}
 	for range 30 {
-		ts := newTestApp(t)
+		if err := setSetting(ts.app.db, "terms", ""); err != nil {
+			t.Fatal(err)
+		}
 		var wg sync.WaitGroup
-		entries := []*Entry{{ID: "a", Terms: true}, {ID: "b", Terms: true}}
 		for _, e := range entries {
 			wg.Go(func() { accept(ts.app.db, e) })
 		}
