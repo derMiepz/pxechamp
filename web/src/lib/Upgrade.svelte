@@ -8,6 +8,7 @@
 	import { clientName, LATE } from '#lib/format.js';
 	import { data, run } from '#lib/store.svelte.js';
 	import { upgrade } from '#lib/upgrade.js';
+	import { progressText } from '#lib/image.js';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import UpgradeIcon from '@lucide/svelte/icons/circle-arrow-up';
 
@@ -19,7 +20,7 @@
 	const needs = (c) =>
 		(c.install && !['done', 'failed'].includes(c.install.state)) ||
 		c.last?.result === 'loading' ||
-		(!c.off && c.awaits && (c.awaits.windows ? since(c.last?.at, 60 * 60_000) : !c.awaits.seen && since(c.awaits.since, LATE)));
+		(c.awaits && (c.awaits.windows ? since(c.last?.at, 60 * 60_000) && (c.awaits.setup || since(c.awaits.since, LATE)) : !c.awaits.seen && since(c.awaits.since, LATE)));
 	let names = $state([]);
 	let asking = $state(false);
 	let starting = $state(false);
@@ -57,7 +58,7 @@
 						<p class="text-muted-foreground">Add your own options to the last command. With Compose: <code class="font-mono text-xs">docker compose pull && docker compose up -d</code></p>
 					{/if}
 				{:else if u.busy}
-					<p class="text-muted-foreground" role="status">Downloading. Then PXEChamp restarts, and this page comes back by itself.</p>
+					<p class="text-muted-foreground" role="status"><span class="tabular-nums">{progressText({ id: 'pxechamp', status: 'updating', progress: u.progress ?? { phase: 'downloading' } })}</span><br />Then PXEChamp restarts, and this page comes back by itself.</p>
 				{:else}
 					<p class="text-destructive break-words whitespace-pre-line" role="alert">The upgrade failed, you still have {version}: {u.error}</p>
 				{/if}

@@ -4,6 +4,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { api, auth } from '#lib/api.js';
 import { installName } from '#lib/format.js';
+import { measure } from '#lib/speed.svelte.js';
 import { arrived } from '#lib/upgrade.js';
 
 export const data = $state({
@@ -14,12 +15,13 @@ export const data = $state({
 	clients: [], // the machines, from /v1/machines
 	entries: [], // the entries with their state, status and progress
 	isos: [], // the files in DATA/custom/isos: file, id (of the entry), name, size, total, state (loading, failed, copying, checking, ok, problem), text, same
-	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot, keep_logs
+	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot, keep_logs, automatic_scan, scan_every
 	upgrade: null, // a newer release of PXEChamp: version, url, by, command, busy, error
 	secureBootKey: '', // the fingerprint of our key, '' = Secure Boot is off
 	splash: [], // the splash pictures
 	plugins: [], // the images of your own that have a fault: id, problem
-	loaded: false
+	loaded: false,
+	adding: null // the image whose dialog asks for its language, before it is added
 });
 
 export const needsSetup = () => !!data.auth?.setup;
@@ -43,7 +45,7 @@ function tellInstalled(c) {
 	if (['keyboard', 'answered', 'started', 'loading', 'writing', 'finishing'].includes(install?.state)) return installing.add(mac);
 	const path = `/clients/${mac}`;
 	if (!installing.delete(mac) || page.url.pathname === path) return; // its own page shows the end
-	const action = { label: 'Open', onClick: () => goto(path) };
+	const action = { label: 'Open', onClick: () => goto(`${path}?tab=install`) };
 	if (install?.state === 'done') toast.success(`${name || install.hostname} is installed`, { description: install.system, action });
 	else if (install?.state === 'failed')
 		toast.error(`${name || install.hostname}: ${installName(c)} failed`, { description: install.text?.split('\n')[0], action, duration: Infinity, closeButton: true });
@@ -175,6 +177,8 @@ function listen() {
 	for (const kind of ['open', 'ping', 'progress', 'images', 'machine', 'run']) events.addEventListener(kind, () => restart());
 	events.addEventListener('progress', (ev) => {
 		const p = JSON.parse(ev.data);
+		measure(p.id, p.done, `${p.phase} ${p.file ?? ''}`);
+		if (p.id === 'pxechamp' && data.upgrade) data.upgrade.progress = p; // its own upgrade
 		for (const e of data.entries) if (e.enabled && e.files === p.id) Object.assign(e, { status: 'updating', progress: p });
 		for (const i of data.isos) if (i.state === 'loading' && i.id === p.id) Object.assign(i, { size: p.done, total: p.total });
 	});
@@ -198,8 +202,9 @@ function listen() {
 	});
 }
 
-// puts an image into the boot menu; at once here, the reload brings the rest
-export function addImage(e) {
+// puts an image into the boot menu; at once here, the reload brings the rest. One with a choice asks first (AddWindows.svelte)
+export function addImage(e, answers) {
+	if (!answers && e.languages) return void (data.adding = e);
 	Object.assign(e, { enabled: true, status: e.downloads ? 'queued' : 'ok' });
-	run(() => api.put(`/entries/${e.id}`, { enabled: true }), `${e.name} added`);
+	run(() => api.put(`/entries/${e.id}`, { enabled: true, ...answers }), `${e.name} added`);
 }

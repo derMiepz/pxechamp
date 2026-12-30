@@ -44,7 +44,7 @@ func TestPlugins(t *testing.T) {
 	_, body := ts.call(t, c, "GET", "/api/v1/images", "")
 	json.Unmarshal([]byte(body), &list)
 	for _, e := range list.Images {
-		if own := slices.Contains([]string{"mine", "tinycore", "talos", "winpe"}, e.ID); own != (e.Own == "plugin") {
+		if own := slices.Contains([]string{"mine", "tinycore", "talos"}, e.ID); own != (e.Own == "plugin") {
 			t.Errorf("%s: own %q", e.ID, e.Own)
 		}
 	}
@@ -115,10 +115,10 @@ func TestPluginFaults(t *testing.T) {
 		{"js", map[string]string{"entry.yaml": boot, "resolve.js": "\nfunction resolve( {\n"}, "resolve.js:"},
 		{"always", map[string]string{"entry.yaml": boot + "always: true\n", "resolve.js": js}, "only for built-in images"},
 		{"uses", map[string]string{"entry.yaml": boot + "uses: no-yaml\n"}, "uses no-yaml, which is no built-in image"},
-		{"debian-trixie", map[string]string{"entry.yaml": boot, "resolve.js": js}, "a built-in image has this ID"},
+		{"debian-trixie", map[string]string{"entry.yaml": boot, "resolve.js": js}, `"debian-trixie" is already a built-in image. Give your folder another name.`},
 		{"Big", map[string]string{"entry.yaml": boot, "k": ""}, "only small letters"},
-		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "PXEChamp uses this ID itself"},
-		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "PXEChamp uses this ID itself"},
+		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
+		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
 		{"good", map[string]string{"entry.yaml": boot, "k": ""}, ""},
 	} {
 		writePlugin(t, data, c.id, c.files)
@@ -148,6 +148,61 @@ func TestPluginFaults(t *testing.T) {
 	p.scan()
 	if ts.app.upd.entry("debian-trixie") == nil {
 		t.Error("the built-in image went with the plugin")
+	}
+}
+
+// A folder x.example is no plugin until somebody renames it. The folder winpe of 0.1.0-beta.2 stays as it is.
+func TestExampleFolder(t *testing.T) {
+	ts := newTestApp(t)
+	data, p, c := ts.app.about.Data, ts.app.plugins, ts.loggedIn(t)
+	dir := filepath.Join(p.dir, "winpe")
+	writePlugin(t, data, "my.example", map[string]string{"entry.yaml": "broken: ["})
+	p.scan()
+	if _, body := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Contains(body, "winpe") || !strings.Contains(body, `"plugins":[]`) {
+		t.Errorf("an example is in the web UI: %s", body)
+	}
+	if own, faults, err := loadPlugins(data, nil); len(own) != 2 || len(faults) != 0 || err != nil {
+		t.Errorf("check: %v %v %v", own, faults, err)
+	}
+	writePlugin(t, data, "winpe.example", map[string]string{"boot.wim": "wim"})
+	if err := os.Rename(dir+example, dir); err != nil {
+		t.Fatal(err)
+	}
+	p = newPlugins(data, ts.app.upd, nil) // it does not come back
+	if e := ts.app.upd.entry("winpe"); e == nil || e.warning != "" || len(p.faults()) != 0 || isDir(dir+example) {
+		t.Errorf("renamed: %+v, faults %v", e, p.faults())
+	}
+
+	setSetting(ts.app.db, "examples", "talos tinycore winpe") // of 0.1.0-beta.2
+	os.Remove(filepath.Join(dir, "boot.wim"))
+	newPlugins(data, ts.app.upd, nil)
+	if e := ts.app.upd.entry("winpe"); e == nil || !strings.Contains(e.warning, `"boot.wim"`) || isDir(dir+example) {
+		t.Errorf("of beta.2, without boot.wim: %+v", e)
+	}
+	os.RemoveAll(dir)
+	newPlugins(data, ts.app.upd, nil)
+	if isDir(dir) || isDir(dir+example) {
+		t.Error("deleted, it came back")
+	}
+}
+
+// A script that starts a file that is nowhere stays in the menu, as in 0.1.0-beta.2: it may have another way.
+func TestPluginWarns(t *testing.T) {
+	ts := newTestApp(t)
+	data, p, c := ts.app.about.Data, ts.app.plugins, ts.loggedIn(t)
+	const warning = `entry.yaml:2: script has the file \"a.efi\", which is not beside entry.yaml, and no resolve.js downloads it`
+	writePlugin(t, data, "mine", map[string]string{"entry.yaml": "name: X\nscript: |\n  # chain {{.URL}}/old.efi\n  initrd {{.URL}}/extra x ||\n  chain {{.URL}}/a.efi || goto failed\n"})
+	p.scan()
+	ts.want(t, c, "PUT", "/api/entries/mine", `{"enabled":true}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"warning":"`+warning+`"`)
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"plugins":[]`)
+	if !strings.Contains(ts.menu(t), "item mine X\n") {
+		t.Error("not in the menu")
+	}
+	writePlugin(t, data, "mine", map[string]string{"a.efi": "efi"})
+	p.scan()
+	if e := ts.app.upd.entry("mine"); e == nil || e.warning != "" {
+		t.Errorf("with the file: %+v", e)
 	}
 }
 
@@ -202,34 +257,34 @@ func TestExamplePlugins(t *testing.T) {
 		}
 	}
 	remove("talos")
-	known("deleted", "tinycore", "winpe")
+	known("deleted", "tinycore")
 	forget := func() { ts.app.db.Exec("DELETE FROM settings WHERE key = 'examples'") }
 	forget()
-	known("from 0.1.0-beta.1", "talos", "tinycore", "winpe")
+	known("from 0.1.0-beta.1", "talos", "tinycore")
 	remove("talos")
-	remove("winpe")
+	remove("winpe.example")
 	remove("tinycore")
 	known("all deleted")
 	forget()
 	known("from 0.1.0-beta.1, deleted there")
 	writePlugin(t, data, "talos", map[string]string{"entry.yaml": ownYAML, "vmlinuz": "", "sub/initrd": ""})
 	os.CopyFS(filepath.Join(pluginDir(data), "tinycore"), os.DirFS("plugins/tinycore"))
-	known("one of their own with that name", "talos", "tinycore", "winpe")
+	known("one of their own with that name", "talos", "tinycore")
 	if b, _ := os.ReadFile(filepath.Join(pluginDir(data), "talos/entry.yaml")); string(b) != ownYAML {
 		t.Error("the folder of the user is another one now")
 	}
 }
 
-// The Windows PE that is built anew again and again: the resolve.js of the guide beside the entry.yaml of the example.
+// The Windows PE that is built anew again and again: the resolve.js.example of the example.
 // A machine that is loading the old boot.wim gets all of it.
 func TestOwnWinPE(t *testing.T) {
 	ts := newTestApp(t)
 	c, data, up := ts.loggedIn(t), ts.app.about.Data, newTestUpstream(t)
-	page, _ := os.ReadFile("guide/custom.md")
-	_, js, ok := strings.Cut(string(page), "```js\n")
-	js, _, ok2 := strings.Cut(js, "```")
-	if !ok || !ok2 || !strings.Contains(js, "https://files.example.org/winpe/") {
-		t.Fatal("no resolve.js in the guide")
+	os.Rename(filepath.Join(pluginDir(data), "winpe.example"), filepath.Join(pluginDir(data), "winpe"))
+	b, err := os.ReadFile(filepath.Join(pluginDir(data), "winpe/resolve.js.example"))
+	js := string(b)
+	if err != nil || !strings.Contains(js, "https://files.example.org/winpe/") {
+		t.Fatal(err, js)
 	}
 	writePlugin(t, data, "winpe", map[string]string{"resolve.js": strings.Replace(js, "https://files.example.org/winpe/", up.URL+"/", 1)})
 	ts.app.plugins.scan()
@@ -346,9 +401,9 @@ func TestSkill(t *testing.T) {
 		}
 		return names
 	}
-	same("entry.yaml", section("\n## entry.yaml\n", "\n## "), `[a-z_]+`, tagged(Entry{}, "yaml", "always", "custom_files"))
+	same("entry.yaml", section("\n## entry.yaml\n", "\n## "), `[a-z_]+`, tagged(Entry{}, "yaml", "always", "custom_files", "languages"))
 	js := section("\n## resolve.js\n", "\n| function |")
-	same("resolve()", js, `[A-Za-z0-9]+`, tagged(Resolved{}, "json"))
+	same("resolve()", js, `[A-Za-z0-9]+`, tagged(Resolved{}, "json", "sha1"))
 	functions := []string{"log"}
 	for o, fns := range (hostAPI{}).objects() {
 		for f := range fns {
@@ -371,7 +426,7 @@ func TestSkill(t *testing.T) {
 		if strings.Contains(b[1], "extract:") {
 			writePlugin(t, data, id, map[string]string{"resolve.js": "function resolve() {}"})
 		}
-		writePlugin(t, data, id, map[string]string{"entry.yaml": b[1], "vmlinuz": "", "vmlinuz64": "", "initrd.img": "", "corepure64.gz": ""})
+		writePlugin(t, data, id, map[string]string{"entry.yaml": b[1], "vmlinuz": "", "vmlinuz64": "", "initrd.img": "", "corepure64.gz": "", "boot.wim": ""})
 		if _, err := loadPlugin(pluginDir(data), id, nil); err != nil {
 			t.Errorf("example %d: %v", i, err)
 		}
