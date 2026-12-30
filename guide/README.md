@@ -16,10 +16,11 @@
 - [serve](serve.md): serve the machines and the web UI
 - [stop](stop.md): stop the server
 - [update](update.md): update images once
-- [check](check.md): look for new versions
+- [check](check.md): look for new versions, and for faults in image plugins
 - [skill](skill.md): let an AI agent write an image
 - [passwd](passwd.md): set the admin password
 - [self-upgrade](self-upgrade.md): get the newest release of PXEChamp
+- [completion](completion.md): complete commands and images with Tab
 - [version](version.md): show the version
 - [help](help.md): show the commands, or this guide
 

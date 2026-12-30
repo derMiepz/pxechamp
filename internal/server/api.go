@@ -355,7 +355,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 			j.Problem = err.Error()
 		}
 		if e.plugin {
-			j.Own = "plugin"
+			j.Own, j.Warning = "plugin", e.warning
 		}
 		if e.iso != nil {
 			j.Own = "iso"

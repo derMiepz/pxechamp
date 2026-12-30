@@ -4,6 +4,14 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- `pxechamp completion --install` completes commands, options and images with Tab in bash, zsh and fish.
+- `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
+- Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR`.
+- `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
+- "Your folder has the name of a built-in image" says so in plain words.
+- The example for a Windows PE is the folder `winpe.example` now, and no image until you rename it to `winpe`. In it is a
+  `resolve.js.example`, for a `boot.wim` on your own web server. If you have a folder `winpe` already, it stays as it is.
+- `pxechamp check` and the web UI warn when a script starts a file that is not there.
 - **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
   has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. PXEChamp looks for them every 10
   minutes, and every 30 seconds while the dialog is open. **Automatic scan** in the settings changes that
