@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -140,6 +141,22 @@ func TestUnattended(t *testing.T) {
 	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
+}
+
+// Two Windows that are added at the same moment: both yes stay.
+func TestAcceptTwo(t *testing.T) {
+	for range 30 {
+		ts := newTestApp(t)
+		var wg sync.WaitGroup
+		entries := []*Entry{{ID: "a", Terms: true}, {ID: "b", Terms: true}}
+		for _, e := range entries {
+			wg.Go(func() { accept(ts.app.db, e) })
+		}
+		wg.Wait()
+		if !accepted(ts.app.db, entries[0]) || !accepted(ts.app.db, entries[1]) {
+			t.Fatal("one is lost")
+		}
+	}
 }
 
 // TestWindowsLanguage: a Windows is added with a yes to its licence terms, once, and in one of its languages.
