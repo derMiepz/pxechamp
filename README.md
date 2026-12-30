@@ -1,3 +1,5 @@
+<p align="center">English · <a href="README.de.md">Deutsch</a></p>
+
 <div align="center" width="100%">
     <img src="splash/pixie.svg" width="290" alt="Pixie, a small fairy with a cat on her shoulder" />
 </div>
