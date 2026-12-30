@@ -183,7 +183,8 @@ func (c *client) gone() bool {
 // off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too. One that
 // was added counts from when it was in the network last.
 func (c *client) off(o *console, install *installNow) bool {
-	installing := install != nil && install.State != "done" && install.State != "failed"
+	installing := install != nil && install.State != "done" && install.State != "failed" &&
+		!(install.State == "starting" && time.Duration(install.Seconds)*time.Second > 2*quiet) // it never came up
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
 	if o != nil || installing || asks {
 		return false

@@ -125,6 +125,9 @@ func (cs *clients) heard(req *dhcpv4.DHCPv4) {
 
 // answers notes when a machine that was added, and has not booted from here yet, was there. The caller holds mu.
 func (cs *clients) answers(c *client, at time.Time) {
+	if at.After(c.asked) { // a search has found it since it was asked last
+		c.silent = 0
+	}
 	if c.Added && at.After(c.answered) {
 		c.answered = at
 		cs.tell(c.MAC)

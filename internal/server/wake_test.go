@@ -210,4 +210,17 @@ func TestAsk(t *testing.T) {
 	got = ""
 	ask(2)
 	off("added, gone", true)
+	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.9", at: time.Now().Add(-time.Minute)})
+	ts.want(t, c, "GET", "/api/clients/find", "", 200, "") // what the kernel knew before that
+	off("added, gone, the search has nothing new", true)
+	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.9", at: time.Now()})
+	ts.want(t, c, "POST", "/api/clients/find", "", 200, "")
+	off("added, a search has found it", false)
+
+	// Quick install that never comes up counts for an hour, but not as a machine that is on
+	for ago, want := range map[time.Duration]bool{8 * time.Minute: false, 12 * time.Minute: true} {
+		at := time.Now().Add(-ago)
+		change(func(c *client) { c.Added, c.LastSeen, c.since, c.installer = false, at.Unix(), at, at })
+		off("Quick install began to start "+ago.String()+" ago", want)
+	}
 }
