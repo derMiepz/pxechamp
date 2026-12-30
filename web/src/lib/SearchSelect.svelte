@@ -11,7 +11,8 @@
 	import { flushSync, tick, untrack } from 'svelte';
 
 	// items: [{ value, label, variant, category, tags, advanced, fixed }]; those with a variant are listed below their
-	// label as the heading. The category stands on the right, the search looks at the tags too.
+	// label as the heading; heading and row: other words for these two, only in the open list. The category stands on
+	// the right, the search looks at the tags too.
 	// The advanced ones come last, below a row that shows them; the search finds them anyway. Below the fixed ones, the
 	// first, is a line
 	// onclear: takes the choice back, a × in place of the chevrons does it. quiet: with a mouse plain text until it is
@@ -24,13 +25,14 @@
 	let open = $state(false);
 	let search = $state('');
 	const full = (i) => (i.variant ? `${i.label} · ${i.variant}` : i.label);
+	const headingOf = (i) => i.heading ?? (i.variant && i.label);
 	const query = $derived(search.trim().toLowerCase());
 	const found = $derived(items.filter((i) => matches(search, full(i), i.category, i.tags)));
 	// neighbours with the same heading in one group, everything else on its own
 	const group = (items) =>
 		items.reduce((list, i) => {
 			const last = list.at(-1)?.[0];
-			if (i.variant && last?.variant && last.label === i.label) list.at(-1).push(i);
+			if (last && headingOf(i) && headingOf(last) === headingOf(i)) list.at(-1).push(i);
 			else list.push([i]);
 			return list;
 		}, []);
@@ -104,13 +106,13 @@
 </script>
 
 {#snippet named(i)}
-	<span class="truncate">{i.label}</span>
+	<span class="truncate">{headingOf(i) || i.label}</span>
 	{#if i.category}<span class="text-muted-foreground ml-auto text-xs font-normal capitalize">{i.category}</span>{/if}
 {/snippet}
 
 {#snippet item(i)}
-	<Combobox.Item value={i.value} label={full(i)} aria-label={[full(i), i.category].filter(Boolean).join(', ')} aria-setsize={place.size} aria-posinset={place.get(i.value)} class={i.variant && 'pl-5'}>
-		{#if i.variant}<span class="truncate">{i.variant}</span>{:else}{@render named(i)}{/if}
+	<Combobox.Item value={i.value} label={full(i)} aria-label={[full(i), i.category].filter(Boolean).join(', ')} aria-setsize={place.size} aria-posinset={place.get(i.value)} class={headingOf(i) && 'pl-5'}>
+		{#if headingOf(i)}<span class="truncate">{i.row ?? i.variant}</span>{:else}{@render named(i)}{/if}
 	</Combobox.Item>
 {/snippet}
 
@@ -121,7 +123,7 @@
 		<Combobox.Item id={toggleId} value={toggleId} label="Advanced" aria-expanded={showAdvanced} class="text-muted-foreground" onpointerup={toggleAdvanced}>
 			Advanced <ChevronRightIcon class={showAdvanced ? 'rotate-90' : ''} />
 		</Combobox.Item>
-	{:else if group[0].variant}
+	{:else if headingOf(group[0])}
 		<Combobox.Group>
 			<Combobox.GroupHeading class="flex items-center gap-2 pr-8">{@render named(group[0])}</Combobox.GroupHeading>
 			{#each group as i (i.value)}{@render item(i)}{/each}

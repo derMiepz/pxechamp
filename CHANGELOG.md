@@ -8,6 +8,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - New themes: Monokai, Windows 98 and Cats.
 - Your own themes: a CSS file in `custom/themes/` is in the list of themes.
 - Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, turn a machine on.
+- Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

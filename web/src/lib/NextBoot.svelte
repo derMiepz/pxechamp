@@ -11,12 +11,17 @@
 			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: e.tags, arch: e.arch, advanced }));
 		// nobody can turn these off: they come first and look alike, the search still knows the category
 		const fixed = (e) => e.always && e.category !== 'tools';
-		return [
+		const list = [
 			{ value: MENU, label: 'Boot menu', fixed: true },
 			...images.filter(fixed).flatMap((e) => items({ ...e, category: '', tags: [...(e.tags ?? []), e.category] }, e.variants ?? [{ id: e.id }]).map((i) => ({ ...i, fixed: true }))),
 			...images.filter((e) => !fixed(e)).flatMap((e) => items(e, e.variants ?? [{ id: e.id }])),
 			...images.flatMap((e) => items(e, e.advanced ?? [], true))
 		];
+		// the scan and the tests below one heading, as in the boot menu (menu.go)
+		const scan = list.find((t) => t.value === 'hwinfo'), tests = list.filter((t) => t.value.startsWith('hwtest/'));
+		if (!scan || !tests.length) return list;
+		const hardware = [scan, ...tests].map((t) => ({ ...t, heading: 'Hardware', row: t === scan ? 'Scan' : `Test ${t.variant}` }));
+		return list.flatMap((t) => (t === scan ? hardware : tests.includes(t) ? [] : t));
 	});
 
 	const labelOf = (c) => `${clientName(c)} (${c.mac})`; // tells which machine it is
