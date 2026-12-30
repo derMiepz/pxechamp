@@ -22,7 +22,6 @@
 	import MachineCard from '#lib/MachineCard.svelte';
 	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
-	import ZeroTouch from '#lib/ZeroTouch.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -107,7 +106,7 @@
 		await load().catch(() => {}); // it is saved
 	};
 
-	let removing = $state(false), installing = $state(false);
+	let removing = $state(false);
 	const remove = () =>
 		run(async () => {
 			await api.del(`/clients/${c.mac}`);
@@ -209,7 +208,6 @@
 	<ConfirmDialog bind:open={removing} title="Delete {name}?" keep="Cancel" onconfirm={remove}>
 		What PXEChamp knows about it is deleted. When it boots from the network again, it is back as a new machine.
 	</ConfirmDialog>
-	<ZeroTouch bind:open={installing} machines={[c]} ondone={act} />
 	<BackLink href="/">Machines</BackLink>
 
 	<Card.Root>
@@ -217,8 +215,7 @@
 			<Card.Title class="min-w-0">
 				<EditText id="name {c.mac}" label="Name" value={c.name} empty={clientName({ ...c, name: '' })} max={64} save={(name) => put({ name })} class="text-xl leading-snug font-medium md:text-xl" />
 			</Card.Title>
-			<Card.Action class="flex items-center gap-1">
-				{#if data.settings?.zero_touch}<Button variant="outline" size="sm" class="phone:h-11" onclick={() => (installing = true)}>Install</Button>{/if}
+			<Card.Action>
 				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete {name}" title="Delete" onclick={() => (removing = true)}><TrashIcon /></Button>
 			</Card.Action>
 			{#if c.plan}

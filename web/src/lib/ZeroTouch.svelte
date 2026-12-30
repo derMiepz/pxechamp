@@ -17,7 +17,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 
-	// machines: those of data.clients. ondone: all of them may install themselves now
+	// machines: those of data.clients that are picked. ondone: all of them may install themselves now
 	let { open = $bindable(false), machines, ondone } = $props();
 
 	let offer = $state(null); // GET /install/plans
@@ -171,7 +171,7 @@
 		busy = open = false;
 		await load().catch(() => {});
 		if (failed.length) toast.warning(`Start by hand: ${failed.join(', ')}`);
-		ondone?.();
+		ondone();
 	}
 
 	// it has no connection and starts nothing: it can be woken, as in BootBar.svelte

@@ -51,7 +51,7 @@
 
 	let adding = $state(false);
 
-	// several machines for one installation
+	// one machine or several, that install themselves
 	const zeroTouch = $derived(!!data.settings?.zero_touch);
 	let select = $state(false), picked = $state([]), installing = $state(false); // picked: MACs
 	const selecting = $derived(select && zeroTouch);
@@ -96,7 +96,7 @@
 					<Button class="phone:h-11" disabled={!chosen.length} onclick={() => (installing = true)}>Install {chosen.length || ''}</Button>
 					<Button variant="outline" class="phone:h-11" onclick={endSelect}>Cancel</Button>
 				{:else}
-					{#if zeroTouch && data.clients.length > 1}<Button variant="outline" class="phone:h-11" onclick={() => (select = true)}>Select</Button>{/if}
+					{#if zeroTouch && data.clients.length}<Button variant="outline" class="phone:h-11" onclick={() => (select = true)}>Select</Button>{/if}
 					<Button variant="outline" class="phone:h-11" onclick={() => (adding = true)}><PlusIcon /> Add machine</Button>
 				{/if}
 			</Card.Action>

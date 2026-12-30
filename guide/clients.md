@@ -25,15 +25,14 @@ Did it fail? **Last boot** tells you why.
 
 ## Install without questions
 
-Turn on **Zero touch** in the settings first.
+Turn on **Zero touch** in the settings first. Then click **Select** in the list of machines, tick one or more and click **Install**.
+Nobody has to be there. Pick the system and the disk of each, click **Next**, then
+**Erase and install**. This erases the disk. A machine starts at once or at its next boot, within 24 hours, and only once.
+**Take back** on its page stops it. Is it about to begin? Click **Stop** there, or press any key at the machine.
 
-**Install** on the page of a machine installs a system without anybody there. Pick the system and the disk, click **Next**, then
-**Erase and install**. This erases the disk. The machine starts at once or at its next boot, within 24 hours, and only once.
-**Take back** stops it. Is it about to begin? Click **Stop**, or press any key at the machine.
+With several, **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
 
-Several machines: click **Select** in the list. **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
-
-PXEChamp must know the disks: start **Hardware scan** there once. If the disk or its partitions have changed since, the machine asks as usual.
+PXEChamp must know the disks: start **Hardware scan** on each once. If the disk or its partitions have changed since, the machine asks as usual.
 
 ## Wake up
 

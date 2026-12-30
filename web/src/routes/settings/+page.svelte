@@ -388,7 +388,7 @@
 				</div>
 				{@render row('web-address', 'Address of the web UI', 'For the QR codes, when the web UI is behind a proxy.', webAddressControl, webError)}
 				{@render row('linux-screen', 'Screen of Linux and Windows Setup', 'See and control them in the browser.', linuxScreenControl)}
-				{@render row('zero-touch', 'Zero touch', 'Install machines from here with nobody in front of them.', zeroTouchControl)}
+				{@render row('zero-touch', 'Zero touch', 'Select machines in the list and install them with nobody in front of them.', zeroTouchControl)}
 				{@render row(
 					'secure-boot',
 					'Secure Boot',
