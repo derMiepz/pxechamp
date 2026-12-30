@@ -219,5 +219,15 @@ func TestISOForARM(t *testing.T) {
 		if info.inspect(isoOf(files), "x.iso", 1<<30); info.Problem != noARM || !info.known || info.starts() {
 			t.Errorf("%s: %+v", name, info)
 		}
+		// one ISO for both, ARM first in its menu: the system for PCs starts, under its name
+		files["live/pc"] = liveFiles("")["live/vmlinuz"]
+		files["boot/grub/grub.cfg"] += "\nmenuentry 'PC system' {\nlinux /live/pc boot=live\ninitrd /live/initrd.img\n}"
+		both, alone := isoInfo{}, isoInfo{}
+		both.inspect(isoOf(files), "x.iso", 1<<30)
+		files["boot/grub/grub.cfg"] = "menuentry 'PC system' {\nlinux /live/pc boot=live\ninitrd /live/initrd.img\n}"
+		alone.inspect(isoOf(files), "x.iso", 1<<30)
+		if both.Problem != "" || !both.starts() || both.Name != alone.Name || both.Rule != alone.Rule {
+			t.Errorf("%s, for both: %+v, alone %+v", name, both, alone)
+		}
 	}
 }

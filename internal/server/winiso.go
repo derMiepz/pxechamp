@@ -47,6 +47,9 @@ func (info *isoInfo) inspectWindows(img fs.FS, file string) {
 		}
 		m := winProduct.FindString(i.Name)
 		switch {
+		case i.Arch == 12: // ARM64
+			info.Problem = noARM
+			return
 		case i.Arch != 9:
 			info.Problem = "Can't start this Windows: only the one for 64-bit PCs works."
 			return

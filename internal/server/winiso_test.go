@@ -68,6 +68,7 @@ func TestWindowsISO(t *testing.T) {
 			"Windows 10 19041", "Should start with BIOS and UEFI · needs about 4 GB of RAM", []string{"Pro"}},
 		{"server.iso", fakeWIM(winImage{"Windows Server 2022 SERVERSTANDARDCORE", "Server Core", 9, 20348, ""}, winImage{"Windows Server 2022 SERVERSTANDARD", "Server", 9, 20348, "Windows Server 2022 Standard (Desktop Experience)"}), nil,
 			"Windows Server 2022", "Should start with BIOS and UEFI · needs about 4 GB of RAM", []string{"SERVERSTANDARDCORE", "Standard (Desktop Experience)"}},
+		{"a.iso", fakeWIM(winImage{"Windows 11 Pro", "Client", 12, 26100, ""}), nil, "", noARM, nil},
 		{"a.iso", fakeWIM(winImage{"Windows 10 Pro", "Client", 0, 19041, ""}), nil, "", "Can't start this Windows: only the one for 64-bit PCs works.", nil},
 		{"a.iso", pro("Windows 7 PROFESSIONAL", 7601), nil, "", "Can't start this Windows: only Windows 10, 11 and Server 2016 or newer work.", nil},
 		{"a.iso", pro("Windows 10 Pro", 19041), []string{"sources/install.swm"}, "", "Can't start this Windows: its install file is split into parts.", nil},

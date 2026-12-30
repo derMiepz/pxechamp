@@ -265,6 +265,12 @@ func (info *isoInfo) inspect(img fs.FS, file string, size int64) {
 			}
 		}
 	}
+	if n := slices.IndexFunc(entries, func(e bootEntry) bool { // one ISO for both can have ARM first
+		_, err := readKernel(img, e.kernel)
+		return !errors.Is(err, errARM)
+	}); n > 0 {
+		entries = entries[n:]
+	}
 	info.Name, info.Same = isoTitle(img, file, entries)
 	switch {
 	case err != nil:
