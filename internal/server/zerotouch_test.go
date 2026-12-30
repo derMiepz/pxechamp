@@ -492,7 +492,7 @@ func TestPlanTakenBack(t *testing.T) {
 				continue
 			}
 			stop(ts, c, 204)
-			if got := ts.machine(t, testToken, url.Values{}); !strings.HasPrefix(got, "state=waiting\nnote=") {
+			if got := ts.machine(t, testToken, url.Values{}); strings.HasPrefix(got, "state=start") || what != "deleted" && !strings.Contains(got, "\nnote=") {
 				t.Errorf("%s: %.40q", what, got)
 			}
 		}

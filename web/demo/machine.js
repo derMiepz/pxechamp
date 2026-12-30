@@ -215,7 +215,7 @@ export class Machine {
 		this.plan = undefined;
 		this.install.state = 'auto';
 		this.do(async (sleep) => {
-			await sleep(3000);
+			await sleep(10_000); // planSettles
 			if (this.install?.state === 'auto') this.doInstall({ ...answers, password: this.install.offer.password });
 		});
 	}
