@@ -4,7 +4,13 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
-- Windows Unattended works with your own ISO, too: another language, edition or version of Windows.
+- Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
+- Windows Unattended works with your own ISO, too: Windows 10, 11 or Server, with the editions that are in it.
+- Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
+- Images, Windows: the editor for your own answer file has colours, and Ctrl+S saves. Links lead to unattend.tools
+  and schneegans.de, which make such files.
+- The editors open with their colours at once, also on a slow line.
+- The licence terms of Microsoft are asked for once, when you add a Windows.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

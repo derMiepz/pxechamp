@@ -80,7 +80,7 @@
 	async function start(id) {
 		const { offer: o } = await api.get(`/install/${mac}?offer=1`);
 		if (!o) return;
-		const image = o.image || (o.systems[0]?.id ?? '');
+		const image = o.image || (o.windows ? '' : (o.systems[0]?.id ?? '')); // of the editions in an ISO somebody picks one
 		offer = { ...o, id };
 		secret = null;
 		form = {
@@ -95,7 +95,7 @@
 			gateway: o.gateway,
 			dns: o.dns || o.gateway,
 			timezone: browserZone(o.zones),
-			keymap: o.defaults.keymap || guessKeymap(o.keymaps),
+			keymap: o.defaults.keymap || o.windows?.keymap || guessKeymap(o.keymaps),
 			...form // started again, or other disks: what was typed stays
 		};
 		// the random password is a new one after each start of the installer

@@ -403,7 +403,7 @@ func (t target) image() string {
 
 // startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
 func (app *webApp) startID(id string) string {
-	if e := app.upd.entry(id); e != nil && e.ours() {
+	if e := app.upd.entry(id); e != nil && e.unattends() {
 		return id + "/setup"
 	}
 	return id
@@ -414,7 +414,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
-		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.ours()) {
+		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.unattends()) {
 			e, id, variant = b, base, v
 		}
 	}
@@ -450,7 +450,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 			return t, false
 		}
 		t.variant = choices[i].name
-		t.unattended = e.ours() && variant == unattended
+		t.unattended = e.unattends() && variant == unattended
 		t.label += " · " + t.variant
 		dir += choices[i].dir
 	}

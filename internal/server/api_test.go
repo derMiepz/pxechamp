@@ -199,7 +199,7 @@ func TestCheckArgs(t *testing.T) {
 func TestSettingsAPI(t *testing.T) {
 	ts := newTestApp(t)
 	c := ts.loggedIn(t)
-	ts.want(t, c, "GET", "/api/state", "", 200, `"settings":{"update_time":"04:00","menu_timeout":5,"interface":"","windows_port":445,"secure_boot":true,"linux_screen":true,"web_address":"","look_for_releases":true,"keep_logs":30}`)
+	ts.want(t, c, "GET", "/api/state", "", 200, `"settings":{"update_time":"04:00","menu_timeout":5,"interface":"","windows_port":445,"secure_boot":true,"linux_screen":true,"web_address":"","look_for_releases":true,"keep_logs":30,"windows_no_tpm":false}`)
 	for body, want := range map[string]string{
 		`{"update_time":"4:00","menu_timeout":5}`:                      "not HH:MM",
 		`{"update_time":"04:00","menu_timeout":-1}`:                    "0 to 3600",
@@ -208,7 +208,7 @@ func TestSettingsAPI(t *testing.T) {
 		ts.want(t, c, "PUT", "/api/settings", body, 400, want)
 	}
 	ts.want(t, c, "PUT", "/api/settings", `{"update_time":"03:30","menu_timeout":0}`, 204, "")
-	ts.want(t, c, "GET", "/api/state", "", 200, `"settings":{"update_time":"03:30","menu_timeout":0,"interface":"","windows_port":445,"secure_boot":true,"linux_screen":true,"web_address":"","look_for_releases":true,"keep_logs":30}`)
+	ts.want(t, c, "GET", "/api/state", "", 200, `"settings":{"update_time":"03:30","menu_timeout":0,"interface":"","windows_port":445,"secure_boot":true,"linux_screen":true,"web_address":"","look_for_releases":true,"keep_logs":30,"windows_no_tpm":false}`)
 	if menu := ts.menu(t); !strings.Contains(menu, "set wait 0000\n") || strings.Contains(menu, "set wait ${hold}") {
 		t.Fatalf("the menu does not wait for a pick:\n%s", menu)
 	}

@@ -7,11 +7,13 @@ import (
 	"html"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -138,6 +140,56 @@ func TestUnattended(t *testing.T) {
 	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
+}
+
+// TestWindowsLanguage: a Windows is added with a yes to its licence terms, once, and in one of its languages.
+func TestWindowsLanguage(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	const id = "windows-10-pro"
+	path := "/api/entries/" + id
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"terms":true`)
+	ts.want(t, c, "PUT", path, `{"enabled":true}`, 409, "licence terms")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":false}`, 409, "licence terms")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":true}`, 400, "not there in the language")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":true}`, 204, "")
+	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Count(list, `"terms":true`) != 2 || !strings.Contains(list, `"language":"fr-fr"`) {
+		t.Errorf("images: %s", list)
+	}
+	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")
+	ts.want(t, c, "PUT", path, `{"enabled":true}`, 204, "")
+	if other := ts.app.upd.entry(server2025); accepted(ts.app.db, other) {
+		t.Error("the terms of another product are accepted, too")
+	}
+	for _, e := range ts.app.upd.list() {
+		if e.Windows && (!e.Terms || !slices.Contains(e.Languages, "en-us")) {
+			t.Errorf("%s: terms %v, languages %q", e.ID, e.Terms, e.Languages)
+		}
+		for _, l := range e.Languages { // each has formats and a keyboard
+			if !slices.ContainsFunc(slices.Collect(maps.Values(winKeyboards)), func(k [2]string) bool { return strings.EqualFold(k[0], l) }) {
+				t.Errorf("%s: no keyboard for %s", e.ID, l)
+			}
+		}
+	}
+}
+
+// The switch for PCs without TPM 2.0 is off by itself, and only for Windows 11.
+func TestWindowsNoTPM(t *testing.T) {
+	ts := newTestApp(t)
+	script := func(w11 bool) string {
+		b, _ := io.ReadAll(must(windowsFS{app: ts.app, w11: w11}.Open("pxechamp.cmd")))
+		return string(b)
+	}
+	if strings.Contains(script(true), "LabConfig") {
+		t.Error("it is on")
+	}
+	ts.want(t, ts.loggedIn(t), "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`, 204, "")
+	if !strings.Contains(script(true), "\r\nfor %%i in (TPM SecureBoot) do reg add HKLM\\SYSTEM\\Setup\\LabConfig /v Bypass%%iCheck /t REG_DWORD /d 1 /f >nul\r\n") || strings.Contains(script(false), "LabConfig") {
+		t.Errorf("pxechamp.cmd: %s", script(true))
+	}
+	if !ts.app.upd.entry("windows-11-pro").isWindows11() || ts.app.upd.entry(server2025).isWindows11() {
+		t.Error("isWindows11")
+	}
 }
 
 func must(f fs.File, err error) fs.File {

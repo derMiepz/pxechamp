@@ -69,8 +69,11 @@ type Entry struct {
 	CustomFiles bool `yaml:"custom_files"`
 	// ForbiddenArgs are parts of extra kernel arguments that this entry refuses, in lower case.
 	ForbiddenArgs []string `yaml:"forbidden_args"`
-	Size          int64    `yaml:"size"`  // of a big download in bytes, about; shown before it is turned on
-	Note          string   `yaml:"note"`  // shown before it is turned on
+	Size          int64    `yaml:"size"`      // of a big download in bytes, about; shown before it is turned on
+	Note          string   `yaml:"note"`      // shown before it is turned on
+	Terms         bool     `yaml:"terms"`     // licence terms of its maker have to be accepted before it is turned on
+	Languages     []string `yaml:"languages"` // to pick one of, resolve() gets it. en-us when nobody has
+	language      string   // the picked one
 	Login         string   `yaml:"login"` // of the system that starts, for the page of the machine
 	Keys          []string `yaml:"keys"`  // files with OpenPGP keys of the maker, in entries/ID/ or entries/: for http.signed and sigUrl
 	keys          openpgp.EntityList
@@ -538,7 +541,7 @@ func (e *Entry) choices(data string) (list []choice, def int) {
 	for _, v := range e.variants(data) {
 		list = append(list, choice{id: v, name: e.Variants + " " + v, dir: "/" + v})
 	}
-	if e.ours() {
+	if e.unattends() {
 		return []choice{{id: "setup", name: "Setup"}, {id: unattended, name: "Unattended", dir: "/" + unattended}}, 0
 	}
 	if len(e.Options) == 0 || e.systems() {
@@ -554,9 +557,10 @@ func (e *Entry) choices(data string) (list []choice, def int) {
 	return list, def
 }
 
-// ours tells whether e is a Windows that starts with our files, also from an ISO of the user: its setup runs with or
-// without somebody at the machine.
-func (e *Entry) ours() bool { return e.Windows && !e.plugin }
+// unattends tells whether e is a Windows whose setup also runs without somebody at the machine.
+func (e *Entry) unattends() bool {
+	return e.Windows && !e.plugin && (e.iso == nil || e.iso.info.Windows.Unattended)
+}
 
 // files is the ID of the entry whose files e boots: its own, or those it uses.
 func (e *Entry) files() string { return cmp.Or(e.Uses, e.ID) }

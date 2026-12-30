@@ -4,14 +4,17 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	"unicode/utf16"
 
@@ -19,7 +22,7 @@ import (
 )
 
 type winImage struct {
-	name, kind  string
+	name, kind  string // kind: "Client|de-DE" with its language
 	arch, build int
 	display     string
 }
@@ -38,7 +41,8 @@ func fakeWIM(images ...winImage) string {
 	xml := "<WIM>"
 	for i, m := range images {
 		table = append(append(table, resource(0, 8, 2)...), make([]byte, 26)...)
-		xml += fmt.Sprintf(`<IMAGE INDEX="%d"><NAME>%s</NAME><DISPLAYNAME>%s</DISPLAYNAME><WINDOWS><ARCH>%d</ARCH><INSTALLATIONTYPE>%s</INSTALLATIONTYPE><VERSION><BUILD>%d</BUILD></VERSION></WINDOWS></IMAGE>`, i+1, m.name, m.display, m.arch, m.kind, m.build)
+		kind, language, _ := strings.Cut(m.kind, "|")
+		xml += fmt.Sprintf(`<IMAGE INDEX="%d"><NAME>%s</NAME><DISPLAYNAME>%s</DISPLAYNAME><WINDOWS><ARCH>%d</ARCH><INSTALLATIONTYPE>%s</INSTALLATIONTYPE><VERSION><BUILD>%d</BUILD></VERSION><LANGUAGES><DEFAULT>%s</DEFAULT></LANGUAGES></WINDOWS></IMAGE>`, i+1, m.name, m.display, m.arch, kind, m.build, language)
 	}
 	text := []byte{0xff, 0xfe}
 	for _, u := range utf16.Encode([]rune(xml + "</WIM>")) {
@@ -91,6 +95,41 @@ func TestWindowsISO(t *testing.T) {
 	}
 }
 
+// Of several editions in an ISO somebody has to pick one, and what cannot install by itself does not offer it.
+func TestWindowsISOUnattended(t *testing.T) {
+	ts := newTestApp(t)
+	home, pro := winImage{"Windows 11 Home", "Client|de-DE", 9, 26100, ""}, winImage{"Windows 11 Pro", "Client|de-DE", 9, 26100, ""}
+	french, server := winImage{"Windows 11 Pro French", "Client|fr-FR", 9, 26100, ""}, winImage{"Windows Server 2025 SERVERSTANDARD", "Server|en-US", 9, 26100, ""}
+	for _, c := range []struct {
+		install, image, keymap string
+		unattends              bool
+	}{
+		{fakeWIM(home, pro), "", "de", true},
+		{fakeWIM(home, french), "", "", true}, // of which language?
+		{fakeWIM(home, pro, server), "", "de", true},
+		{fakeWIM(server, pro), "Windows Server 2025 SERVERSTANDARD", "", true},
+		{fakeWIM(pro), "Windows 11 Pro", "de", true},
+		{fakeWIM(pro, pro), "", "de", false}, // which one?
+		{fakeWIM(winImage{"Windows 10 Pro", "Client", 9, 10240, ""}), "Windows 10 Pro", "", false},
+	} {
+		img := fstest.MapFS{}
+		for name, text := range winFiles(c.install) {
+			img[name] = &fstest.MapFile{Data: []byte(text)}
+		}
+		info := isoInfo{}
+		info.inspectWindows(img, "win.iso")
+		e := &Entry{ID: "iso-win", Name: info.Name, Windows: true, iso: &isoFile{info: &info}}
+		if e.unattends() != c.unattends {
+			t.Errorf("%q: unattended is %v", info.Windows.Editions, e.unattends())
+		}
+		ts.app.share.isos = map[string]fs.FS{e.shareName(""): img}
+		o := installOffer{}
+		if err := ts.app.winOffer(httptest.NewRequest("POST", "/", nil), mac1, e, &o); err != nil || o.Image != c.image || o.Windows.Keymap != c.keymap {
+			t.Errorf("%q: offers %q %+v %v", info.Windows.Editions, o.Image, o.Windows, err)
+		}
+	}
+}
+
 // An ISO of a Windows gets a share of its own while the server runs, and those who are connected stay so.
 func TestWindowsISOShare(t *testing.T) {
 	ts, addr := withWindows(t, false)
@@ -137,6 +176,28 @@ func TestWindowsISOShare(t *testing.T) {
 	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, `\\127.0.0.1\`+e.shareName("")+"\\setup.exe\r\n") {
 		t.Errorf("setup of Windows 10, which knows no /InstallDrivers: %s", ini)
 	}
+
+	// it has the submenu, too, also under another name, and the editions that are in it
+	setSetting(ts.app.db, "windows_port", "445")
+	alone := id + "/unattended"
+	if menu := ts.menu(t); !strings.Contains(menu, "item "+alone+" Unattended\n") || !strings.Contains(menu, at+"unattended/winpeshl.ini winpeshl.ini") {
+		t.Errorf("the menu: %s", menu)
+	}
+	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
+	ts.want(t, c, "PUT", "/api/isos/w10.iso", `{"name":"Our PC"}`, 204, "")
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+alone+`"}`, 204, "")
+	if got := ts.get(t, "/client/next?platform=efi&mac="+mac1); !strings.Contains(got, "set target "+alone+"\n") {
+		t.Errorf("next boot: %s", got)
+	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"unattended":true`)
+	ts.want(t, http.DefaultClient, "GET", at+"unattended/winpeshl.ini", "", 200, "pxechamp-screen.exe, setup")
+	ts.want(t, http.DefaultClient, "GET", "/files/"+id+"/00000000/unattended/winpeshl.ini", "", 404, "")
+	for _, f := range e.bootInitrds() {
+		ts.get(t, at+"unattended/"+f.File)
+	}
+	ts.get(t, at+"unattended/wimboot")
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"result":"loaded"`)
+	setSetting(ts.app.db, "windows_port", port)
 
 	open := func(share *smbtest.Client) string {
 		b, err := share.ReadFile("setup.exe")
@@ -215,7 +276,7 @@ func TestUnattendedISO(t *testing.T) {
 	_, config, _ := strings.Cut(program[len(program)-watcherConfig:], " ")
 	boot, _, _ := strings.Cut(config, " ")
 	ts.machine(t, testToken, url.Values{"new": {"1"}, "boot": {boot}, "firmware": {"uefi"}, "disks": {hex.EncodeToString([]byte("Disk 0|64000000000|QEMU|1\n"))}})
-	ts.want(t, c, "GET", "/api/install/"+mac1+"?offer=1", "", 200, `"image":"Windows 11 Pro"`)
+	ts.want(t, c, "GET", "/api/install/"+mac1+"?offer=1", "", 200, `"image":""`) // of two somebody picks one
 	if err := ts.app.clients.flush(mac1); err != nil {
 		t.Fatal(err)
 	}
