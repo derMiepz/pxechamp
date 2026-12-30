@@ -105,6 +105,7 @@
 		// the random password is a new one after each start of the installer
 		if (form.password === undefined || form.password === proposed) form.password = o.password;
 		proposed = o.password;
+		visible = false; // whoever looked at the last one did not ask for this one
 		// a single disk is filled in, as at the machine. Of several only the one that somebody picked, while it is the same
 		const same = o.disks.find((d) => JSON.stringify(d) === picked);
 		if (!same) picked = '';
