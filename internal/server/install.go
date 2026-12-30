@@ -626,6 +626,7 @@ type installNow struct {
 	Seconds int    `json:"seconds,omitempty"` // since it began to start
 
 	Unattended bool `json:"unattended,omitempty"` // it is a Windows
+	Stops      bool `json:"stops,omitempty"`      // it installs itself, and has not erased anything yet
 
 	// for the message on every page when it is through
 	Hostname string `json:"hostname,omitempty"`
@@ -643,7 +644,7 @@ func (l *installs) now(mac string) *installNow {
 		return &installNow{State: "conflict"}
 	case run != nil:
 		s := run.shown()
-		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil}
+		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil, Stops: run.stops()}
 	}
 	return nil
 }
@@ -666,6 +667,7 @@ func (o installOffer) system(id string) installSystem {
 //     in the web UI open), conflict, keyboard, start and the answers, or gone
 //   - keyboard=1: somebody goes on at the machine. The answers all the same when the web UI was first
 //   - start=SYSTEM, hostname, address: the installation starts from the keyboard
+//   - erase=1: one that goes by itself asks once more: erase=yes or no
 //   - state, percent, text: how the installation goes
 //
 // There is no login here, so the hash of the saved password and the post-install scripts are given out as
@@ -771,6 +773,8 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		s.State, i.answers, i.until = "started", "", time.Now().Add(i.kept())
 	}
 	switch state := r.PostFormValue("state"); {
+	case r.PostForm.Has("erase"):
+		io.WriteString(w, i.mayErase())
 	case s.State == "answered":
 		start()
 	case s.State == "waiting" && r.PostFormValue("keyboard") != "":

@@ -17,6 +17,9 @@ import (
 func TestPlanDisk(t *testing.T) {
 	ssd := installDisk{"sda", 500e9, "Samsung SSD 860 sata", "S3Z1", nil, []string{"0025385601B41C2D"}}
 	big := installDisk{"sdb", 4000e9, "WDC WD40EFRX sata", "WD-1", nil, nil}
+	of := func(model string) installDisk {
+		return installDisk{Name: "x", Size: 34359738368, Model: model, Serial: "drive-scsi0"}
+	}
 	stick := installDisk{"sdc", 32e9, "SanDisk Ultra usb", "4C53", nil, nil}
 	with := func(d installDisk, f func(*installDisk)) installDisk { f(&d); return d }
 	name := func(d installDisk, n string) installDisk { return with(d, func(d *installDisk) { d.Name = n }) }
@@ -46,6 +49,11 @@ func TestPlanDisk(t *testing.T) {
 		{[]installDisk{vda}, []installDisk{vdb}, "is not there"},
 		{[]installDisk{blank(ssd)}, []installDisk{ssd}, "another serial number"},
 		{[]installDisk{ssd}, nil, "is not there"},
+		// Windows writes the vendor before the model
+		{[]installDisk{of("virtio")}, []installDisk{of("Red Hat VirtIO")}, "x"},
+		{[]installDisk{of("QEMU HARDDISK")}, []installDisk{of("QEMU QEMU HARDDISK")}, "x"},
+		{[]installDisk{of("ST600MM0006 sas")}, []installDisk{of("SEAGATE ST600MM0006")}, "x"},
+		{[]installDisk{of("ST600MM0006 sas")}, []installDisk{of("SEAGATE ST900MM0006")}, "is not there"},
 		{[]installDisk{ssd}, []installDisk{blank(ssd), with(big, func(d *installDisk) { d.Serial = ssd.Serial })}, "another serial number"}, // the number is on another disk
 		{[]installDisk{ssd}, []installDisk{blank(ssd)}, "another serial number"},
 		{[]installDisk{ssd, big}, []installDisk{with(windows, func(d *installDisk) { d.Serial = "0025_3856_01B4_FFFF." }), name(big, "Disk 0")}, "another serial number"}, // Windows, another SSD of this model
@@ -385,6 +393,8 @@ func TestPlanAnswerFile(t *testing.T) {
 		``: "one disk",
 		disk + `</settings><settings pass="windowsPE"><RunSynchronousCommand>x</RunSynchronousCommand>`:                "commands",
 		`<InstallTo><!-- <DiskID>0</DiskID> --><DiskID>1</DiskID></InstallTo>` + disk:                                  "one disk",
+		disk + `<OSImage><InstallToAvailablePartition>true</InstallToAvailablePartition></OSImage>`:                    "picks a partition",
+		disk + `<OSImage><InstallToAvailablePartition>false</InstallToAvailablePartition></OSImage>`:                   "",
 		disk + `<x:RunAsynchronousCommand xmlns:x="y"/>`:                                                               "commands",
 		disk + `</settings><u:settings xmlns:u="y" pass="WindowsPE"><u:RunSynchronousCommand/></u:settings><settings>`: "commands",
 		disk + `</settings><settings pass="specialize"><RunSynchronousCommand>x</RunSynchronousCommand>`:               "",
@@ -485,6 +495,11 @@ func TestPlanTakenBack(t *testing.T) {
 				if got := ts.machine(t, testToken, url.Values{}); !strings.HasPrefix(got, "state=start\n") {
 					t.Fatal(got)
 				}
+				ts.machine(t, testToken, url.Values{"state": {"loading"}, "percent": {"50"}})
+				ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"stops":true`)
+				if got := ts.machine(t, testToken, url.Values{"erase": {"1"}}); got != "erase=yes\n" {
+					t.Fatal(got)
+				}
 				stop(ts, c, 409)
 				ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"name":"x"}`, 204, "")
 				ts.machine(t, testToken, url.Values{"state": {"done"}, "percent": {"100"}})
@@ -499,6 +514,21 @@ func TestPlanTakenBack(t *testing.T) {
 	}
 }
 
+// The image can take minutes: until the machine erases, taking back counts.
+func TestPlanTakenBackLoading(t *testing.T) {
+	ts, c := newPlanApp(t)
+	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
+	ts.boots(t, mac1, "PC1")
+	if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); !strings.HasPrefix(got, "state=start\n") {
+		t.Fatal(got)
+	}
+	ts.machine(t, testToken, url.Values{"state": {"loading"}, "percent": {"50"}})
+	ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":""}`, 204, "")
+	if got := ts.machine(t, testToken, url.Values{"erase": {"1"}}); got != "erase=no\n" {
+		t.Errorf("it erases: %s", got)
+	}
+}
+
 // What is on the disk is what somebody has agreed to erase.
 func TestPlanContents(t *testing.T) {
 	d := func(name string, has ...string) installDisk {
@@ -510,7 +540,7 @@ func TestPlanContents(t *testing.T) {
 		other     bool
 	}{
 		{d("sda", "sda1 10G ext4 root"), d("sda", "sda1 10G ext4 root"), false, false},
-		{d("sda", "sda1 10G ext4  Büro"), d("sdb", "sdb1 10G ext4 B ro"), false, false}, // another name, and the installer leaves out what is not ASCII
+		{d("sda", "sda1 10G ext4  Büro"), d("sdb", "sdb1 10G ext4 Bro"), false, false}, // another name, and the installer leaves out what is not ASCII
 		{d("nvme0n1", "nvme0n1p1 1G vfat", "mapper/vg-root 9G ext4"), d("nvme0n1", "nvme0n1p1 1G vfat"), false, false},
 		{d("sda", "sda1 10G ext4 root"), d("sda", "sda1 1G vfat", "sda2 9G ntfs Photos"), false, true},
 		{d("sda", "nothing that Linux knows"), d("sda", "sda1 10G ext4 root"), false, true},
@@ -518,7 +548,13 @@ func TestPlanContents(t *testing.T) {
 		{d("sda"), d("sda", "Data that Linux does not know"), false, true},
 		{d("sda"), d("sda"), false, false},
 		{installDisk{Name: "sda"}, d("sda", "sda1 10G ext4 root"), false, false}, // the page said that nobody has looked
-		{d("sda", "sda1 10G ext4 root"), d("Disk 0", "10 GB Linux"), true, false},
+		{d("sda", "sda1 10G ext4 root"), d("Disk 0", "11 GB Linux"), true, false},
+		{d("nvme0n1", "nvme0n1p1 300M vfat SYSTEM", "nvme0n1p2 16M", "nvme0n1p3 931.2G ntfs"), d("Disk 1", "315 MB EFI system partition", "17 MB Microsoft reserved partition", "1000 GB Basic data partition"), true, false},
+		{d("nvme0n1", "nvme0n1p1 10G ext4 root"), d("Disk 0", "9 GB NTFS Photos", "1 GB FAT32"), true, true},
+		{d("nvme0n1", "nvme0n1p1 10G ext4 root"), d("Disk 0", "4000 GB NTFS Backup"), true, true},
+		{d("nvme0n1", "nvme0n1p1 10G ext4 root"), d("Disk 0"), true, true},
+		{d("nvme0n1", "nvme0n1p1 10G ext4 root"), d("Disk 0", "NTFS Photos"), true, true},
+		{d("sda", "sda 20G ext4 whole"), d("Disk 0", "unknown data"), true, false},
 		{d("sda"), d("Disk 0", "10 GB NTFS"), true, true},
 		{d("sda", "nothing that Linux knows"), d("Disk 0", "10 GB NTFS"), true, true},
 		{d("sda", "nothing that Linux knows"), d("Disk 0", "unknown data"), true, false},
@@ -532,6 +568,7 @@ func TestPlanContents(t *testing.T) {
 	body := planBody(true, [3]string{mac1, "box", disk1})
 	seen := func(has string) string { return strings.Replace(body, `"disk":`, `"has":["`+has+`"],"disk":`, 1) }
 	ts.want(t, c, "POST", planPath, seen("sda1 10G ntfs"), 422, "something else on it now")
+	ts.want(t, c, "POST", planPath, strings.Replace(body, `"disk":`, `"has":null,"looked":false,"disk":`, 1), 422, "something else on it now")
 	ts.want(t, c, "POST", planPath, seen("sda1 10G ext4 root"), 204, "")
 	ts.boots(t, mac1, "PC1")
 	if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "\tsda1 1G vfat", "\tsda2 9G ntfs Photos", "sdb|"+disk2); !strings.HasPrefix(got, "state=waiting\nnote=") || !strings.Contains(got, "something else") {

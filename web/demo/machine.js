@@ -46,7 +46,7 @@ export class Machine {
 		const t = this.next ? this.server.target(this.next) : null, i = this.install;
 		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, off: !this.view && !found && Date.now() - Date.parse(last_seen) > 5 * 60_000, needs_key: false,
 			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu, plan: this.plan && { ...this.plan, answers: undefined },
-			install: i ? { state: i.state, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
+			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
 	}
 
 	// --- the screen ---

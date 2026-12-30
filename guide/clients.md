@@ -20,7 +20,7 @@ Did it fail? **Last boot** tells you why.
 
 Several machines: click **Select** in the list. **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
 
-PXEChamp must know the disks: start **Hardware scan** there once. If the disk or what is on it has changed since, the machine asks as usual.
+PXEChamp must know the disks: start **Hardware scan** there once. If the disk or its partitions have changed since, the machine asks as usual.
 
 ## Turn on
 

@@ -114,7 +114,7 @@
 				keymap,
 				keys: windows ? '' : offer.defaults.keys,
 				scripts: scripts.filter((s) => form.scripts[s.id] ?? s.always).map((s) => s.id),
-				machines: rows.map((r) => ({ mac: r.mac, hostname: r.hostname, disk: r.disk, has: diskOf(r)?.has })) // has: as it is shown here
+				machines: rows.map((r) => ({ mac: r.mac, hostname: r.hostname, disk: r.disk, has: diskOf(r)?.has, looked: diskOf(r) && !!diskOf(r).has })) // both as it is shown here
 			})
 		);
 	}

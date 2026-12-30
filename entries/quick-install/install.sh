@@ -745,6 +745,18 @@ else need=$(qemu-img info --output=json /image/file | sed -n 's/.*"virtual-size"
 [ "$(disks | grep "^$disk|")" = "$line" ] && [ "$(has "$disk")" = "$held" ] || fail "$disk is not the disk that you picked any more. Nothing was erased."
 [ "$picked" ] || [ "$(disks | wc -l)" = 1 ] || fail "There is another disk now, so pick the one to install on. Nothing was erased."
 [ -z "$auto" ] || [ "$(disks)" = "$table" ] || fail "The machine has other disks now. Nothing was erased."
+[ -z "$auto" ] || { # somebody may have taken it back while the image came
+	for _ in 1 2 3 4 5; do
+		may=$(get "$(server erase=1)" erase)
+		[ -z "$may" ] || break
+		sleep 2
+	done
+	case $may in
+	yes) ;;
+	no) fail "It was taken back in the web UI. Nothing was erased." ;;
+	*) fail "PXEChamp does not answer. Nothing was erased." ;;
+	esac
+}
 gone=$(parts == | guids) hint=
 # shellcheck disable=SC2046
 wipefs -af $(lsblk -nrpo NAME "/dev/$disk" | sed 1d) "/dev/$disk" >/dev/null 2>/run/write.log || fail "$disk is in use. $(cat /run/write.log)"
