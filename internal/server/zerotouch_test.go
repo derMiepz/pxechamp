@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -178,6 +179,33 @@ func TestZeroTouch(t *testing.T) {
 	ts.get(t, "/client/picked?entry=quick-install&mac="+mac1)
 	if got := ts.comesUp(t, strings.Repeat("b", 22), mac1, "sda|"+disk1); got != "state=waiting\n" {
 		t.Errorf("a second installer: %s", got)
+	}
+}
+
+// What is saved for every installation gets to the machine without somebody there, too.
+func TestZeroTouchDefaults(t *testing.T) {
+	ts, c := newPlanApp(t)
+	hash, err := hashInstall("saved one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := json.Marshal(installDefaults{User: "linus", Keymap: "de", Hash: hash, Keys: "ssh-ed25519 AAAA me@home",
+		Scripts: []installScript{{ID: "a", Name: "ticked", Text: "#!/bin/sh\n"}, {ID: "b", Name: "not ticked", Text: "#!/bin/sh\n"}}})
+	if err := setSetting(ts.app.db, "install_defaults", string(saved)); err != nil {
+		t.Fatal(err)
+	}
+	ts.want(t, c, "GET", planPath, "", 200, `"defaults":{"user":"linus","keys":"ssh-ed25519 AAAA me@home","keymap":"de","saved":true`)
+	body := strings.Replace(planBody(true, [3]string{mac1, "box", disk1}), `"machines"`, `"keys":"ssh-ed25519 AAAA me@home","scripts":["a"],"machines"`, 1)
+	ts.want(t, c, "POST", planPath, body, 204, "")
+	ts.boots(t, mac1, "PC1")
+	got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2)
+	for _, want := range []string{"hash=" + hash, "timezone=Europe/Berlin", "keymap=de", "script=IyEvYmluL3NoCg== ticked", "key=ssh-ed25519 AAAA me@home"} {
+		if !strings.Contains(got, "\n"+want+"\n") {
+			t.Errorf("no %q in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "not ticked") {
+		t.Errorf("a script that nobody ticked: %s", got)
 	}
 }
 
@@ -364,7 +392,7 @@ func TestZeroTouchWindows(t *testing.T) {
 	ts, _ := withWindows(t, true)
 	sources := filepath.Join(ts.app.about.Data, "entries", server2025, "26100.1/sources")
 	os.Remove(filepath.Join(sources, "install.esd"))
-	os.WriteFile(filepath.Join(sources, "install.wim"), []byte(fakeWIM(winImage{"SERVERSTANDARD", "Server", 9, 26100, "Windows Server 2025 Standard"})), 0o644)
+	os.WriteFile(filepath.Join(sources, "install.wim"), []byte(fakeWIM(winImage{"</NAME><WINDOWS><LANGUAGES><DEFAULT>it-IT</DEFAULT></LANGUAGES></WINDOWS><NAME>SERVERSTANDARD", "Server", 9, 26100, "Windows Server 2025 Standard"})), 0o644)
 	ts.app.syncShare()
 	c := ts.loggedIn(t)
 	next := "/client/next?platform=efi&mac=" + mac1 + firmware("PC1")
@@ -391,6 +419,11 @@ func TestZeroTouchWindows(t *testing.T) {
 	run := ts.app.installs.runs[testToken]
 	if !strings.HasPrefix(got, "state=start\n") || !strings.Contains(got, "<DiskID>1</DiskID>") || run.secret == "" || run.secret == "typed" || run.password != run.secret {
 		t.Errorf("answers: %s", got)
+	}
+	for _, want := range []string{"<InputLocale>0407:00000407<", "<UserLocale>de-DE<", "<UILanguage>it-IT<", "<TimeZone>W. Europe Standard Time<"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %s in %s", want, got)
+		}
 	}
 	run.status.State = "done"
 	b := strings.Repeat("b", 22)

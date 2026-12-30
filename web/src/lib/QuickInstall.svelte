@@ -21,24 +21,12 @@
 	import { data } from '#lib/store.svelte.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
+	import { browserZone } from '#lib/zones.js';
 
 	// step: where it is, for the card around it (MachineCard.svelte)
 	// name: what the tab says
 	let { c, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
-
-	// browsers may know a zone by its old name (Asia/Calcutta), the list has the new one
-	const canonical = (timeZone) => {
-		try {
-			return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
-		} catch {
-			return '';
-		}
-	};
-	function browserZone(zones) {
-		const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		return zones.includes(here) ? here : (zones.find((z) => canonical(z) === here) ?? '');
-	}
 
 	let status = $state(null); // GET /install/MAC, or { state: 'starting' }
 	let offer = $state(null);

@@ -8,6 +8,7 @@
 	import { focusError, plain, submit } from '#lib/form.js';
 	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
 	import { data, load, run, setNextBoot } from '#lib/store.svelte.js';
+	import { browserZone } from '#lib/zones.js';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -31,10 +32,9 @@
 	const keymaps = $derived(keymapItems(offer?.keymaps));
 	const shared = $derived(Object.entries(errors).filter(([f]) => !f.includes(' ') && !['user', 'timezone', 'keymap'].includes(f)));
 
-	const zone = (zones) => {
-		const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		return zones.includes(here) ? here : 'Etc/UTC';
-	};
+	// the defaults follow the system until somebody picks another keyboard. windows.keymap: that of its language
+	const keymap = $derived(form?.keymap || (windows ? offer.defaults.windows?.keymap || windows.keymap : offer?.defaults.keymap) || guessKeymap(offer?.keymaps));
+
 	// a name for the new system, of what the machine is called
 	const hostname = (text) => text.toLowerCase().split('.')[0].replace(/[^a-z0-9]+/g, '-').slice(0, 15).replace(/^-+|-+$/g, '');
 
@@ -55,9 +55,8 @@
 			if (e.status !== 401) toast.error(e.message);
 			return;
 		}
-		const first = offer.systems.find((s) => s.image === offer.last) ?? offer.systems.find((s) => !s.bad);
-		const { user, keymap } = offer.defaults;
-		form = { system: first ? `${first.next} ${first.image}` : '', user, winUser: offer.defaults.windows?.user ?? '', timezone: zone(offer.zones), keymap: keymap || guessKeymap(offer.keymaps), scripts: {} };
+		const first = offer.systems.find((s) => s.image === offer.last && !s.bad) ?? offer.systems.find((s) => !s.bad);
+		form = { system: first ? `${first.next} ${first.image}` : '', user: offer.defaults.user, winUser: offer.defaults.windows?.user ?? '', timezone: browserZone(offer.zones), keymap: '', scripts: {} };
 		const names = new Set();
 		rows = picked.map((c, i) => {
 			let name = c.called;
@@ -99,7 +98,7 @@
 				image: system.image,
 				user: user.trim(),
 				timezone: form.timezone,
-				keymap: form.keymap,
+				keymap,
 				keys: windows ? '' : offer.defaults.keys,
 				scripts: scripts.filter((s) => form.scripts[s.id] ?? s.always).map((s) => s.id),
 				machines: rows.map(({ mac, hostname, disk }) => ({ mac, hostname, disk }))
@@ -221,12 +220,12 @@
 							{/if}
 							<Field.Field data-invalid={!!errors.timezone}>
 								<Field.Label>Time zone</Field.Label>
-								<SearchSelect items={offer.zones.map((z) => ({ value: z, label: z }))} value={form.timezone} onpick={(z) => (form.timezone = z)} aria-label="Time zone" class="phone:h-11" />
+								<SearchSelect items={offer.zones.map((z) => ({ value: z, label: z }))} value={form.timezone} onpick={(z) => (form.timezone = z)} placeholder="Pick one" aria-label="Time zone" class="phone:h-11" />
 								{@render problem('timezone')}
 							</Field.Field>
 							<Field.Field data-invalid={!!errors.keymap}>
 								<Field.Label>Keyboard</Field.Label>
-								<SearchSelect items={keymaps} value={form.keymap} onpick={(k) => (form.keymap = k)} aria-label="Keyboard" class="phone:h-11" />
+								<SearchSelect items={keymaps} value={keymap} onpick={(k) => (form.keymap = k)} aria-label="Keyboard" class="phone:h-11" />
 								{@render problem('keymap')}
 							</Field.Field>
 						</div>
