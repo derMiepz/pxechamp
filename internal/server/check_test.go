@@ -57,7 +57,7 @@ func TestCheck(t *testing.T) {
 			}
 		}
 	}
-	has(check(false, "memtest"), "looked in "+pluginDir(data)+" · there is no such folder, so no image plugins")
+	has(check(false, "uefi-shell"), "looked in "+pluginDir(data)+" · there is no such folder, so no image plugins")
 	os.MkdirAll(pluginDir(data), 0o755)
 	has(check(true, "my-linux"), "looked in "+pluginDir(data)+" · no image plugins there", `no image "my-linux"`)
 
@@ -80,7 +80,7 @@ func TestCheck(t *testing.T) {
 
 	// an example: that of DATA by its name, or a folder anywhere
 	os.CopyFS(filepath.Join(pluginDir(data), "winpe.example"), os.DirFS(repo+"/plugins/winpe.example"))
-	has(check(false), "looked in "+pluginDir(data)+" · no image plugins there")
+	has(check(false, "--entries", pluginParent(t, "js")), "looked in "+pluginDir(data)+" · no image plugins there") // not the built-in ones: they ask the internet
 	hint := "hint: winpe.example is an example: rename the folder to winpe to use it"
 	has(check(false, "winpe.example"), "checked "+pluginDir(data)+"/winpe.example\n", `warning: winpe: entry.yaml:`, `the file "boot.wim"`, hint)
 	has(check(false, pluginDir(data)+"/winpe.example/"), hint)
