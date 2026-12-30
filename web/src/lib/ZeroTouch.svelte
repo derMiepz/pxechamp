@@ -35,8 +35,13 @@
 	// the defaults follow the system until somebody picks another keyboard. windows.keymap: that of its language
 	const keymap = $derived(form?.keymap || (windows ? offer.defaults.windows?.keymap || windows.keymap : offer?.defaults.keymap) || guessKeymap(offer?.keymaps));
 
-	// a name for the new system, of what the machine is called
-	const hostname = (text) => text.toLowerCase().split('.')[0].replace(/[^a-z0-9]+/g, '-').slice(0, 15).replace(/^-+|-+$/g, '');
+	// a name for the new system, of what a machine is called
+	const plainName = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+	const hostname = (text) => plainName(text.split('.')[0]).slice(0, 15).replace(/-+$/, '');
+	// those that the other machines have, or get
+	const taken = $derived(
+		new Set(data.clients.filter((c) => !rows.some((r) => r.mac === c.mac)).flatMap((c) => [c.name, c.hostname, c.plan?.hostname, c.install?.hostname].map((name = '') => plainName(name.split('.')[0]))).filter(Boolean))
+	);
 
 	$effect(() => {
 		if (open) untrack(begin); // not again when a machine says something
@@ -57,10 +62,11 @@
 		}
 		const first = offer.systems.find((s) => s.image === offer.last && !s.bad) ?? offer.systems.find((s) => !s.bad);
 		form = { system: first ? `${first.next} ${first.image}` : '', user: offer.defaults.user, winUser: offer.defaults.windows?.user ?? '', timezone: browserZone(offer.zones), keymap: '', scripts: {} };
+		rows = picked; // taken: without them
 		const names = new Set();
 		rows = picked.map((c, i) => {
 			let name = c.called;
-			if (!name || names.has(name)) for (let n = i + 1; !name || names.has(name); n++) name = `pc-${n}`;
+			if (!name || names.has(name)) for (let n = i + 1; !name || names.has(name) || taken.has(name); n++) name = `pc-${n}`;
 			names.add(name);
 			const { disks = [], at = null } = offer.machines[c.mac] ?? {};
 			const good = disks.filter((d) => !d.bad);
@@ -78,11 +84,18 @@
 			}, () => {});
 	});
 
-	// {n} counts the machines
+	// {n} counts the machines, without the names that others have
 	let pattern = $state('');
 	function rename(text) {
 		pattern = text;
-		if (text.trim()) rows.forEach((r, i) => (r.hostname = text.includes('{n}') ? text.replaceAll('{n}', i + 1) : `${text}-${i + 1}`));
+		if (!text.trim()) return;
+		const named = (n) => (text.includes('{n}') ? text.replaceAll('{n}', n) : `${text}-${n}`);
+		let n = 0;
+		for (const r of rows) {
+			do n++;
+			while (taken.has(plainName(named(n))));
+			r.hostname = named(n);
+		}
 	}
 
 	const diskOf = (r) => r.disks.find((d) => d.key === r.disk);
@@ -264,6 +277,7 @@
 										<Field.Label for="zt-name-{r.mac}" class="text-xs">New name</Field.Label>
 										<Input id="zt-name-{r.mac}" bind:value={r.hostname} class="phone:h-11" aria-invalid={!!errors[`hostname ${r.mac}`]} {...plain} />
 										{@render problem(`hostname ${r.mac}`)}
+										{#if taken.has(plainName(r.hostname))}<Field.Description>Another machine has this name.</Field.Description>{/if}
 									</Field.Field>
 								{/if}
 								{#if r.disks.length}

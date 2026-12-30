@@ -18,7 +18,7 @@ Did it fail? **Last boot** tells you why.
 **Erase and install**. This erases the disk. The machine starts at once or at its next boot, within 24 hours, and only once.
 **Take back** stops it, and so does any key at the machine in the first seconds.
 
-Several machines: click **Select** in the list. **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on.
+Several machines: click **Select** in the list. **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
 
 PXEChamp must know the disks: start **Hardware scan** there once. If anything has changed since, the machine asks as usual.
 
