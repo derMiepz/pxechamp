@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,7 +12,7 @@ import (
 	"time"
 )
 
-// TestAddMachine: Add machine finds a PC that never booted from here, without root rights. It is turned off and
+// TestAddMachine: PXEChamp finds a PC that never booted from here by itself, without root rights. It is turned off and
 // added, and its first boot is the image that was picked for it. A namespace with its MAC and address stands in for the
 // system on its disk.
 func TestAddMachine(t *testing.T) {
@@ -22,13 +23,6 @@ func TestAddMachine(t *testing.T) {
 	n.setPassword(t, bin, data)
 	user := fmt.Sprint(os.Getuid())
 	sudo(t, "chown", "-R", user, data)
-	logs := n.start(t, ns+"-server", "pxechamp", true, "setpriv", "--reuid", user, "--clear-groups", "--inh-caps", "-all,+net_bind_service",
-		"--ambient-caps", "-all,+net_bind_service", "--bounding-set", "-all,+net_bind_service",
-		bin, "serve", "--interface", "eth0", "--data", data)
-	logs.wait(t, "start of pxechamp", 10*time.Second, func(l string) bool { return strings.Contains(l, "msg=starting") })
-	n.api(t, "POST", "/login", `{"password":"password1"}`)
-	n.api(t, "PUT", "/entries/hello", `{"enabled":true}`)
-
 	// it is sure of a neighbour for a second or so, not for up to 45
 	sudo(t, "ip", "netns", "exec", ns+"-server", "sh", "-c", "echo 1000 >/proc/sys/net/ipv4/neigh/eth0/base_reachable_time_ms")
 	pcs := map[string]string{"bios": "52:54:00:99:00:01", "uefi": "52:54:00:99:00:02"}
@@ -37,7 +31,15 @@ func TestAddMachine(t *testing.T) {
 		n.addNS(ns+"-"+arch, ips[arch]+"/24")
 		sudo(t, "ip", "-n", ns+"-"+arch, "link", "set", "eth0", "address", mac)
 	}
-	found := n.api(t, "POST", "/clients/find", "")
+	logs := n.start(t, ns+"-server", "pxechamp", true, "setpriv", "--reuid", user, "--clear-groups", "--inh-caps", "-all,+net_bind_service",
+		"--ambient-caps", "-all,+net_bind_service", "--bounding-set", "-all,+net_bind_service",
+		bin, "serve", "--interface", "eth0", "--data", data)
+	logs.wait(t, "start of pxechamp", 10*time.Second, func(l string) bool { return strings.Contains(l, "msg=starting") })
+	n.api(t, "POST", "/login", `{"password":"password1"}`)
+	n.api(t, "PUT", "/entries/hello", `{"enabled":true}`)
+
+	logs.wait(t, "the search after the start", 20*time.Second, func(l string) bool { return strings.Contains(l, `msg="find machines"`) })
+	found := n.api(t, "GET", "/clients/find", "") // sends nothing
 	t.Log(found)
 	for arch, mac := range pcs {
 		if !strings.Contains(found, fmt.Sprintf(`{"mac":"%s","hostname":"","ip":"%s"`, mac, ips[arch])) {
@@ -51,12 +53,28 @@ func TestAddMachine(t *testing.T) {
 	for arch := range pcs { // off
 		sudo(t, "ip", "-n", ns+"-"+arch, "link", "del", "eth0")
 	}
-	time.Sleep(10 * time.Second) // the kernel only remembers them now, and the next search is due
-	n.api(t, "POST", "/clients/find?now=1", "")
-	// the server itself, whose namespace the log is from, still has the router
-	logs.wait(t, "the search without them", 5*time.Second, func(l string) bool {
-		return strings.Contains(l, `msg="find machines"`) && strings.HasSuffix(l, "found=1")
-	})
+	off := time.Now()
+	time.Sleep(10 * time.Second) // the kernel only remembers them now, and a click searches again
+	var after struct {
+		Devices []struct {
+			MAC      string    `json:"mac"`
+			LastSeen time.Time `json:"last_seen"`
+		} `json:"devices"`
+	}
+	if err := json.Unmarshal([]byte(n.api(t, "POST", "/clients/find?now=1", "")), &after); err != nil {
+		t.Fatal(err)
+	}
+	there := 0
+	for _, d := range after.Devices {
+		if d.MAC == pcs["bios"] || d.MAC == pcs["uefi"] {
+			if there++; d.LastSeen.After(off) {
+				t.Errorf("%s is off, but was seen %v later", d.MAC, d.LastSeen.Sub(off))
+			}
+		}
+	}
+	if there != 2 {
+		t.Errorf("%d of 2 PCs stay in the list", there)
+	}
 
 	t.Run("boot", func(t *testing.T) {
 		for arch, mac := range pcs {

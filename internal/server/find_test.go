@@ -1,10 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -140,7 +142,7 @@ func TestFind(t *testing.T) {
 	}
 
 	ts.finds(t)
-	ts.want(t, c, "POST", find, "", 200, `"devices":[],"network":"10.0.0.0/24","part":false}`)
+	ts.want(t, c, "POST", find, "", 200, `"devices":[],"network":"10.0.0.0/24"}`)
 	ts.finds(t, neighbour{mac: mac2, ip: "10.0.0.100", at: time.Unix(1800000000, 0)}, neighbour{mac: mac1, ip: "10.0.0.9", hostname: "from-dns", at: time.Now()})
 	ts.want(t, c, "POST", find, "", 200, `"devices":[{"mac":"`+mac1+`","hostname":"from-dns","ip":"10.0.0.9","maker":"QEMU","last_seen":"`)
 	ts.want(t, c, "POST", find, "", 200, `{"mac":"`+mac2+`","hostname":"","ip":"10.0.0.100","maker":"QEMU","last_seen":"2027-01-15T08:00:00Z"`) // not now
@@ -179,10 +181,10 @@ func TestHeard(t *testing.T) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	cs.devices[mac1].at = time.Now().Add(-time.Hour)
-	for i := range maxClients {
+	for i := range maxDevices {
 		cs.device(fmt.Sprintf("52:54:00:98:%02x:%02x", i>>8, i&255), time.Now())
 	}
-	if len(cs.devices) != maxClients || cs.devices[mac1] != nil {
+	if len(cs.devices) != maxDevices || cs.devices[mac1] != nil {
 		t.Errorf("%d devices, the oldest is there: %v", len(cs.devices), cs.devices[mac1] != nil)
 	}
 }
@@ -370,16 +372,154 @@ func TestFindNotTooOften(t *testing.T) {
 	if most.Load() != 1 {
 		t.Errorf("%d searches at the same time", most.Load())
 	}
+	// a click while a search runs that takes long joins that one
+	sent.Store(0)
+	ago(time.Hour)
+	ts.app.findMu.Lock()
+	done := make(chan struct{})
+	go func() { ts.want(t, c, "POST", find+"?now=1", "", 200, mac1); close(done) }()
+	time.Sleep(100 * time.Millisecond)
+	ts.app.findAt, ts.app.findEnd = time.Now().Add(-11*time.Second), time.Now()
+	ts.app.findMu.Unlock()
+	if <-done; sent.Load() != 0 {
+		t.Error("a click while a search ran: one more search")
+	}
 	ago(20 * time.Second)
 	if _, body := ts.call(t, c, "POST", find, ""); !strings.Contains(body, `"again":99`) && !strings.Contains(body, `"again":10000`) {
 		t.Errorf("when to ask again: %s", body)
 	}
 	ts.app.findOn = "eth1" // another network since then
 	sent.Store(0)
-	ts.want(t, c, "POST", find, "", 200, `"part":false`)
+	ts.want(t, c, "POST", find, "", 200, `"network":"10.0.0.0/24"`)
 	own = "10.0.5.2/16"
-	ts.want(t, c, "GET", find, "", 200, `"network":"10.0.4.0/23","part":true`)
+	ts.want(t, c, "GET", find, "", 200, `"network":"10.0.4.0/23"`)
 	if sent.Load() != 1 {
 		t.Errorf("another interface: %d searches", sent.Load())
+	}
+}
+
+// By itself it searches soon after the start, then every 10 minutes, and says so once. What was there once stays in the list.
+func TestFindAlways(t *testing.T) {
+	ts := newTestApp(t)
+	c, cs := ts.loggedIn(t), ts.app.clients
+	ts.app.about.PXE = true
+	var said bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&said, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	sent, near, fails := 0, []neighbour{{mac: mac1, ip: "10.0.0.9", at: time.Now()}}, error(nil)
+	ts.app.search = func(_ string, quiet bool) ([]neighbour, *net.IPNet, error) {
+		if !quiet {
+			sent++
+		}
+		return near, parseNet(t, "10.0.0.2/24"), fails
+	}
+	step := func(what string, ago time.Duration, searches, lines int) {
+		t.Helper()
+		sent = 0
+		said.Reset()
+		if ts.app.findAt = time.Now().Add(-ago); ago == 0 {
+			ts.app.findAt = time.Time{}
+		}
+		ts.app.searchIdle()
+		if n := strings.Count(said.String(), "find machines"); sent != searches || n != lines {
+			t.Errorf("%s: %d searches and %d lines, not %d and %d: %s", what, sent, n, searches, lines, &said)
+		}
+	}
+	step("start", 0, 1, 1)
+	step("9 minutes later", 9*time.Minute, 0, 0)
+	step("10 minutes later, nothing new", 10*time.Minute, 1, 0)
+	near = []neighbour{{mac: mac2, ip: "10.0.0.3", at: time.Now()}}
+	step("one has gone, one has come", 10*time.Minute, 1, 1)
+	fails = errors.New("network is down")
+	step("no network", 10*time.Minute, 1, 1)
+	step("still none", 10*time.Minute, 1, 0)
+	fails = nil
+	step("back", 10*time.Minute, 1, 1)
+	ts.app.findOn = "eth1"
+	step("another interface", time.Minute, 1, 0)
+
+	// the setting counts at once
+	set := func(json string, status int, want string) {
+		t.Helper()
+		ts.want(t, c, "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,`+json+`}`, status, want)
+	}
+	set(`"scan_every":29`, 400, "every 30 to 86400 seconds")
+	set(`"scan_every":40`, 204, "")
+	step("30 seconds later, every 40", 30*time.Second, 0, 0)
+	step("40 seconds later, every 40", 40*time.Second, 1, 0)
+	set(`"automatic_scan":false`, 204, "") // and keeps the 40
+	step("turned off", time.Hour, 0, 0)
+	step("turned off, just started", 0, 0, 0)
+	ts.want(t, c, "POST", "/api/clients/find", "", 200, mac2)
+	if sent != 0 {
+		t.Errorf("turned off, a dialog is open: %d searches", sent)
+	}
+	ts.want(t, c, "POST", "/api/clients/find?now=1", "", 200, mac2)
+	if sent != 1 {
+		t.Errorf("turned off, a click: %d searches", sent)
+	}
+	set(`"automatic_scan":true`, 204, "")
+	step("on again", time.Minute, 1, 0)
+
+	// both are there without a search, the one that has gone comes last
+	cs.mu.Lock()
+	cs.devices[mac1].at = time.Now().Add(-time.Hour)
+	cs.mu.Unlock()
+	sent = 0
+	ts.want(t, c, "GET", "/api/clients/find", "", 200, `"devices":[{"mac":"`+mac2)
+	ts.want(t, c, "GET", "/api/clients/find", "", 200, `{"mac":"`+mac1)
+	if sent != 0 {
+		t.Error("a GET has searched")
+	}
+}
+
+// A network larger than what is searched is worth one warning, at the start and for each other network.
+func TestWarnLarge(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	var said bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&said, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	warn := func(ifname, own, want string) {
+		t.Helper()
+		said.Reset()
+		ts.app.warnLarge(ifname, parseNet(t, own))
+		if got := said.String(); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%s %s: %q, want %q", ifname, own, got, want)
+		}
+	}
+	warn("eth0", "10.0.5.2/16", "") // a dev server
+	ts.app.about.PXE = true
+	warn("eth0", "10.0.5.2/24", "")
+	warn("eth0", "10.0.5.2/23", "")
+	warn("eth0", "10.0.5.2/22", "level=WARN")
+	warn("eth0", "10.0.5.9/22", "") // only a new address
+	warn("eth1", "10.0.5.2/16", "interface=eth1 network=10.0.0.0/16 searched=10.0.4.0/23")
+	warn("eth0", "10.0.5.2/24", "")
+	warn("eth1", "10.0.5.2/16", "level=WARN")
+
+	// by the setting: lo has a /8
+	ts.app.startPXE = func(string, net.IP, string) (func(), error) { return func() {}, nil }
+	said.Reset()
+	for range 2 {
+		ts.want(t, c, "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,"interface":"lo"}`, 204, "")
+		ts.app.followAddress()
+	}
+	if n := strings.Count(said.String(), "network=127.0.0.0/8 searched=127.0.0.0/23"); n != 1 {
+		t.Errorf("%d warnings for lo: %s", n, &said)
+	}
+}
+
+func BenchmarkDeviceNoRoom(b *testing.B) {
+	cs := &clients{devices: map[string]*device{}}
+	for i := 0; b.Loop(); i++ {
+		if i == 0 {
+			for j := range maxDevices {
+				cs.device(fmt.Sprintf("52:54:00:98:%02x:%02x", j>>8, j&255), time.Unix(int64(j), 0))
+			}
+		}
+		cs.device(fmt.Sprintf("52:54:01:%02x:%02x:%02x", i>>16&255, i>>8&255, i&255), time.Unix(int64(maxDevices+i), 0))
 	}
 }
