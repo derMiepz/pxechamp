@@ -6,6 +6,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - `pxechamp completion --install` completes commands, options and images with Tab in bash, zsh and fish.
 - `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
+- Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR`.
 - `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
 - "Your folder has the name of a built-in image" says so in plain words.
 - The example for a Windows PE is the folder `winpe.example` now, and no image until you rename it to `winpe`. In it is a

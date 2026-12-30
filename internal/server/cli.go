@@ -45,18 +45,26 @@ func (e usageError) Error() string {
 	return e.msg + "\n  pxechamp " + e.cmd + " --help"
 }
 
-// parseFlags parses the args of command cmd. --help prints usage on out.
+// parseFlags parses the args of command cmd and returns those that are no options. Options count before and behind them,
+// up to a "--". --help prints usage on out.
 func parseFlags(out io.Writer, cmd, usage string, args []string, define func(fs *flag.FlagSet)) ([]string, error) {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	define(fs)
-	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
-		fmt.Fprint(out, usage)
-		return nil, errHelp
-	} else if err != nil {
-		return nil, usageError{cmd, err.Error()}
+	var rest []string
+	for {
+		if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+			fmt.Fprint(out, usage)
+			return nil, errHelp
+		} else if err != nil {
+			return nil, usageError{cmd, err.Error()}
+		}
+		left := fs.Args() // from the first that is no option, or behind "--"
+		if n := len(args) - len(left); len(left) == 0 || n > 0 && args[n-1] == "--" {
+			return append(rest, left...), nil
+		}
+		rest, args = append(rest, left[0]), left[1:]
 	}
-	return fs.Args(), nil
 }
 
 func updateCmd(args []string) error {

@@ -129,6 +129,8 @@ func TestCompletionShells(t *testing.T) {
 	for _, c := range []struct{ shell, script, want string }{
 		{"bash", `. completions/bash; compopt() { :; }; COMP_WORDS=(pxechamp check my) COMP_CWORD=2; _pxechamp; echo "${COMPREPLY[@]}"`, "my-linux"},
 		{"bash", `. completions/bash; COMP_WORDS=(pxechamp completion --) COMP_CWORD=2; _pxechamp; echo "${COMPREPLY[@]}"`, "--install --uninstall --help"},
+		{"bash", `. completions/bash; COMP_WORDS=(pxechamp check my-linux --w) COMP_CWORD=3; _pxechamp; echo "${COMPREPLY[@]}"`, "--watch"},
+		{"fish", `source completions/fish; complete -C "pxechamp check my-linux --w"`, "--watch"},
 		{"zsh", `source completions/zsh; print $_comps[pxechamp]`, "_pxechamp"},
 		{"fish", `source completions/fish; complete -C "pxechamp check deb"`, "debian-trixie"},
 		{"fish", `source completions/fish; complete -C "pxechamp check my"`, "my-linux/"},
