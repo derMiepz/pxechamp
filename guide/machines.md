@@ -5,7 +5,7 @@
 3. Restart. You see the boot menu, and the machine shows up under [Machines](clients.md).
 
 Optional: turn on Wake-on-LAN, and turn off ErP, which cuts the power of the network card. Then you can
-[turn the machine on](clients.md#turn-on) from the web UI.
+[wake the machine up](clients.md#wake-up) from the web UI.
 
 Leave Secure Boot on if you like. Some [images](entries.md) need it off.
 

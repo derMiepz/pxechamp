@@ -111,6 +111,7 @@
 	// how the last boot went: [result, what that means, color]
 	const outcome = $derived.by(() => {
 		if (!c) return [];
+		if (c.added) return ['Not booted yet', `Turn on network boot in its BIOS setup and put the network first in the boot order. Then wake it up or restart it.`];
 		if (!c.last && c.ip) return ['Menu shown'];
 		if (!c.last)
 			return [
@@ -235,7 +236,7 @@
 				{@render row('MAC', `${c.mac} · ${c.maker || 'Unknown'}`)}
 				{#if c.macs.length}{@render row('Other MACs', c.macs.join(', '))}{/if}
 				{@render row('Firmware', archs[c.arch] ?? 'Unknown')}
-				{@render row('Last seen', `${dateTime(c.last_seen)} · ${ago(c.last_seen)}`)}
+				{@render row(c.added ? 'Added' : 'Last seen', `${dateTime(c.last_seen)} · ${ago(c.last_seen)}`)}
 			</dl>
 		</Card.Content>
 	</Card.Root>

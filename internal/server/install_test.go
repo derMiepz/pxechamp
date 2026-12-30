@@ -429,6 +429,34 @@ func TestInstalled(t *testing.T) {
 	ts.want(t, c, "GET", "/api/v1/machines/"+installer1, "", 200, `"result":"installed","reason":""}],"installed":{"system":"Debian 13","hostname":"box","at":"`)
 }
 
+// A deleted machine comes back without its old installation. While one runs, it can't be deleted.
+func TestInstallDeleted(t *testing.T) {
+	ts, c := newInstallApp(t)
+	const path = "/api/clients/" + installer1
+	boot := func() { ts.call(t, http.DefaultClient, "GET", "/client/next?mac="+installer1+"&platform=efi", "") }
+	boot()
+	ts.newInstaller(t, testToken)
+	ts.want(t, c, "DELETE", path, "", 204, "") // it waits only
+	if got := ts.machine(t, testToken, url.Values{}); got != "state=gone\n" {
+		t.Errorf("the installer of a deleted machine: %q", got)
+	}
+	boot()
+	token := strings.Repeat("b", 22)
+	ts.newInstaller(t, token)
+	ts.machine(t, token, url.Values{"keyboard": {"1"}})
+	ts.want(t, c, "DELETE", path, "", 409, "an installation runs") // somebody answers at the machine
+	ts.machine(t, token, url.Values{"start": {"debian-13"}, "hostname": {"box"}})
+	ts.want(t, c, "DELETE", path, "", 409, "an installation runs")
+	ts.machine(t, token, url.Values{"state": {"done"}})
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"install":{"state":"done"`)
+	ts.want(t, c, "DELETE", path, "", 204, "")
+	boot()
+	if _, body := ts.call(t, c, "GET", "/api/v1/machines", ""); !strings.Contains(body, installer1) || strings.Contains(body, `"install":`) {
+		t.Errorf("it came back with its old installation: %s", body)
+	}
+	ts.want(t, c, "GET", "/api/install/"+installer1, "", 200, `"state":"none"`)
+}
+
 // SSH keys of the defaults, one by one.
 func TestInstallKeys(t *testing.T) {
 	ts, c := newInstallApp(t)
