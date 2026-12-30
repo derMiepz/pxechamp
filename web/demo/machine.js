@@ -17,13 +17,13 @@ export class Machine {
 	last = null;
 	next = '';
 	plan = undefined; // it installs itself (zerotouch.go)
+	stopped = ''; // why it did not
 	name = '';
 	notes = '';
 	macs = [];
 	boots = []; // before the last one
 	logs = {}; // of those, by their key
 	installed = null;
-	drives = [{ size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }];
 	known = Date.now() - 86400_000; // when something has read the disks, 0: nothing yet
 	hardware = null;
 	hwtests = []; // before the last one
@@ -35,7 +35,7 @@ export class Machine {
 	sockets = new Set();
 	run = 0;
 	constructor(server, facts) {
-		Object.assign(this, { server, arch: 'efi', hostname: '', model: '', serial: '', maker: '', disks: [], last_seen: now(), ...facts });
+		Object.assign(this, { server, arch: 'efi', hostname: '', model: '', serial: '', maker: '', disks: [], last_seen: now(), drives: [{ size: 500107862016, model: 'Demo SSD 500GB sata', serial: `DEMO${facts.mac.slice(-2)}01`, has: [] }], ...facts });
 	}
 	news() {
 		this.server.send('machine', {});
@@ -49,7 +49,7 @@ export class Machine {
 		const { mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, awaits, wake, name, notes, macs, found, added } = this;
 		const t = this.next ? this.server.target(this.next) : null, i = this.install;
 		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, added: added || undefined, off: !this.view && !found && Date.now() - Date.parse(added ? this.answered : last_seen) > 5 * 60_000, needs_key: false,
-			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu, plan: this.plan && { ...this.plan, answers: undefined },
+			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu, plan: this.plan && { ...this.plan, answers: undefined, own: undefined }, stopped: this.stopped || undefined,
 			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, percent: i.percent, unattended: !!i.windows || undefined, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
 	}
 
@@ -65,6 +65,13 @@ export class Machine {
 	};
 	// the picture behind the menu, as the server names it
 	picture = (kind) => `/api/splash/${encodeURIComponent(this.splash)}?${kind}`;
+
+	stopPlan(why) {
+		this.plan = undefined;
+		this.next = '';
+		this.stopped = why;
+		this.note('MENU', 'Did not install itself: ' + why, true);
+	}
 
 	// what is under way ends when something else begins: sleep throws then
 	begin() {
@@ -97,7 +104,8 @@ export class Machine {
 			const wish = this.next;
 			this.next = '';
 			const t = wish ? this.server.target(wish, this.arch) : null;
-			if (t && !t.problem) return this.note('MENU', `Next boot: ${t.label}`), this.load(t);
+			if (t && !t.problem) return this.note('MENU', `Next boot: ${t.label}`), this.load(t, true);
+			if (t && this.plan) this.stopPlan(`${t.entry?.name ?? t.label} ${t.problem}`);
 			if (t) (this.last = { label: t.label, at: now(), result: 'skipped', reason: `${t.entry?.name ?? t.label}${t.variant ? ' · ' + t.variant.label : ''} ${t.problem}` }), this.note('MENU', `Next boot skipped: ${t.label} ${t.problem}`, true);
 			if (!wish && waits) this.note('MENU', 'The menu waits');
 			this.menu(this.install ? 3 : !wish && waits ? 600 : this.server.state.settings.menu_timeout);
@@ -145,7 +153,9 @@ export class Machine {
 	menu(seconds) {
 		this.see(new Menu(this, seconds));
 	}
-	load(t) {
+	// wished: it is the next boot. Anything else takes the plan back
+	load(t, wished) {
+		if (this.plan && !wished) this.stopPlan('somebody has started something else there');
 		this.do(async (sleep) => {
 			const { entry, variant, label } = t, local = entry?.id === 'local';
 			this.remember();
@@ -241,18 +251,25 @@ export class Machine {
 	asksNow() {
 		this.show();
 		this.news();
-		const { answers } = this.plan ?? {};
+		const { answers, own } = this.plan ?? {};
 		if (!answers) return;
 		this.plan = undefined;
 		this.install.state = 'auto';
 		this.do(async (sleep) => {
 			await sleep(10_000); // planSettles
+			if (this.install.state !== 'auto') return; // somebody cancelled it
+			if (own && own.disks[0] !== answers.disk) {
+				this.install.state = 'waiting';
+				this.show();
+				return this.stopPlan(`the answer file erases ${own.disks[0]}, and the picked disk is ${answers.disk}`);
+			}
 			this.install.planned = true;
-			this.doInstall({ ...answers, password: this.install.offer.password });
+			this.doInstall({ ...answers, password: this.install.offer.password }, own);
 		});
 	}
-	doInstall(answers) {
-		if (this.install.windows) return this.doWindows(answers);
+	// own: the answer file of a plan, as it was then
+	doInstall(answers, own) {
+		if (this.install.windows) return this.doWindows(answers, own);
 		const i = this.install, { password: typed, ...rest } = answers;
 		i.answers = rest;
 		if (typed !== i.offer.password) i.offer.password = ''; // what somebody typed is kept nowhere
@@ -269,6 +286,7 @@ export class Machine {
 				}
 			i.took = Math.round((Date.now() - began) / 1000);
 			this.last.result = 'installed';
+			this.stopped = '';
 			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now(), scripts: rest.scripts?.length ? { state: 'waiting', failed: [] } : null };
 			const { installed } = this;
 			if (installed.scripts) setTimeout(() => ((installed.scripts.state = 'ok'), this.news()), 12_000);
@@ -276,7 +294,7 @@ export class Machine {
 				to('done', 100);
 				await sleep(1000);
 			}
-			this.holds(rest, ['1 512M vfat', '2 499G ext4 root'].map((p) => rest.disk + (/\d$/.test(rest.disk) ? 'p' : '') + p));
+			this.holds(rest, (size) => [`1 ${Math.floor(size / 2 ** 30)}G ext4 root`, '15 124M vfat'].map((p) => rest.disk + (/\d$/.test(rest.disk) ? 'p' : '') + p));
 			this.hostname = rest.hostname;
 			this.remember();
 			this.last = { label: this.server.entry('local').name, at: now(), result: '', reason: '' };
@@ -286,8 +304,9 @@ export class Machine {
 		});
 	}
 	// about 20 seconds: Setup writes, the machine restarts, and the new Windows says that it is there (windowsIsThere)
-	doWindows(answers) {
-		const i = this.install, { password: typed, ...rest } = answers, own = i.offer.defaults.answer_files?.find((f) => rest.image === `file:${f.id}`);
+	doWindows(answers, own) {
+		const i = this.install, { password: typed, ...rest } = answers;
+		own ??= i.offer.defaults.answer_files?.find((f) => rest.image === `file:${f.id}`);
 		i.answers = own ? { ...rest, hostname: own.name, user: '' } : rest;
 		if (own || typed !== i.offer.password) i.offer.password = '';
 		i.own = !!own;
@@ -301,7 +320,8 @@ export class Machine {
 				to('writing', p);
 				await sleep(150);
 			}
-			this.holds(rest, ['105 MB EFI system partition', '17 MB Microsoft reserved partition', '499 GB Basic data partition']);
+			// as unattend.xml parts it
+			this.holds(rest, (size) => (this.arch === 'bios' ? ['524 MB NTFS', `${gb(size - 524e6)} NTFS`] : ['315 MB EFI system partition', '17 MB Microsoft reserved partition', `${gb(size - 332e6)} Basic data partition`]));
 			Object.assign(i, { state: 'finishing', percent: 0 });
 			this.awaits = { since: now(), seen: true, here: false, windows: true };
 			this.see(null);
@@ -313,14 +333,15 @@ export class Machine {
 		if (i.own) return; // that one does not tell
 		i.state = 'done';
 		this.hostname = hostname;
+		this.stopped = '';
 		this.installed = { system: i.offer.systems.find((s) => s.id === image).label, hostname, at: now(), scripts: null };
 		this.last_seen = now();
 		this.news();
 	}
-	// what is on the disk of an installation now
+	// what is on the disk of an installation now, has: of its size
 	holds({ disk }, has) {
 		const at = this.planDisks(!!this.install.windows).findIndex((d) => d.name === disk);
-		if (at >= 0) this.drives[at] = { ...this.drives[at], has };
+		if (at >= 0) this.drives[at] = { ...this.drives[at], has: has(this.drives[at].size) };
 	}
 }
 

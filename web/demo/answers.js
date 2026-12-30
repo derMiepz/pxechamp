@@ -95,7 +95,7 @@ class Server {
 		const d = this.defaults, server = e.tags.includes('server'), iso = this.state.isos.find((i) => i.id === e.id);
 		const names = iso ? iso.editions.map((n) => `${e.name} ${n}`) : server ? ['Standard', 'Datacenter'].flatMap((n) => [`${e.name} ${n} Evaluation`, `${e.name} ${n} Evaluation (Desktop Experience)`]) : [e.name];
 		return { systems: names.map((n) => ({ id: n, label: n })), image: names.length === 1 ? names[0] : iso ? '' : names[1], windows: { server, keymap: keymapOf(e.language) },
-			keymaps: windowsKeymaps.toSorted(), zones: Intl.supportedValuesOf('timeZone'), defaults: { user: server ? 'Administrator' : d.windows.user, keymap: d.windows.keymap, answer_files: d.answer_files } };
+			keymaps: windowsKeymaps.toSorted(), zones: Intl.supportedValuesOf('timeZone'), defaults: { user: server ? 'Administrator' : d.windows.user, keymap: d.windows.keymap, timezone: d.windows.timezone, answer_files: d.answer_files } };
 	}
 	// what can install itself (planSystems in zerotouch.go)
 	planSystems() {
@@ -229,6 +229,7 @@ class Server {
 	// e has left the menu, so no machine boots it next time
 	takeBack(e) {
 		for (const m of this.machines.filter((m) => m.next.split('/')[0] === e.id)) {
+			if (m.plan) (m.plan = undefined), (m.stopped = `${e.name} was deleted`);
 			m.next = '';
 			m.note('MENU', `Next boot taken back: ${e.name} was deleted`);
 			m.news();
@@ -450,7 +451,7 @@ const routes = {
 		const digits = mac.toLowerCase().replace(/[:.\-\s]/g, ''), key = digits.match(/../g)?.join(':');
 		const old = s.machines.find((m) => m.mac === key);
 		refuse({ mac: !/^[0-9a-f][02468ace][0-9a-f]{10}$/.test(digits) ? 'enter the MAC of a network card, like 52:54:00:12:34:56' : old && `${old.name || old.hostname || old.model || key} is in the list already` });
-		const m = new Machine(s, { hostname: '', ip: '', ...devices.find((d) => d.mac === key), mac: key, added: true, arch: '' });
+		const m = new Machine(s, { hostname: '', ip: '', ...devices.find((d) => d.mac === key), mac: key, added: true, arch: '', known: 0 });
 		if (devices.some((d) => d.mac === key)) m.answered = now();
 		m.name = name.trim().slice(0, 64);
 		s.machines.push(m);
@@ -481,7 +482,7 @@ const routes = {
 	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
 		const m = s.machine(mac), t = next ? s.target(next, m.arch) : null;
 		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
-		if (next !== undefined) (m.next = next), (m.plan = undefined);
+		if (next !== undefined) (m.next = next), (m.plan = undefined), (m.stopped = '');
 		if (next !== undefined && m.install?.state === 'auto') m.install.state = 'waiting';
 		if (name !== undefined) m.name = name.trim().slice(0, 64);
 		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
@@ -502,7 +503,7 @@ const routes = {
 		await wait(300);
 		m.next = '';
 		m.note('MENU', `Next boot: ${t.label}`);
-		m.load(t);
+		m.load(t, true);
 	},
 	'POST /api/v1/machines/{mac}/restart': (s, { mac }) => s.machine(mac).restart(true),
 	'POST /api/v1/machines/{mac}/wake': (s, { mac }) => {
@@ -528,7 +529,8 @@ const routes = {
 		for (const { mac, hostname, disk } of machines) {
 			const m = s.machine(mac), at = m.pickable().findIndex((d) => d.key === disk), d = m.planDisks(!!windows)[at];
 			m.next = next;
-			m.plan = { system: y.label, hostname, disk: m.pickable()[at].text, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
+			m.stopped = '';
+			m.plan = { own: s.defaults.answer_files?.find((f) => image === `file:${f.id}`), system: y.label, hostname, disk: m.pickable()[at].text, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
 			m.note('MENU', `May install ${y.label} without questions at its next boot`);
 		}
 	},
