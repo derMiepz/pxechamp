@@ -402,7 +402,6 @@ const routes = {
 		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
 		m.news();
 	},
-	'POST /api/clients/{mac}/ask': () => null, // nobody is there to ask
 	'GET /api/clients/{mac}/screen': () => null, // see Socket
 	'POST /api/clients/{mac}/keys': (s, { mac }, { keys, tty }) => {
 		const m = s.machine(mac);

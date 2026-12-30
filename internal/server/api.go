@@ -89,7 +89,6 @@ type webApp struct {
 	// tests replace them
 	sendWake func(ifname string, macs ...string) error
 	search   func(ifname string, quiet bool) ([]neighbour, *net.IPNet, error)
-	ask      func(ifname, addr string) (mac string, asked bool, err error)
 	findMu   sync.Mutex // one search at a time
 	findAt   time.Time  // when the last one began
 	findOn   string     // and on which interface
@@ -124,7 +123,6 @@ func newWebApp(ab about, entries []*Entry, password string) (*webApp, error) {
 		sshHost:   sshKeyFile(ab.Data, sshHostFile, "nobody can log in from a terminal"),
 		sendWake:  sendWake,
 		search:    search,
-		ask:       ask,
 		key: sync.OnceValue(func() *ownKey {
 			k, err := loadKey(ab.Data)
 			if err != nil {
@@ -220,7 +218,6 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("POST /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("DELETE /api/clients/{mac}", a.protect(app.handleRemoveClient))
-	api.HandleFunc("POST /api/clients/{mac}/ask", a.protect(app.handleAsk))
 	api.HandleFunc("GET /api/clients/{mac}/screen", a.protect(app.handleScreen))
 	api.HandleFunc("POST /api/clients/{mac}/keys", a.protect(app.handleKeys))
 	api.HandleFunc("POST /api/clients/{mac}/start", a.protect(app.handleStartFound))

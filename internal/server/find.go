@@ -73,18 +73,7 @@ func (d *device) kind(mac, maker string) (string, int) {
 type neighbour struct {
 	mac, ip, hostname string
 	at                time.Time // when it answered last
-	state             uint16    // of the kernel, NUD_…
 	router            bool
-}
-
-// waits: the kernel still asks it, and it has not answered since then. It may be gone: without a word the kernel remembers
-// it for days.
-func (n neighbour) waits(since time.Time) bool {
-	return n.state&unix.NUD_INCOMPLETE != 0 || n.state&(unix.NUD_DELAY|unix.NUD_PROBE) != 0 && n.at.Before(since)
-}
-
-func (n neighbour) known() bool {
-	return n.mac != "" && n.ip != "" && n.state&(unix.NUD_INCOMPLETE|unix.NUD_FAILED) == 0
 }
 
 // device returns what is known of a MAC that was there at this time, a new one is added: when there is no room, for the
@@ -128,9 +117,6 @@ func (cs *clients) heard(req *dhcpv4.DHCPv4) {
 
 // answers notes when a machine that was added, and has not booted from here yet, was there. The caller holds mu.
 func (cs *clients) answers(c *client, at time.Time) {
-	if at.After(c.asked) { // a search has found it since it was asked last
-		c.silent = 0
-	}
 	if c.Added && at.After(c.answered) {
 		c.answered = at
 		cs.tell(c.MAC)
@@ -192,29 +178,34 @@ func knock(ifname string, from net.IP, to []net.IP) error {
 	return failed
 }
 
-// neighbours asks the kernel for all it has on an interface, also those that did not answer.
-func neighbours(ifindex int) ([]neighbour, error) {
+// neighbours asks the kernel who is known on an interface. waits: it still asks one that has not answered since then,
+// which may be gone: without a word the kernel remembers them for days.
+func neighbours(ifindex int, since time.Time) (list []neighbour, waits bool, err error) {
 	b, err := syscall.NetlinkRIB(unix.RTM_GETNEIGH, unix.AF_INET)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	msgs, err := syscall.ParseNetlinkMessage(b)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return readNeighbours(msgs, ifindex, time.Now()), nil
+	list, waits = readNeighbours(msgs, ifindex, time.Now(), since)
+	return list, waits, nil
 }
 
-func readNeighbours(msgs []syscall.NetlinkMessage, ifindex int, now time.Time) (list []neighbour) {
+// readNeighbours reads the answer of the kernel. Each is there once, with the address where it answered last:
+// some routers answer for many, and the kernel keeps the old address of a machine for days.
+func readNeighbours(msgs []syscall.NetlinkMessage, ifindex int, now, since time.Time) (list []neighbour, waits bool) {
 	for _, m := range msgs {
 		// struct ndmsg: family, 3 bytes of nothing, ifindex (4), state (2), flags, type. Then the attributes
 		if m.Header.Type != unix.RTM_NEWNEIGH || len(m.Data) < unix.SizeofNdMsg || int(binary.NativeEndian.Uint32(m.Data[4:])) != ifindex {
 			continue
 		}
-		n := neighbour{state: binary.NativeEndian.Uint16(m.Data[8:])}
-		if n.state&unix.NUD_NOARP != 0 || n.state == unix.NUD_NONE {
+		state := binary.NativeEndian.Uint16(m.Data[8:])
+		if state&(unix.NUD_INCOMPLETE|unix.NUD_FAILED|unix.NUD_NOARP) != 0 || state == unix.NUD_NONE {
 			continue
 		}
+		var n neighbour
 		for b := m.Data[unix.SizeofNdMsg:]; len(b) >= unix.SizeofRtAttr; {
 			size := int(binary.NativeEndian.Uint16(b))
 			if size < unix.SizeofRtAttr || size > len(b) {
@@ -232,61 +223,20 @@ func readNeighbours(msgs []syscall.NetlinkMessage, ifindex int, now time.Time) (
 			}
 			b = b[min((size+3)&^3, len(b)):]
 		}
-		list = append(list, n)
+		if state&(unix.NUD_DELAY|unix.NUD_PROBE) != 0 && n.at.Before(since) {
+			waits = true
+		}
+		if n.mac != "" && n.ip != "" {
+			list = append(list, n)
+		}
 	}
-	return list
-}
-
-// present are those that are known, each once, with the address where it answered last: some routers answer for many, and the
-// kernel keeps the old address of a machine for days.
-func present(list []neighbour) []neighbour {
-	list = slices.DeleteFunc(list, func(n neighbour) bool { return !n.known() })
 	slices.SortFunc(list, func(a, b neighbour) int { return cmp.Or(b.at.Compare(a.at), compareIP(a.ip, b.ip)) })
 	seen := map[string]bool{}
 	return slices.DeleteFunc(list, func(n neighbour) bool {
 		again := seen[n.mac]
 		seen[n.mac] = true
 		return again
-	})
-}
-
-// ask asks for the MAC that has an address in the network of an interface, "" = no answer. asked: whether it did, no other
-// network is asked. The kernel sends up to three packets, but only when it has heard nothing for up to 45 seconds.
-func ask(ifname, addr string) (mac string, asked bool, err error) {
-	n, err := interfaceNet(ifname)
-	if err != nil {
-		return "", false, err
-	}
-	iface, err := net.InterfaceByName(ifname)
-	if err != nil {
-		return "", false, err
-	}
-	ip := net.ParseIP(addr).To4()
-	if ip == nil || !n.Contains(ip) || ip.Equal(n.IP) {
-		return "", false, nil
-	}
-	began := time.Now()
-	if err := knock(ifname, n.IP, []net.IP{ip}); err != nil {
-		return "", false, err
-	}
-	for time.Since(began) < settlesIn {
-		list, err := neighbours(iface.Index)
-		if err != nil {
-			return "", false, err
-		}
-		i := slices.IndexFunc(list, func(o neighbour) bool { return o.ip == addr })
-		if i < 0 { // no room in its table
-			return "", false, nil
-		}
-		if o := list[i]; !o.waits(began) {
-			if o.known() {
-				mac = o.mac
-			}
-			break
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	return mac, true, nil
+	}), waits
 }
 
 // compareIP sorts addresses by their numbers, those without one last.
@@ -387,8 +337,7 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 		}
 	}
 	if quiet {
-		list, err := neighbours(iface.Index)
-		list = present(list)
+		list, _, err := neighbours(iface.Index, time.Time{})
 		mark(list)
 		return list, n, err
 	}
@@ -397,15 +346,14 @@ func search(ifname string, quiet bool) ([]neighbour, *net.IPNet, error) {
 		return nil, nil, err
 	}
 	time.Sleep(answersIn)
-	list, err := neighbours(iface.Index)
-	for err == nil && time.Since(began) < settlesIn && slices.ContainsFunc(list, func(n neighbour) bool { return n.mac != "" && n.waits(began) }) {
+	list, waits, err := neighbours(iface.Index, began)
+	for err == nil && waits && time.Since(began) < settlesIn {
 		time.Sleep(200 * time.Millisecond)
-		list, err = neighbours(iface.Index)
+		list, waits, err = neighbours(iface.Index, began)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	list = present(list)
 	mark(list)
 	lookupNames(list)
 	return list, n, nil

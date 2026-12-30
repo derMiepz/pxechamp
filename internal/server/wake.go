@@ -2,7 +2,6 @@ package server
 
 import (
 	"bytes"
-	"cmp"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,9 +13,6 @@ import (
 const (
 	quiet      = 5 * time.Minute // without a word for longer, a machine is most likely off
 	wakeCounts = time.Hour       // what a machine does later has nothing to do with it
-	askAgain   = 9 * time.Second // how often a machine is asked at most, however many look at its page
-	enough     = 2               // so many times without an answer in a row, and it is off
-	linkUp     = time.Minute     // a machine that starts loses its network again and again, and some switches take 45 seconds then
 )
 
 // wakeJSON: the machine was turned on here.
@@ -113,92 +109,14 @@ func (cs *clients) cameBy(c *client, how string) {
 	}
 }
 
-// handleAsk asks a machine whether it is there. Its page does so every 10 seconds while somebody looks at it.
-func (app *webApp) handleAsk(w http.ResponseWriter, r *http.Request) {
-	cs := app.clients
-	cs.mu.Lock()
-	c := cs.find(parseMAC(r.PathValue("mac")))
-	if c == nil {
-		cs.mu.Unlock()
-		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
-		return
-	}
-	mac, ip := c.MAC, cmp.Or(c.addr, c.IP)
-	o := app.consoles.get(mac)
-	linux := o != nil && o.scr.linux != nil                                       // that says every second that it is there
-	skip := !app.about.PXE || ip == "" || linux || time.Since(c.asked) < askAgain // a dev server sends nothing into the network
-	if !skip {
-		c.asked = time.Now()
-	}
-	cs.mu.Unlock()
-	if !skip {
-		got, asked, err := app.ask(app.net.Load().Interface, ip)
-		if err != nil {
-			problem(w, http.StatusBadGateway, "the machine could not be asked: "+err.Error())
-			return
-		}
-		if asked {
-			cs.noteAnswer(mac, ip, got)
-		}
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// noteAnswer notes which MAC has the address of a machine now, "" = nobody answered. An answer is no proof that it is on: many
-// network cards answer in standby. So it only takes back what the silence before it said. Another MAC is silence when it is
-// known at this address: a Wi-Fi repeater puts its own in place of all others.
-func (cs *clients) noteAnswer(mac, ip, got string) {
-	cs.mu.Lock()
-	defer cs.mu.Unlock()
-	c := cs.byMAC[mac]
-	if c == nil {
-		return
-	}
-	o, other, d := cs.consoles.get(mac), cs.find(got), cs.devices[got]
-	if got == "" || o == nil && (other != nil && other != c || other == nil && d != nil && d.ip == ip) {
-		c.silent++
-	} else {
-		c.silent = 0
-	}
-	gone := c.gone()
-	if gone && o != nil && o.scr.linux == nil {
-		cs.consoles.close(mac) // it was turned off in the menu, which says no goodbye
-	}
-	if gone != c.told {
-		c.told = gone
-		cs.tell(mac)
-	}
-}
-
-// linuxGone: its Linux showed its screen, and has ended since. Nobody asked for that here, nor was it an installation: then
-// the machine starts again.
-func (c *client) linuxGone() bool {
-	return c.pass != nil && c.pass.HostKey != "" && !c.pass.Windows && c.restart == "" && c.LastResult != "installed"
-}
-
-// gone: the machine does not answer any more, and nothing else was heard of it. Not while it may be starting: then nobody
-// answers for a while.
-func (c *client) gone() bool {
-	starts := c.since
-	if c.linuxGone() {
-		starts = time.Time{} // since is when that was
-	}
-	return c.silent >= enough && time.Since(starts) > quiet && time.Since(c.woken) > quiet &&
-		time.Since(c.logged) > linkUp // not LastSeen: an open menu keeps that new, also of a machine that was turned off in it
-}
-
 // off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too. One that
 // was added counts from when it was in the network last.
 func (c *client) off(o *console, install *installNow) bool {
-	installing := install != nil && install.State != "done" && install.State != "failed" &&
-		!(install.State == "starting" && time.Duration(install.Seconds)*time.Second > 2*quiet) // it never came up
+	installing := install != nil && install.State != "done" && install.State != "failed"
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
-	if o != nil || installing || asks {
-		return false
-	}
 	last := time.Unix(c.LastSeen, 0)
 	if c.Added {
 		last = c.answered
 	}
-	return c.gone() || time.Since(last) > quiet && time.Since(c.since) > quiet
+	return o == nil && !installing && !asks && time.Since(last) > quiet && time.Since(c.since) > quiet
 }

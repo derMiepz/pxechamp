@@ -8,7 +8,6 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. While the dialog is open it searches every
   30 seconds. Thanks to thakilla.
 - A click on a column sorts the machines, the last boot first by default. On a phone there is a list to pick from.
-- **Turn on** comes within about a minute when a machine has gone and its page is open. Before, it took 5 minutes.
 
 ## 0.1.0-beta.2 - 2026-12-29
 
