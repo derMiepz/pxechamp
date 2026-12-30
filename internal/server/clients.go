@@ -60,6 +60,8 @@ type client struct {
 	woken time.Time // when it was woken in the web UI, zero = it was not, or is in the menu since (wake.go)
 	came  string    // see wakeJSON
 
+	answered time.Time // Added: when it was in the network last, zero = not since the start of PXEChamp (find.go)
+
 	found *found // what "Start a broken system" shows (startsystem.go)
 	mute  bool   // its GRUB has not asked us since the last start of that
 	alone bool   // nor the time before: this time it shall not try
@@ -84,6 +86,8 @@ type clients struct {
 	dirty map[string]bool // the MACs whose rows are not in the database yet
 	told  map[string]bool // see tell
 
+	devices map[string]*device // by MAC, what else is in the network (find.go)
+
 	logs   []startLog // not in the database yet
 	pruned time.Time  // when the old ones were last deleted
 
@@ -91,7 +95,7 @@ type clients struct {
 }
 
 func newClients(db *sql.DB, ev *events) (*clients, error) {
-	cs := &clients{db: db, ev: ev, byMAC: map[string]*client{}, dirty: map[string]bool{}, told: map[string]bool{}, consoles: &consoles{byMAC: map[string]*console{}}}
+	cs := &clients{db: db, ev: ev, byMAC: map[string]*client{}, dirty: map[string]bool{}, told: map[string]bool{}, devices: map[string]*device{}, consoles: &consoles{byMAC: map[string]*console{}}}
 	rows, err := db.Query(`SELECT mac, hostname, ip, arch, model, serial, last_seen, next, last_entry, last_at, last_result, last_reason, hwtest, pass, profile FROM clients`)
 	if err != nil {
 		return nil, err
@@ -205,6 +209,9 @@ func (cs *clients) seen(mac, arch string) *client {
 		c = &client{MAC: mac}
 		cs.byMAC[mac] = c
 	}
+	if c.Added { // from now on its IP is the one it had in the menu
+		c.Added, c.IP = false, ""
+	}
 	c.LastSeen = now
 	if arch != "" {
 		c.Arch = arch
@@ -213,7 +220,7 @@ func (cs *clients) seen(mac, arch string) *client {
 	return c
 }
 
-// evict drops a machine to make room, never one with a name or a wish: first those that never got to the menu,
+// evict drops a machine to make room, never one with a name or a wish, or that somebody added: first those that never got to the menu,
 // then the one not seen for the longest time.
 func (cs *clients) evict() bool {
 	age := func(c *client) int64 {
@@ -224,7 +231,7 @@ func (cs *clients) evict() bool {
 	}
 	var old *client
 	for _, c := range cs.byMAC {
-		if c.Next == "" && c.Name == "" && (old == nil || age(c) < age(old)) {
+		if c.Next == "" && c.Name == "" && !c.Added && (old == nil || age(c) < age(old)) {
 			old = c
 		}
 	}
@@ -269,6 +276,11 @@ func (cs *clients) sawDHCP(req *dhcpv4.DHCPv4, file string) {
 	if h := req.HostName(); c != nil && h != c.Hostname && hostnameRE.MatchString(h) {
 		c.Hostname = h
 		cs.changed(c.MAC)
+	}
+	if c == nil {
+		cs.heard(req)
+	} else {
+		cs.answers(c, time.Now())
 	}
 }
 
@@ -645,8 +657,9 @@ type clientJSON struct {
 	Found    *found      `json:"found,omitempty"`
 	Name     string      `json:"name"` // its own one, from here
 	Notes    string      `json:"notes"`
-	MACs     []string    `json:"macs"` // of its other network cards
-	Off      bool        `json:"off"`  // most likely
+	MACs     []string    `json:"macs"`            // of its other network cards
+	Added    bool        `json:"added,omitempty"` // by hand, and it has not booted from here yet (find.go)
+	Off      bool        `json:"off"`             // most likely
 	Wake     *wakeJSON   `json:"wake,omitempty"`
 }
 
@@ -687,7 +700,7 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 	cs.findMakers()
 	list := []clientJSON{}
 	for _, c := range cs.byMAC {
-		j := clientJSON{c.MAC, c.Hostname, c.IP, c.Arch, *c.maker, c.Model, c.Serial, unixTime(c.LastSeen), nil, nil, app.consoles.menu(c.MAC), c.needsKey, app.installs.now(c.MAC), c.hwTest.shown(), nil, c.found, c.Name, c.Notes, append([]string{}, c.MACs...), false, nil}
+		j := clientJSON{c.MAC, c.Hostname, c.IP, c.Arch, *c.maker, c.Model, c.Serial, unixTime(c.LastSeen), nil, nil, app.consoles.menu(c.MAC), c.needsKey, app.installs.now(c.MAC), c.hwTest.shown(), nil, c.found, c.Name, c.Notes, append([]string{}, c.MACs...), c.Added, false, nil}
 		if p := c.pass; p != nil && !c.failed && (p.Sent || c.LastResult == "loading") {
 			since := c.since.Unix()
 			if c.since.IsZero() { // PXEChamp was restarted

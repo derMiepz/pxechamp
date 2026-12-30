@@ -2,6 +2,17 @@
 
 Every machine that has booted from the network. Click one to open its page.
 
+## Add a machine
+
+A machine that boots from the network comes into the list by itself. **Add machine** is for one that has not yet: pick it or
+type its MAC, then open it to give it a name and its next boot.
+
+- Plug in the cable of a laptop first: over Wi-Fi it has another MAC.
+- PXEChamp looks for machines every 10 minutes and remembers them until it restarts, also those that are off now.
+  Change that in the settings: **Automatic scan**. Off means: only a click on **Search** looks for them.
+- In a large network only the 512 addresses around PXEChamp are searched.
+- The machine still needs [network boot](machines.md).
+
 ## Next boot
 
 Pick an image beside **Screen**, **Console** and **Quick install**, and click **Reboot**. The machine starts it once.

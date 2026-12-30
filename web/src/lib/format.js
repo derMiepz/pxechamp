@@ -54,6 +54,24 @@ export const nextProblem = ({ next }) => (next?.problem ? `${next.label}${next.v
 // what a client is called: the name somebody gave it, else its hostname, else its model
 export const clientName = (c) => c.name || c.hostname || c.model || 'Unknown';
 
+// What the list of machines is sorted by; '' or 0 = has none, that comes last both ways. A machine that was added and never
+// booted counts from then, as its row says, and one that is in the boot menu now comes before all others.
+const byText = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare; // pc-9 before pc-10
+const sorts = {
+	name: (c) => c.name || c.hostname || c.model,
+	address: (c) => c.ip,
+	boot: (c) => (c.screen ? Infinity : Date.parse(c.last?.at ?? c.last_seen)),
+	next: (c) => (c.next ? `${c.next.label} ${c.next.variant ?? ''}` : '')
+};
+// by: name, address, boot or next, with a minus from the end
+export function sortClients(list, by) {
+	const key = sorts[by.replace('-', '')], way = by[0] === '-' ? -1 : 1;
+	return list
+		.map((c) => [key(c), c])
+		.sort(([a, x], [b, y]) => !a - !b || way * (typeof a === 'string' ? byText(a, b) : a < b ? -1 : +(a > b)) || (x.mac < y.mac ? -1 : 1))
+		.map(([, c]) => c);
+}
+
 // the states of Quick install on a machine while it is under way (installNow in install.go)
 export const installStates = {
 	starting: 'Booting',

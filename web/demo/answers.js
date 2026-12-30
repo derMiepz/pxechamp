@@ -1,9 +1,10 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
+import { devices, driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const found = (s, list) => ({ network: '192.0.2.0/24', again: 30_000, devices: list.filter((d) => !s.machines.some((m) => m.mac === d.mac)).map(({ gone = 0, ...d }) => ({ ...d, last_seen: ago(gone) })) });
 const now = () => new Date().toISOString();
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const pictures = import.meta.glob(['../../splash/*.png', '!**/card.png'], { eager: true, query: '?url', import: 'default' });
@@ -356,6 +357,21 @@ const routes = {
 	'GET /api/v1/machines/{mac}': (s, { mac }) => {
 		const { boots, installed, hardware, hwtests } = s.machine(mac);
 		return structuredClone({ boots, installed, hardware, hwtests });
+	},
+	'GET /api/clients/find': (s) => found(s, devices),
+	'POST /api/clients/find': async (s) => {
+		await wait(1500);
+		return found(s, devices);
+	},
+	'POST /api/clients': (s, p, { mac, name = '' }) => {
+		const digits = mac.toLowerCase().replace(/[:.\-\s]/g, ''), key = digits.match(/../g)?.join(':');
+		const old = s.machines.find((m) => m.mac === key);
+		refuse({ mac: !/^[0-9a-f][02468ace][0-9a-f]{10}$/.test(digits) ? 'enter the MAC of a network card, like 52:54:00:12:34:56' : old && `${old.name || old.hostname || old.model || key} is in the list already` });
+		const m = new Machine(s, { hostname: '', ip: '', ...devices.find((d) => d.mac === key), mac: key, added: true, arch: '' });
+		if (devices.some((d) => d.mac === key)) m.answered = now();
+		m.name = name.trim().slice(0, 64);
+		s.machines.push(m);
+		m.news();
 	},
 	'DELETE /api/clients/{mac}': (s, { mac }) => {
 		const m = s.machine(mac);
