@@ -5,7 +5,7 @@
 	import { setMode, setTheme, theme } from 'mode-watcher';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
-	import { clientName, matches } from '#lib/format.js';
+	import { clientName, connected, matches } from '#lib/format.js';
 	import { allThemes } from '#lib/prefs.svelte.js';
 	import { data, run } from '#lib/store.svelte.js';
 	import { choices, chosen, setNext } from '#lib/NextBoot.svelte';
@@ -59,7 +59,7 @@
 				heading: 'Actions',
 				items: [
 					...data.clients.map((c) => ({ label: `Next boot of ${clientName(c)}`, more: c.next?.label, tags: [c.mac, c.ip], Icon: ArrowRightIcon, then: nextBoots(c) })),
-					...data.clients.filter((c) => c.off).map((c) => ({ label: `Turn on ${clientName(c)}`, tags: [c.mac, c.ip], Icon: PowerIcon, run: () => run(() => api.post(`/v1/machines/${c.mac}/wake`), `Turning on ${clientName(c)}`) }))
+					...data.clients.filter((c) => !connected(c)).map((c) => ({ label: `Wake up ${clientName(c)}`, tags: [c.mac, c.ip], Icon: PowerIcon, run: () => run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${clientName(c)}`) }))
 				]
 			},
 			{ heading: 'Images', items: data.entries.filter((e) => e.enabled).map((e) => ({ label: e.name, more: e.version, tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })) },
