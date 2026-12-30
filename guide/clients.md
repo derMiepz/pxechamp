@@ -5,17 +5,17 @@ Every machine that has booted from the network. Click one to open its page.
 ## Next boot
 
 Pick an image beside **Screen**, **Console** and **Quick install**, and click **Reboot**. The machine starts it once.
-Is there no **Reboot**? Turn the machine on, or restart it there.
+In the boot menu the button is **Start**. Is it **Wake up**? Then the machine is off, or runs a system of its own: wake it, or restart it there.
 The machine must boot from the [network first](machines.md).
 
 **Reboot** works in the middle of Windows Setup, too. Unsaved work is lost.
 
 Did it fail? **Last boot** tells you why.
 
-## Turn on
+## Wake up
 
-**Turn on** starts a machine that is off, with the image you picked. Picked nothing? The boot menu
-waits 10 minutes for you.
+**Wake up** starts a machine that is off, with the image you picked. Picked nothing? The boot menu
+waits 10 minutes for you. A machine that is on stays as it is.
 
 Nothing happens? In its BIOS setup turn on Wake-on-LAN and turn off ErP.
 
@@ -24,6 +24,7 @@ Nothing happens? In its BIOS setup turn on Wake-on-LAN and turn off ErP.
 - **Upload files** copies files to the machine, or drop them on its screen: they land on the desktop, or in `/root`. A restart
   deletes them.
 - **Paste** types your text on the machine, Ctrl+Shift+V does it too.
+- **Keys** has what your browser keeps for itself, like Alt+Tab and Ctrl+Alt+Del.
 - On a phone: tap the screen to type. Not possible on a desktop yet.
 - Everybody with the PXEChamp password can watch and type here. You can turn it off in the settings: **Screen of Linux and
   Windows Setup**.

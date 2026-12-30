@@ -113,7 +113,7 @@ export class Machine {
 		const rows = { CPU: ['Demo CPU, 4 cores, 8 threads'], RAM: ['16 GB, 1 of 2 slots used'], 'RAM slots': ['DIMM 1: 16 GB DDR4 3200 MT/s', 'DIMM 2: empty'], Disks: this.disks.map((d) => `${d.name}: ${d.model}`), Graphics: ['Demo graphics'], Network: [`eno1: ${this.mac}`], Mainboard: [this.model], BIOS: ['1.0, 2026-01-15'], 'Secure Boot': ['off'], TPM: ['2.0'] };
 		this.hardware = { at: now(), rows: Object.entries(rows).flatMap(([label, values]) => values.map((value) => ({ label, value }))) };
 	}
-	turnOn() {
+	wakeUp() {
 		this.wake = { at: now(), came: '' };
 		this.news();
 		this.boot(4000, true);

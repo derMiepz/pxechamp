@@ -14,7 +14,7 @@ import (
 
 var hexDump = regexp.MustCompile(`^\s+0x[0-9a-f]+:((?:\s+[0-9a-f]{2,4})+)`)
 
-// TestWake looks at the packets of "Turn on": what is in them, and that they leave by the interface of
+// TestWake looks at the packets of "Wake up": what is in them, and that they leave by the interface of
 // PXEChamp only, without root rights. QEMU can not be woken, so the VM is started when they are there.
 func TestWake(t *testing.T) {
 	n := newTestnet(t)
@@ -95,4 +95,38 @@ func TestWake(t *testing.T) {
 			return strings.Contains(l, `msg="next boot"`) && strings.Contains(l, "image=hello")
 		})
 	})
+}
+
+// TestMenuOff: a machine that is turned off in its menu says no goodbye. Its screen is gone within 40 seconds, but not that
+// of one that waits there without a word.
+func TestMenuOff(t *testing.T) {
+	n := newTestnet(t)
+	_, api := n.withImages(t)
+	api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":0,"linux_screen":true}`) // 0: it waits for ever
+	screen := func() bool { return strings.Contains(api(t, "GET", "/v1/machines", ""), `"screen":true`) }
+	for i, uefi := range []bool{false, true} {
+		t.Run(map[bool]string{false: "bios", true: "uefi"}[uefi], func(t *testing.T) {
+			vm := "TestMenuOff-" + fmt.Sprint(uefi)
+			n.vm(t, vm, fmt.Sprintf("52:54:00:99:04:%02x", i+1), uefi, 512, "virtio-net-pci")
+			for start := time.Now(); !screen(); time.Sleep(200 * time.Millisecond) {
+				if time.Since(start) > 120*time.Second {
+					t.Fatal("no menu")
+				}
+			}
+			for start := time.Now(); time.Since(start) < 75*time.Second; time.Sleep(500 * time.Millisecond) {
+				if !screen() {
+					t.Fatalf("the menu that waits is gone after %s", time.Since(start))
+				}
+			}
+			n.monitor(t, vm, "quit")
+			start := time.Now()
+			for screen() {
+				if time.Since(start) > 40*time.Second {
+					t.Fatal("the menu of a machine that is off is still there")
+				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			t.Logf("gone after %s", time.Since(start).Round(100*time.Millisecond))
+		})
+	}
 }
