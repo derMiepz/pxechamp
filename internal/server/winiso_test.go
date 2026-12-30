@@ -122,6 +122,22 @@ func TestWindowsISOUnattended(t *testing.T) {
 	}
 }
 
+// The names on the page are translated, but Pro is the one that is picked in each language.
+func TestWindowsOfferFrench(t *testing.T) {
+	ts := newTestApp(t)
+	install := fakeWIM(winImage{"Windows 11 Home", "Client", 9, 26100, "Windows 11 Famille"}, winImage{"Windows 11 Pro", "Client", 9, 26100, "Windows 11 Professionnel"})
+	e := ts.app.upd.entry("windows-11-pro")
+	img := fstest.MapFS{}
+	for name, text := range winFiles(install) {
+		img[name] = &fstest.MapFile{Data: []byte(text)}
+	}
+	ts.app.share.isos = map[string]fs.FS{e.shareName(ts.app.about.Data): img}
+	o := installOffer{}
+	if err := ts.app.winOffer(httptest.NewRequest("POST", "/", nil), mac1, e, &o); err != nil || o.Image != "Windows 11 Pro" || o.system(o.Image).Label != "Windows 11 Professionnel" {
+		t.Errorf("offers %q of %v: %v", o.Image, o.Systems, err)
+	}
+}
+
 // An ISO of a Windows gets a share of its own while the server runs, and those who are connected stay so.
 func TestWindowsISOShare(t *testing.T) {
 	ts, addr := withWindows(t, false)

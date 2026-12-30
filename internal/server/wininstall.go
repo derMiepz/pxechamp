@@ -102,7 +102,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 			label = i.Name
 		}
 		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
-		if o.Image == "" && e.iso == nil && (label == e.Name || i.Type == "Server") { // with a desktop
+		if o.Image == "" && e.iso == nil && (i.Name == e.Name || i.Type == "Server") { // with a desktop. The label is translated: "Windows 11 Professionnel"
 			o.Image = i.Name
 		}
 	}
