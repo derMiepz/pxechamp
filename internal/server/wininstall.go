@@ -36,6 +36,7 @@ type winInstall struct {
 	Keymap   string `json:"keymap,omitempty"` // of its language, when that is not English
 	language string
 	uefi     bool
+	oldTrial bool   // an evaluation before 24H2: with an empty key its setup finds no licence terms
 	url      string // of PXEChamp, as the machine reaches it
 }
 
@@ -97,6 +98,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 			continue
 		}
 		win.Server, win.language = i.Type != "Client", i.Language
+		win.oldTrial = strings.HasSuffix(i.Edition, "Eval") && i.Build < win24H2
 		label := i.Display
 		if label == "" {
 			label = i.Name
@@ -250,7 +252,7 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
 		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
-		"UEFI": w.uefi, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
+		"UEFI": w.uefi, "OldTrial": w.oldTrial, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
 		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err
