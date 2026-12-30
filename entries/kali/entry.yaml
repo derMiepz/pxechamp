@@ -8,7 +8,7 @@ screen: graphical
 screen_net: true # as Debian
 boot:
   kernel: debian-installer/amd64/linux
-  initrd: [debian-installer/amd64/initrd.gz]
+  initrd: [debian-installer/amd64/initrd.gz, {file: wgetrc, as: /etc/wgetrc}]
   cmdline: ip=dhcp net.ifnames=0 vga=788 initrd=initrd.magic # an installed Kali has eth0, the installer has to write that name
 options:
   - {name: Graphical installer, default: true}
