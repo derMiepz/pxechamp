@@ -324,8 +324,10 @@ func TestUnattendedISO(t *testing.T) {
 		t.Errorf("unknown after a restart: %v", err)
 	}
 	for last, want := range map[int64]bool{1: true, time.Now().Unix() + 60: false} { // it is the same machine as one with another card, which booted something else before or after
+		ts.app.clients.mu.Lock()
 		cl := *ts.app.clients.byMAC[mac1]
 		ts.app.clients.absorb(&cl, &client{MAC: "52:54:00:99:00:09", LastEntry: "Mint", LastAt: last})
+		ts.app.clients.mu.Unlock()
 		if cl.Unattended != want || (cl.LastEntry == "Mint") == want {
 			t.Errorf("last boot of the other at %d: %q %v", last, cl.LastEntry, cl.Unattended)
 		}
