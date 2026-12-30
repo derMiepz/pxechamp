@@ -174,3 +174,15 @@ each other. Do not download from a site whose robots.txt or terms forbid it.
 | `log(text)` | a line for the log of the server |
 
 An error thrown in `resolve()` keeps the installed version, and the page **Images** shows it.
+
+A second address, for when the first one answers with an error (the 30 seconds are for both together):
+
+```js
+let page;
+try {
+  page = http.get("https://example.org/latest");
+} catch (e) {
+  log("example.org:", e);
+  page = http.get("https://mirror.example.net/latest");
+}
+```
