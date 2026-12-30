@@ -26,6 +26,26 @@ type udf struct {
 type tree struct {
 	r     io.ReaderAt
 	nodes map[string]*node
+	left  int64 // bytes of directories and names that may still be read, see take
+}
+
+// take counts n bytes that the image makes us keep or read. Its own sizes can say anything, and a small image can name
+// the same bytes again and again, so the limit is for all of them together.
+func (t *tree) take(n int64) error {
+	if t.left -= n; t.left < 0 {
+		return errors.New("its directories are too large")
+	}
+	return nil
+}
+
+// readAll reads size bytes, and takes no memory for them when the image ends before.
+func readAll(r io.ReaderAt, off, size int64) ([]byte, error) {
+	if _, err := r.ReadAt(make([]byte, 1), off+size-1); err != nil {
+		return nil, err
+	}
+	b := make([]byte, size)
+	_, err := r.ReadAt(b, off)
+	return b, err
 }
 
 type node struct {
@@ -44,6 +64,7 @@ const (
 	blockSize  = 2048
 	maxNodes   = 100_000
 	maxDirSize = 16 << 20
+	maxRead    = 64 << 20
 )
 
 var (
@@ -61,7 +82,7 @@ func OpenUDF(r io.ReaderAt) (fs.FS, error) {
 }
 
 func openUDF(r io.ReaderAt) (*udf, error) {
-	u := &udf{tree: tree{r, map[string]*node{}}, dirs: map[int64]bool{}}
+	u := &udf{tree: tree{r, map[string]*node{}, maxRead}, dirs: map[int64]bool{}}
 	anchor, err := u.block(256)
 	if err != nil || le.Uint16(anchor) != 2 {
 		return nil, errUDF
@@ -104,6 +125,9 @@ func (u *udf) walk(name string, n int64) error {
 		return fmt.Errorf("%s: too many files", name)
 	}
 	f, err := u.entry(n)
+	if err == nil {
+		err = u.take(int64(len(name)))
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
@@ -115,9 +139,15 @@ func (u *udf) walk(name string, n int64) error {
 	if f.size > maxDirSize || u.dirs[n] {
 		return fmt.Errorf("%s: directory too large or in a loop", name)
 	}
+	if err := u.take(f.size); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
 	u.dirs[n] = true
-	b := make([]byte, f.size)
-	if _, err := f.ReadAt(u.r, b, 0); err != nil && err != io.EOF {
+	if f.size == 0 {
+		return nil
+	}
+	b, err := readAll(contents{f, u.r}, 0, f.size)
+	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	for len(b) >= 38 {
