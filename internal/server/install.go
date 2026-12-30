@@ -647,7 +647,7 @@ func (l *installs) forget(macs []string) bool {
 	defer l.mu.Unlock()
 	l.expire()
 	for _, i := range l.runs {
-		if slices.Contains(macs, i.offer.MAC) && slices.Contains([]string{"answered", "started", "loading", "writing", "finishing"}, i.status.State) {
+		if slices.Contains(macs, i.offer.MAC) && slices.Contains([]string{"keyboard", "answered", "started", "loading", "writing", "finishing"}, i.status.State) {
 			return false
 		}
 	}

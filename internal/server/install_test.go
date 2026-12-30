@@ -439,6 +439,7 @@ func TestInstallDeleted(t *testing.T) {
 	token := strings.Repeat("b", 22)
 	ts.newInstaller(t, token)
 	ts.machine(t, token, url.Values{"keyboard": {"1"}})
+	ts.want(t, c, "DELETE", path, "", 409, "an installation runs") // somebody answers at the machine
 	ts.machine(t, token, url.Values{"start": {"debian-13"}, "hostname": {"box"}})
 	ts.want(t, c, "DELETE", path, "", 409, "an installation runs")
 	ts.machine(t, token, url.Values{"state": {"done"}})
