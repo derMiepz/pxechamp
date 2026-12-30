@@ -359,7 +359,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 			j.Problem = err.Error()
 		}
 		if e.plugin {
-			j.Own = "plugin"
+			j.Own, j.Warning = "plugin", e.warning
 		}
 		if e.iso != nil {
 			j.Own = "iso"
@@ -369,7 +369,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if winThere && len(missingDrivers(app.about.Data)) > 0 {
-			j.Warning = "The driver for Realtek 10 GbE cards (RTL8127) could not be downloaded. Machines with such a card can't start the setup. The next update tries again."
+			j.Warning = "Drivers from Microsoft could not be downloaded, for Realtek 10 GbE cards (RTL8127) or virtual machines (VirtIO). Without its driver a machine can't start the setup. The next update tries again."
 		}
 		picked := e.picked(states[e.ID].Picked)
 		for _, o := range e.Options {

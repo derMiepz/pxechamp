@@ -54,7 +54,7 @@ class Server {
 		this.driverPacks = structuredClone(driverPacks);
 		state.isos = [];
 		for (const iso of isos) this.addISO(...iso);
-		this.defaults = { user: '', keys: '', keymap: 'us', saved: false, scripts, key_list: keys, windows: { user: '', keymap: '' } };
+		this.defaults = { user: '', keys: '', keymap: 'us', timezone: '', zones: Intl.supportedValuesOf('timeZone'), saved: false, scripts, key_list: keys, windows: { user: '', keymap: '', timezone: '' } };
 		this.machines = [];
 		fillMachines(this, (facts) => {
 			const m = new Machine(this, facts);
@@ -437,9 +437,9 @@ const routes = {
 		if (confirm) m.doInstall(answers);
 	},
 	'GET /api/install/defaults': (s) => s.defaults,
-	'PUT /api/install/defaults': (s, p, { user, password, forget, keymap }) => {
+	'PUT /api/install/defaults': (s, p, { user, password, forget, keymap, timezone }) => {
 		refuse({ user: user && badUser(user), password: badPassword(password) });
-		Object.assign(s.defaults, { user, keymap, saved: !!password || (s.defaults.saved && !forget) });
+		Object.assign(s.defaults, { user, keymap, timezone, saved: !!password || (s.defaults.saved && !forget) });
 	},
 	'POST /api/install/keys': async (s, p, body) => {
 		const k = await sshKey(body), d = s.defaults;
@@ -451,9 +451,9 @@ const routes = {
 	'POST /api/install/scripts': (s, p, body) => saveScript(s, s.defaults, body),
 	'PUT /api/install/scripts/{id}': (s, { id }, body) => saveScript(s, s.defaults, body, id),
 	'DELETE /api/install/scripts/{id}': (s, { id }) => void (s.defaults.scripts = s.defaults.scripts.filter((o) => o.id !== id)),
-	'PUT /api/install/windows-defaults': (s, p, { user, keymap }) => {
+	'PUT /api/install/windows-defaults': (s, p, { user, keymap, timezone }) => {
 		refuse({ user: user && !/^[\w -]{1,20}$/.test(user) && 'the user takes up to 20 letters, digits, spaces, _ and -' });
-		s.defaults.windows = { user, keymap };
+		s.defaults.windows = { user, keymap, timezone };
 	},
 	'POST /api/install/answer-files': (s, p, { name = '', text = '' }) => {
 		refuse({ name: !name.trim() && 'enter a name of up to 60 characters', text: !text.includes('<unattend') && 'this is no answer file: it has to begin with <unattend>' });

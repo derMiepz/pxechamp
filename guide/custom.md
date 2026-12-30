@@ -43,9 +43,20 @@ cp ~/build/vmlinuz .new && mv .new vmlinuz
 ### Always the newest version
 
 A `resolve.js` beside `entry.yaml` returns the newest version and its files. PXEChamp downloads them when the version is a new one.
-The folders `tinycore`, `talos` and `winpe` are examples to copy.
+The folders `tinycore` and `talos` are examples to copy.
 
-The [skill](skill.md) lists all fields and functions, and an AI agent can write both files with it. `pxechamp check my-linux` finds faults.
+The [skill](skill.md) lists all fields and functions, and an AI agent can write both files with it.
+
+### Check your plugin
+
+Write it in any folder and check it there:
+
+```sh
+pxechamp check --watch ./my-linux/
+```
+
+At each save it says `all fine`, or the file and the line with the fault. What `resolve.js` prints with `log()` is there, too.
+Then copy the folder into `custom/image-plugins/`.
 
 ### Windows PE
 
@@ -53,23 +64,14 @@ It needs only your `boot.wim`, no wimboot and no BCD:
 
 1. Install the [Windows ADK and its WinPE add-on](https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install) on any Windows.
 2. Open **Deployment and Imaging Tools Environment** as administrator and type `copype amd64 C:\WinPE`.
-3. Copy `C:\WinPE\media\sources\boot.wim` into `custom/image-plugins/winpe/`.
+3. Copy `C:\WinPE\media\sources\boot.wim` into `custom/image-plugins/winpe.example/` and rename that folder to `winpe`.
 4. Add **My WinPE** on the page **Images**.
 
 The drivers on the page **Windows** are only for Windows Setup. Add yours to `boot.wim` with `Dism /Add-Driver`.
 
-Do you build it again and again? Put `boot.wim`, `version.txt` and `sha256sum.txt` on a web server, and this `resolve.js` beside
-`entry.yaml` in place of `boot.wim`:
-
-```js
-function resolve() {
-  const base = "https://files.example.org/winpe/";
-  return {
-    version: http.get(base + "version.txt").trim(),
-    files: [{ url: base + "boot.wim", sumsUrl: base + "sha256sum.txt" }],
-  };
-}
-```
+Do you build it again and again? Put `boot.wim`, `version.txt` and `sha256sum.txt` on a web server, write its address into
+[`resolve.js.example`](https://github.com/wubbl0rz/pxechamp/blob/master/plugins/winpe.example/resolve.js.example) in that folder and rename it
+to `resolve.js`. PXEChamp then downloads each new version.
 
 ## Firmware updates
 

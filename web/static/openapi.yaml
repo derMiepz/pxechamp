@@ -204,7 +204,7 @@ paths:
         |---|---|---|
         | `machine` | a machine did something: get the machines again | `mac`, or null |
         | `images` | an image may have changed: get the images again | null |
-        | `progress` | an image is being downloaded | as `progress` of the image |
+        | `progress` | an image is being downloaded, or with the id `pxechamp` its own upgrade | as `progress` of the image |
         | `run` | an update ended | `id`, `name`, `result` (installed, updated, current, failed), `old`, `new`, `error` |
         | `ping` | every 10 seconds | |
       responses:

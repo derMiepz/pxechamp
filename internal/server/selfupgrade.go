@@ -87,7 +87,10 @@ func selfUpgrade(args []string) error {
 			return nil
 		}
 	}
-	if err := replaceProgram(exe, v, releases+"/download/v"+v+"/"+name, sum); err != nil {
+	p := newProgress("pxechamp " + v)
+	err = replaceProgram(exe, v, releases+"/download/v"+v+"/"+name, sum, func(done, total int64) { p.report("downloading", done, total) })
+	p.stop()
+	if err != nil {
 		return err
 	}
 	fmt.Printf("upgraded %s → %s%s\n", version(), v, ui.Aside("restart pxechamp serve; "+exe+".old is the old one until then"))
@@ -172,9 +175,25 @@ func get(url string) (io.ReadCloser, int64, error) {
 	return r.Body, r.ContentLength, nil
 }
 
+// counter reports how much was written to it.
+type counter struct {
+	done, total int64
+	report      func(done, total int64)
+	last        time.Time
+}
+
+func (c *counter) Write(b []byte) (int, error) {
+	c.done += int64(len(b))
+	if time.Since(c.last) > reportEvery {
+		c.last = time.Now()
+		c.report(c.done, c.total)
+	}
+	return len(b), nil
+}
+
 // replaceProgram puts the program at url in the place of exe when its checksum is right and it
 // runs. The old one stays as exe.old until serve has started (ready).
-func replaceProgram(exe, version, url, sum string) error {
+func replaceProgram(exe, version, url, sum string, report func(done, total int64)) error {
 	f, err := os.CreateTemp(filepath.Dir(exe), ".pxechamp-*")
 	if err != nil {
 		return fmt.Errorf("%w\n  sudo pxechamp self-upgrade", err)
@@ -186,12 +205,9 @@ func replaceProgram(exe, version, url, sum string) error {
 		return err
 	}
 	defer body.Close()
-	p := newProgress("pxechamp " + version)
-	p.report("downloading", 0, size)
-	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(f, h), body)
-	p.stop()
-	if err != nil {
+	h, c := sha256.New(), &counter{total: size, report: report}
+	report(0, size)
+	if _, err = io.Copy(io.MultiWriter(f, h, c), body); err != nil {
 		return err
 	}
 	if hex.EncodeToString(h.Sum(nil)) != sum {

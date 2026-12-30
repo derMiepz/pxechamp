@@ -10,7 +10,7 @@ if exist pxechamp-screen.exe start pxechamp-screen.exe
 echo Connecting to PXEChamp ...
 set n=0
 :map
-net use {{.Share}}{{if ne .Port "445"}} /tcpport:{{.Port}}{{end}} /user:pxechamp {{.Password}} >X:\share.txt 2>&1 && {{if .Unattended}}goto unattended{{else}}exit{{end}}
+net use {{.Share}}{{if ne .Port "445"}} /tcpport:{{.Port}}{{end}} /user:pxechamp {{.Password}} >X:\share.txt 2>&1 && {{if .Unattended}}goto unattended{{else if .Old}}goto old{{else}}exit{{end}}
 set /a n+=1
 rem Without a card ipconfig has a title only, in any language: no colon
 if %n% equ 3 ipconfig | find ":" >nul || goto fail
@@ -24,6 +24,12 @@ cls
 echo Unattended: open this page and pick this machine.
 echo {{.Page}}
 start /wait pxechamp-screen.exe ask
+exit
+{{else if .Old}}:old
+rem With an answer file the setup leaves out the page for the product key: only for a machine that runs a driver of ours
+set args=
+reg query HKLM\SYSTEM\CurrentControlSet\Control\Class /s /v InfPath | find /i "oem" >nul && set args= /unattend:X:\drivers\drivers.xml
+>X:\setup.cmd echo {{.Share}}\setup.exe%args%
 exit
 {{end}}:fail
 ipconfig /all

@@ -4,6 +4,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { api, auth } from '#lib/api.js';
 import { installName } from '#lib/format.js';
+import { measure } from '#lib/speed.svelte.js';
 import { arrived } from '#lib/upgrade.js';
 
 export const data = $state({
@@ -177,6 +178,8 @@ function listen() {
 	for (const kind of ['open', 'ping', 'progress', 'images', 'machine', 'run']) events.addEventListener(kind, () => restart());
 	events.addEventListener('progress', (ev) => {
 		const p = JSON.parse(ev.data);
+		measure(p.id, p.done, `${p.phase} ${p.file ?? ''}`);
+		if (p.id === 'pxechamp' && data.upgrade) data.upgrade.progress = p; // its own upgrade
 		for (const e of data.entries) if (e.enabled && e.files === p.id) Object.assign(e, { status: 'updating', progress: p });
 		for (const i of data.isos) if (i.state === 'loading' && i.id === p.id) Object.assign(i, { size: p.done, total: p.total });
 	});

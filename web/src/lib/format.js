@@ -86,6 +86,9 @@ export const installStates = {
 
 // post-install scripts (scriptType in install.go)
 export const scriptTypes = { script: 'Script', 'cloud-init': 'cloud-init' };
+// how they went (scriptsJSON in report.go)
+export const scriptsText = ({ state, failed }) =>
+	({ waiting: 'Not finished yet', ok: 'All ran', failed: `Failed: ${failed.join(', ')}`, restarted: 'The machine restarted while they ran', silent: 'No report came' })[state];
 
 export const archs = { bios: 'BIOS', efi: 'UEFI' };
 

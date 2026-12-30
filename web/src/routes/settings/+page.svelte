@@ -75,8 +75,12 @@
 	// --- server: the settings for everyone, one Save ---
 	let form = $state(null); // a copy of data.settings while editing; timeout as text
 	const saved = $derived(data.settings);
+	function fresh() {
+		form = { ...saved, menu_timeout: String(saved.menu_timeout), windows_port: String(saved.windows_port), scan_every: String(saved.scan_every), interface: saved.interface || 'auto' };
+		webError = '';
+	}
 	$effect(() => {
-		if (saved && !form) form = { ...saved, menu_timeout: String(saved.menu_timeout), windows_port: String(saved.windows_port), scan_every: String(saved.scan_every), interface: saved.interface || 'auto' };
+		if (saved && !form) fresh();
 	});
 	const timeoutOK = $derived(/^\d+$/.test(form?.menu_timeout ?? '') && Number(form.menu_timeout) <= 3600);
 	const portOK = $derived(/^\d+$/.test(form?.windows_port ?? '') && Number(form.windows_port) >= 1 && Number(form.windows_port) <= 65535);
@@ -125,7 +129,7 @@
 		webError = errors?.web_address ?? '';
 		if (webError) focusError(e.target);
 		// saved: a fresh copy of what the server has now; an error keeps the input
-		if (!errors && (await run(() => {}, 'Saved'))) form = null;
+		if (!errors && (await run(() => {}, 'Saved'))) fresh();
 		savingServer = false;
 	}
 
@@ -399,7 +403,8 @@
 				)}
 				{@render row('', 'API tokens', 'For scripts and Home Assistant.', tokensControl)}
 			</Card.Content>
-			<Card.Footer class="justify-end">
+			<Card.Footer class="justify-end gap-2">
+				{#if dirty}<Button variant="ghost" disabled={savingServer} onclick={fresh}>Discard changes</Button>{/if}
 				<Button type="submit" disabled={savingNow || !dirty || !timeoutOK || !portOK || !lookOK || !form.update_time} loading={savingServer}>Save</Button>
 			</Card.Footer>
 		</form>

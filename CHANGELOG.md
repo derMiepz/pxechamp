@@ -9,6 +9,28 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Your own themes: a CSS file in `custom/themes/` is in the list of themes.
 - Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.
 - Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
+- Windows installs on VirtIO disks and network cards, as in Proxmox, with nothing to add. The drivers come from the Microsoft
+  Update Catalog, together with Windows.
+- Windows drivers: of several for one card, each Windows gets the one made for it. Windows 10 and other older ones keep the drivers
+  of network cards and disks after the setup.
+- The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
+  forgets it 5 minutes after the installation, with Windows too.
+- At the end of Quick install the page of the machine says how the post-install scripts went. A click opens the log of
+  the last boot, which has their output under **Scripts** when one failed.
+- Quick install and Windows Unattended: set the time zone under **Defaults**.
+- Windows Unattended: your own answer file has a line of its own on the page of the machine, above System.
+- **Discard changes** in the settings, box **Server**, too. **Save** is at the same place in every box with several fields.
+- The name of your own ISO is changed at the top of its page, with the pencil.
+- **Last boot**, **Log** is always there, with **PXEChamp**, **System** and **Scripts**. What has nothing in it is greyed out.
+- Downloads and uploads show their speed in MB/s, the upgrade of PXEChamp also how far it is.
+- `pxechamp completion --install` completes commands, options and images with Tab in bash, zsh and fish.
+- `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
+- Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR`.
+- `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
+- "Your folder has the name of a built-in image" says so in plain words.
+- The example for a Windows PE is the folder `winpe.example` now, and no image until you rename it to `winpe`. In it is a
+  `resolve.js.example`, for a `boot.wim` on your own web server. If you have a folder `winpe` already, it stays as it is.
+- `pxechamp check` and the web UI warn when a script starts a file that is not there.
 - **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
   has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. PXEChamp looks for them every 10
   minutes, and every 30 seconds while the dialog is open. **Automatic scan** in the settings changes that
