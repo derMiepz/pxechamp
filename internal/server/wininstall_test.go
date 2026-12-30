@@ -147,14 +147,13 @@ func TestWindowsLanguage(t *testing.T) {
 	ts := newTestApp(t)
 	c := ts.loggedIn(t)
 	const id = "windows-10-pro"
-	e := ts.app.upd.entry(id)
 	path := "/api/entries/" + id
-	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"terms":"`+e.Terms)
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"terms":true`)
 	ts.want(t, c, "PUT", path, `{"enabled":true}`, 409, "licence terms")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":"https://example.org"}`, 409, "licence terms")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":"`+e.Terms+`"}`, 400, "not there in the language")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":"`+e.Terms+`"}`, 204, "")
-	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Contains(list, e.Terms) || !strings.Contains(list, `"language":"fr-fr"`) {
+	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":false}`, 409, "licence terms")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":true}`, 400, "not there in the language")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":true}`, 204, "")
+	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Count(list, `"terms":true`) != 2 || !strings.Contains(list, `"language":"fr-fr"`) {
 		t.Errorf("images: %s", list)
 	}
 	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")
@@ -163,8 +162,8 @@ func TestWindowsLanguage(t *testing.T) {
 		t.Error("the terms of another product are accepted, too")
 	}
 	for _, e := range ts.app.upd.list() {
-		if e.Windows && (e.Terms == "" || !slices.Contains(e.Languages, "en-us")) {
-			t.Errorf("%s: terms %q, languages %q", e.ID, e.Terms, e.Languages)
+		if e.Windows && (!e.Terms || !slices.Contains(e.Languages, "en-us")) {
+			t.Errorf("%s: terms %v, languages %q", e.ID, e.Terms, e.Languages)
 		}
 		for _, l := range e.Languages { // each has formats and a keyboard
 			if !slices.ContainsFunc(slices.Collect(maps.Values(winKeyboards)), func(k [2]string) bool { return strings.EqualFold(k[0], l) }) {

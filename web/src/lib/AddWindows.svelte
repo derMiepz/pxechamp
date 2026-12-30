@@ -20,7 +20,7 @@
 	function add(ev) {
 		ev.preventDefault();
 		// the list may be a new one since the dialog opened
-		addImage(data.entries.find((x) => x.id === e.id) ?? e, { language, terms: e.terms });
+		addImage(data.entries.find((x) => x.id === e.id) ?? e, { language, terms: agreed });
 		data.adding = null;
 	}
 </script>
@@ -42,13 +42,13 @@
 						<Checkbox id="terms" bind:checked={agreed} />
 						<Field.Content>
 							<Field.Label for="terms" class="font-normal">I accept Microsoft's licence terms for {e.name}, also when they change.</Field.Label>
-							<Field.Description><a href={e.terms} target="_blank" rel="noreferrer">Read them at microsoft.com</a>. Unattended accepts them in Windows Setup for you.</Field.Description>
+							<Field.Description>You find them at <a href="https://www.microsoft.com" target="_blank" rel="noreferrer">microsoft.com</a>. Unattended accepts them in Windows Setup for you.</Field.Description>
 						</Field.Content>
 					</Field.Field>
 				{/if}
 				<Dialog.Footer>
 					<Button variant="outline" onclick={() => (data.adding = null)}>Cancel</Button>
-					<Button type="submit" disabled={!!e.terms && !agreed}><PlusIcon /> Add</Button>
+					<Button type="submit" disabled={e.terms && !agreed}><PlusIcon /> Add</Button>
 				</Dialog.Footer>
 			</form>
 		</Dialog.Content>
