@@ -63,9 +63,9 @@ func TestWindows10(t *testing.T) {
 
 // TestWindowsOldServers does so with Windows Server 2022 and 2019.
 func TestWindowsOldServers(t *testing.T) {
-	for _, version := range []string{server2022, server2019} {
+	for name, version := range map[string]string{"2022": server2022, "2019": server2019} { // short: the path of a socket has at most 107 characters
 		for _, arch := range []string{"bios", "uefi"} {
-			t.Run(version[:strings.Index(version, "/")]+"/"+arch, func(t *testing.T) {
+			t.Run(name+"-"+arch, func(t *testing.T) {
 				n, logs := newWindows(t, version)
 				vm, _ := n.windowsSetup(t, logs, version, arch == "uefi")
 				n.toImagesOld(t, vm)
