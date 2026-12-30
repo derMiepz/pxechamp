@@ -12,7 +12,7 @@
 
 	// saved: GET /install/defaults, reload gets it anew. What is typed here stays until Save or Discard
 	let { saved, reload } = $props();
-	const fresh = () => ({ user: saved.user, keymap: saved.keymap, password: '', forget: false });
+	const fresh = () => ({ user: saved.user, keymap: saved.keymap, timezone: saved.timezone, password: '', forget: false });
 	let form = $state(fresh());
 	let errors = $state({});
 	let refused = $state(false);
@@ -78,6 +78,20 @@
 					<Field.Title>Keyboard</Field.Title>
 					<SearchSelect items={keymapItems()} value={form.keymap || 'us'} onpick={(k) => (form.keymap = k)} aria-label="Keyboard" aria-invalid={!!errors.keymap} />
 					{#if errors.keymap}<Field.Error>{errors.keymap}</Field.Error>{/if}
+				</Field.Field>
+				<Field.Field data-invalid={!!errors.timezone}>
+					<Field.Title>Time zone</Field.Title>
+					<SearchSelect
+						items={saved.zones.map((z) => ({ value: z, label: z }))}
+						value={form.timezone}
+						onpick={(z) => (form.timezone = z)}
+						onclear={form.timezone ? () => (form.timezone = '') : undefined}
+						clearLabel="Take that of the browser"
+						placeholder="That of the browser"
+						aria-label="Time zone"
+						aria-invalid={!!errors.timezone}
+					/>
+					{#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
 				</Field.Field>
 				<div class="flex flex-wrap items-center gap-2">
 					<Button type="submit" variant="outline" loading={busy} disabled={!dirty}>Save</Button>

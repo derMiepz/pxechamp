@@ -26,7 +26,7 @@
 			<li>Your own answer file? Pick it there as <b class="text-foreground font-medium">Answer file</b>.</li>
 		</ol>
 	</div>
-	<WindowsDefaults saved={defaults.windows} {reload} />
+	<WindowsDefaults saved={defaults.windows} zones={defaults.zones} {reload} />
 	<WindowsDrivers />
 	<AnswerFiles files={defaults.answer_files} {reload} />
 {/if}

@@ -10,9 +10,9 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { toast } from 'svelte-sonner';
 
-	// saved: windows of GET /install/defaults, reload gets it anew
-	let { saved = { user: '', keymap: '' }, reload } = $props();
-	const fresh = () => ({ user: saved.user, keymap: saved.keymap });
+	// saved: windows of GET /install/defaults, zones: its time zones, reload gets it anew
+	let { saved = { user: '', keymap: '', timezone: '' }, zones, reload } = $props();
+	const fresh = () => ({ user: saved.user, keymap: saved.keymap, timezone: saved.timezone });
 	let form = $state(fresh());
 	let errors = $state({});
 	let busy = $state(false);
@@ -54,6 +54,20 @@
 					<Field.Title>Keyboard layout</Field.Title>
 					<SearchSelect items={keymapItems()} value={form.keymap || guessKeymap()} onpick={(k) => (form.keymap = k)} aria-label="Keyboard layout" aria-invalid={!!errors.keymap} />
 					{#if errors.keymap}<Field.Error>{errors.keymap}</Field.Error>{/if}
+				</Field.Field>
+				<Field.Field data-invalid={!!errors.timezone}>
+					<Field.Title>Time zone</Field.Title>
+					<SearchSelect
+						items={zones.map((z) => ({ value: z, label: z }))}
+						value={form.timezone}
+						onpick={(z) => (form.timezone = z)}
+						onclear={form.timezone ? () => (form.timezone = '') : undefined}
+						clearLabel="Take that of the browser"
+						placeholder="That of the browser"
+						aria-label="Time zone"
+						aria-invalid={!!errors.timezone}
+					/>
+					{#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
 				</Field.Field>
 				<div class="flex flex-wrap items-center gap-2">
 					<Button type="submit" variant="outline" loading={busy} disabled={!dirty}>Save</Button>

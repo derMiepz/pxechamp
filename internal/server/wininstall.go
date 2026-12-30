@@ -110,6 +110,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 type windowsDefaults struct {
 	User   string `json:"user"`
 	Keymap string `json:"keymap"`
+	Zone   string `json:"timezone"`
 }
 
 func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +125,7 @@ func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Requ
 		if in.Keymap != "" && winKeyboards[in.Keymap][0] == "" {
 			errs.add("keymap", errors.New("pick a keyboard layout"))
 		}
+		errs.add("timezone", checkSavedZone(in.Zone))
 		d.Windows = in
 		return errs, nil
 	})

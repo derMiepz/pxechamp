@@ -12,7 +12,8 @@ You get a random password unless you set one. The page of the machine shows it u
 
 AlmaLinux 10 and Rocky Linux 10 need a CPU from about 2013 or newer.
 
-Passwords go to the machine unencrypted, also with HTTPS. For the time zone, PXEChamp asks `get.geojs.io` on the internet.
+Passwords go to the machine unencrypted, also with HTTPS. Without a time zone under
+**Defaults**, PXEChamp asks `get.geojs.io` on the internet for it.
 
 ## Post-install scripts
 

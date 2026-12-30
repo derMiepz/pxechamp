@@ -99,7 +99,7 @@
 			address: o.address,
 			gateway: o.gateway,
 			dns: o.dns || o.gateway,
-			timezone: browserZone(o.zones),
+			timezone: o.zones.includes(o.defaults.timezone) ? o.defaults.timezone : browserZone(o.zones),
 			keymap: o.defaults.keymap || guessKeymap(o.keymaps),
 			...form // started again, or other disks: what was typed stays
 		};

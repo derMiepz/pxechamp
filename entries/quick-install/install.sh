@@ -169,7 +169,8 @@ until saved=$(server "new=1&mac=$mac&machine=$(machine)&image=$(arg install.imag
 done
 systems=$(get "$saved" system) # lines ID|NAME, those that are picked in the web UI and downloaded
 [ "$systems" ] || fail "There is no system to install. Add one in the web UI, on the page Install."
-timezone=$(wget -q -T 15 -O - "${url%/files/*}/client/timezone") # PXEChamp asks on the internet where it is
+timezone=$(get "$saved" timezone)
+[ "$timezone" ] || timezone=$(wget -q -T 15 -O - "${url%/files/*}/client/timezone") # PXEChamp asks on the internet where it is
 grep -qxF "$timezone" /zones || timezone=Etc/UTC
 keymap=$(get "$saved" keymap)
 [ -e "/keymaps/$keymap" ] && [ "$keymap" ] || keymap=us

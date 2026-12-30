@@ -70,11 +70,12 @@ func TestUnattended(t *testing.T) {
 	const defaults = "/api/install/windows-defaults"
 	ts.want(t, c, "PUT", defaults, `{"user":"Administrator","keymap":"de"}`, 422, "Windows uses this name itself")
 	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"xx"}`, 422, "pick a keyboard layout")
-	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de"}`, 204, "")
+	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"","timezone":"x"}`, 422, "pick a time zone")
+	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de","timezone":"Asia/Tokyo"}`, 204, "")
 	ts.want(t, c, "GET", "/api/install/defaults", "", 200, `{"user":"linus","keys":"","keymap":"fr"`)
 	for server, want := range map[bool]string{true: "Administrator", false: "bill"} {
 		i := &installRun{offer: installOffer{Windows: &winInstall{Server: server}}}
-		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" {
+		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" || i.offer.Defaults.Zone != "Asia/Tokyo" {
 			t.Errorf("the offer for a Windows: %+v %v", i.offer.Defaults, err)
 		}
 	}

@@ -284,23 +284,23 @@ func TestInstallDefaults(t *testing.T) {
 	const path = "/api/install/defaults"
 	ts.want(t, http.DefaultClient, "GET", path, "", 401, "")
 	ts.want(t, http.DefaultClient, "PUT", path, "{}", 401, "")
-	ts.want(t, c, "GET", path, "", 200, `{"user":"","keys":"","keymap":"","saved":false}`)
-	for body, want := range map[string]string{`{"user":"root"}`: "already", `{"user":"a b"}`: "small letters", `{"keymap":"de us"}`: `"errors":[{"field":"keymap","detail":"pick`, `{"password":"a\nb"}`: "control",
+	ts.want(t, c, "GET", path, "", 200, `{"user":"","keys":"","keymap":"","timezone":"","saved":false,"zones":["Africa/Abidjan",`)
+	for body, want := range map[string]string{`{"user":"root"}`: "already", `{"user":"a b"}`: "small letters", `{"timezone":"Mars/Olympus"}`: `"field":"timezone"`, `{"timezone":"Arctic/Longyearbyen"}`: `"field":"timezone"`, `{"keymap":"de us"}`: `"errors":[{"field":"keymap","detail":"pick`, `{"password":"a\nb"}`: "control",
 		`{"user":"A","password":"\t"}`: `{"field":"password","detail":"the password holds`} {
 		ts.want(t, c, "PUT", path, body, 422, want)
 	}
 	ts.app.db.Exec(`INSERT INTO settings (key, value) VALUES ('install_defaults', '{"keys":"ssh-rsa AA a\nssh-ed25519 BB b","packages":"tmux"}')`) // from before
 	ts.want(t, c, "POST", "/api/install/scripts", `{"name":"Tür","type":"script","text":"#!/bin/sh\r\necho 'ä'\n","always":true}`, 204, "")
 	ts.want(t, c, "POST", "/api/install/scripts", `{"name":"other","type":"script","text":"#!/bin/sh\nsecret","always":false}`, 204, "")
-	ts.want(t, c, "PUT", path, `{"user":"champ","password":"geheim","keymap":"de"}`, 204, "")
-	ts.want(t, c, "PUT", path, `{"user":"champ","keymap":"de","hash":"$6$x$y","keys":"","scripts":null}`, 204, "") // the password stays
+	ts.want(t, c, "PUT", path, `{"user":"champ","password":"geheim","keymap":"de","timezone":"Europe/Berlin"}`, 204, "")
+	ts.want(t, c, "PUT", path, `{"user":"champ","keymap":"de","timezone":"Europe/Berlin","hash":"$6$x$y","keys":"","scripts":null}`, 204, "") // the password stays
 	d, _ := loadInstallDefaults(ts.app.db)
-	saved := strings.NewReplacer("ID1", d.Scripts[0].ID, "ID2", d.Scripts[1].ID).Replace(`{"user":"champ","keys":"ssh-rsa AA a\nssh-ed25519 BB b","keymap":"de","saved":true,"scripts":[{"id":"ID1","name":"Tür","type":"script","text":"#!/bin/sh\necho 'ä'\n","always":true},{"id":"ID2","name":"other","type":"script","text":"#!/bin/sh\nsecret","always":false}],"key_list":[{"line":"ssh-rsa AA a","type":"ssh-rsa","name":"a","fingerprint":"SHA256:`)
+	saved := strings.NewReplacer("ID1", d.Scripts[0].ID, "ID2", d.Scripts[1].ID).Replace(`{"user":"champ","keys":"ssh-rsa AA a\nssh-ed25519 BB b","keymap":"de","timezone":"Europe/Berlin","saved":true,"scripts":[{"id":"ID1","name":"Tür","type":"script","text":"#!/bin/sh\necho 'ä'\n","always":true},{"id":"ID2","name":"other","type":"script","text":"#!/bin/sh\nsecret","always":false}],"key_list":[{"line":"ssh-rsa AA a","type":"ssh-rsa","name":"a","fingerprint":"SHA256:`)
 	ts.want(t, c, "GET", path, "", 200, saved)
 
 	// a machine that has not booted into Quick install gets no password
 	got := ts.newInstaller(t, testToken)
-	if !strings.HasPrefix(got, "system=debian-13|Debian 13\nimage=\nuser=champ\nkeymap=de\nscript=T?r\nkey=ssh-rsa AA a\nkey=ssh-ed25519 BB b\n\n█") {
+	if !strings.HasPrefix(got, "system=debian-13|Debian 13\nimage=\nuser=champ\nkeymap=de\ntimezone=Europe/Berlin\nscript=T?r\nkey=ssh-rsa AA a\nkey=ssh-ed25519 BB b\n\n█") {
 		t.Error(got)
 	}
 	start := url.Values{"start": {"debian-13"}, "hostname": {"box"}, "address": {""}}
