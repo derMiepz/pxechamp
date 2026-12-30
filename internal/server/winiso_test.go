@@ -207,13 +207,15 @@ func TestWindowsISOShare(t *testing.T) {
 	ts.want(t, http.DefaultClient, "GET", "/files/"+server2025+"/winpeshl.ini", "", 200, "/InstallDrivers")
 	for version, old := range map[string]bool{"19045.3803": true, "26300.1": false} { // of our own entries
 		install(t, ts.app.about.Data, "windows-10-pro", version)
-		if got := ts.app.oldWindows(ts.app.upd.entry("windows-10-pro")); got != old {
+		if got := oldWindows(ts.app.windowsBuild(ts.app.upd.entry("windows-10-pro"))); got != old {
 			t.Errorf("%s: old is %v", version, got)
 		}
 	}
-	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, `\\127.0.0.1\`+e.shareName("")+"\\setup.exe\r\n") {
+	if _, ini := ts.call(t, http.DefaultClient, "GET", at+"winpeshl.ini", ""); !strings.HasSuffix(ini, "cmd.exe, /c X:\\setup.cmd\r\n") {
 		t.Errorf("setup of Windows 10, which knows no /InstallDrivers: %s", ini)
 	}
+
+	ts.want(t, http.DefaultClient, "GET", at+"pxechamp.cmd", "", 200, `>X:\setup.cmd echo \\127.0.0.1\`+e.shareName("")+"\\setup.exe%args%\r\nexit\r\n:fail")
 
 	// it has the submenu, too, also under another name, and the editions that are in it
 	setSetting(ts.app.db, "windows_port", "445")

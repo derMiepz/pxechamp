@@ -12,6 +12,7 @@ import (
 type profile struct {
 	Name  string `json:",omitempty"` // its own one, from the web UI
 	Notes string `json:",omitempty"`
+	Added bool   `json:",omitempty"` // by hand, until it boots from here (find.go)
 
 	ID     string   `json:",omitempty"` // of its firmware, "" = not certain (readMachine)
 	MACs   []string `json:",omitempty"` // of its other network cards that it booted from

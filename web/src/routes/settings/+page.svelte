@@ -74,17 +74,25 @@
 	// --- server: the settings for everyone, one Save ---
 	let form = $state(null); // a copy of data.settings while editing; timeout as text
 	const saved = $derived(data.settings);
+	function fresh() {
+		form = { ...saved, menu_timeout: String(saved.menu_timeout), windows_port: String(saved.windows_port), scan_every: String(saved.scan_every), interface: saved.interface || 'auto' };
+		webError = '';
+	}
 	$effect(() => {
-		if (saved && !form) form = { ...saved, menu_timeout: String(saved.menu_timeout), windows_port: String(saved.windows_port), interface: saved.interface || 'auto' };
+		if (saved && !form) fresh();
 	});
 	const timeoutOK = $derived(/^\d+$/.test(form?.menu_timeout ?? '') && Number(form.menu_timeout) <= 3600);
 	const portOK = $derived(/^\d+$/.test(form?.windows_port ?? '') && Number(form.windows_port) >= 1 && Number(form.windows_port) <= 65535);
+	const everyOK = $derived(/^\d+$/.test(form?.scan_every ?? '') && Number(form.scan_every) >= 30 && Number(form.scan_every) <= 86400);
+	const lookOK = $derived(everyOK || !form?.automatic_scan); // off: the number is not in use
 	const dirty = $derived(
 		!!form &&
 			!!saved &&
 			(form.update_time !== saved.update_time ||
 				form.menu_timeout !== String(saved.menu_timeout) ||
 				form.windows_port !== String(saved.windows_port) ||
+				form.automatic_scan !== saved.automatic_scan ||
+				(form.automatic_scan && form.scan_every !== String(saved.scan_every)) ||
 				form.secure_boot !== saved.secure_boot ||
 				form.linux_screen !== saved.linux_screen ||
 				form.web_address.trim() !== saved.web_address ||
@@ -115,12 +123,12 @@
 	async function saveServer(e) {
 		e.preventDefault();
 		savingServer = true;
-		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, windows_no_tpm: saved.windows_no_tpm, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), interface: form.interface === 'auto' ? '' : form.interface };
+		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, windows_no_tpm: saved.windows_no_tpm, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), scan_every: everyOK ? Number(form.scan_every) : saved.scan_every, interface: form.interface === 'auto' ? '' : form.interface };
 		const errors = await submit(() => api.put('/settings', body));
 		webError = errors?.web_address ?? '';
 		if (webError) focusError(e.target);
 		// saved: a fresh copy of what the server has now; an error keeps the input
-		if (!errors && (await run(() => {}, 'Saved'))) form = null;
+		if (!errors && (await run(() => {}, 'Saved'))) fresh();
 		savingServer = false;
 	}
 
@@ -300,6 +308,13 @@
 {#snippet portControl()}
 	<Input id="windows-port" inputmode="numeric" class="w-32" bind:value={form.windows_port} aria-invalid={!portOK} />
 {/snippet}
+{#snippet scanControl()}
+	<Switch id="automatic-scan" bind:checked={form.automatic_scan} />
+{/snippet}
+{#snippet scanEveryControl()}
+	<!-- in one step: its background would come slower than the rest, and flicker with the switch -->
+	<Input id="scan-every" inputmode="numeric" class="w-32 transition-none" disabled={!form.automatic_scan} bind:value={form.scan_every} aria-invalid={!lookOK} />
+{/snippet}
 {#snippet secureBootControl()}
 	<Switch id="secure-boot" bind:checked={form.secure_boot} />
 {/snippet}
@@ -362,6 +377,11 @@
 				{#if net?.source !== 'flag'}
 					{@render row('interface', 'Interface', 'The network of your machines.', interfaceControl)}
 				{/if}
+				<!-- both belong together: no line between them -->
+				<div class="grid gap-4 py-4 *:py-0">
+					{@render row('automatic-scan', 'Automatic scan', 'When off, click Search in Add machine to find new machines.', scanControl)}
+					{@render row('scan-every', 'Scan interval', 'Seconds between two scans.', scanEveryControl, lookOK ? '' : '30 to 86400 seconds')}
+				</div>
 				{@render row('web-address', 'Address of the web UI', 'For the QR codes, when the web UI is behind a proxy.', webAddressControl, webError)}
 				{@render row('linux-screen', 'Screen of Linux and Windows Setup', 'See and control them in the browser.', linuxScreenControl)}
 				{@render row(
@@ -382,8 +402,9 @@
 				)}
 				{@render row('', 'API tokens', 'For scripts and Home Assistant.', tokensControl)}
 			</Card.Content>
-			<Card.Footer class="justify-end">
-				<Button type="submit" disabled={savingNow || !dirty || !timeoutOK || !portOK || !form.update_time} loading={savingServer}>Save</Button>
+			<Card.Footer class="justify-end gap-2">
+				{#if dirty}<Button variant="ghost" disabled={savingServer} onclick={fresh}>Discard changes</Button>{/if}
+				<Button type="submit" disabled={savingNow || !dirty || !timeoutOK || !portOK || !lookOK || !form.update_time} loading={savingServer}>Save</Button>
 			</Card.Footer>
 		</form>
 	</Card.Root>

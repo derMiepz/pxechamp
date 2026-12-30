@@ -19,10 +19,11 @@ var commands = []struct{ name, summary, usage string }{
 	{"serve", "serve the machines and the web UI until stopped", serveUsage},
 	{"stop", "stop the server", stopUsage},
 	{"update", "update images once", updateUsage},
-	{"check", "look for new versions of the images", checkUsage},
+	{"check", "look for new versions, and for faults in image plugins", checkUsage},
 	{"skill", "print the skill for AI agents that write images", skillUsage},
 	{"passwd", "set the admin password of the web UI", passwdUsage},
 	{"self-upgrade", "replace this program by the newest release", selfUpgradeUsage},
+	{"completion", "complete commands and images with Tab in your shell", completionUsage},
 	{"version", "show the version", versionUsage},
 	{"help", "show this overview; --guide: the whole guide", helpUsage},
 }
@@ -50,6 +51,7 @@ func Main(files fs.FS) {
 	cmd, args := os.Args[1], os.Args[2:]
 	run := map[string]func([]string) error{
 		"serve": func(args []string) error { return orOld(serve(args)) }, "stop": stop, "update": updateCmd, "check": checkCmd, "help": helpCmd, "version": versionCmd, "skill": skillCmd,
+		"completion":    completionCmd,
 		"passwd":        func(args []string) error { return passwd(args, os.Stdin, os.Stdout) },
 		"self-upgrade":  selfUpgrade,
 		"package-files": packageFiles, // for the build of the packages, not in the overview

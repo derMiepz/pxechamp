@@ -39,6 +39,7 @@ type winInstall struct {
 	Keymap    string            `json:"keymap,omitempty"` // of its language, when all of them have the same and that is not English
 	languages map[string]string // of its images, by name
 	uefi      bool
+	old       bool   // before 24H2, with drivers.xml
 	url       string // of PXEChamp, as the machine reaches it
 }
 
@@ -111,7 +112,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if err != nil {
 		return err
 	}
-	win := &winInstall{uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
+	win := &winInstall{old: oldWindows(app.windowsBuild(e)), uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
 	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
 	o.Systems = win.systems(w)
 	for _, i := range w.Images {
@@ -140,6 +141,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 type windowsDefaults struct {
 	User   string `json:"user"`
 	Keymap string `json:"keymap"`
+	Zone   string `json:"timezone"`
 }
 
 func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Request) {
@@ -154,6 +156,7 @@ func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Requ
 		if in.Keymap != "" && winKeyboards[in.Keymap][0] == "" {
 			errs.add("keymap", errors.New("pick a keyboard layout"))
 		}
+		errs.add("timezone", checkSavedZone(in.Zone))
 		d.Windows = in
 		return errs, nil
 	})
@@ -266,7 +269,7 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
 		"Language": w.languages[a.Image], "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
-		"UEFI": w.uefi, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
+		"UEFI": w.uefi, "Drivers": w.old, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
 		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err

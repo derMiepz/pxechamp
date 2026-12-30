@@ -1,4 +1,5 @@
-# An example for a Windows PE of your own. Put your boot.wim beside this file, then add the image.
+# An example for a Windows PE of your own. Put your boot.wim beside this file, rename the folder to winpe,
+# then add the image.
 # https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#windows-pe
 name: My WinPE
 category: tools # install, rescue, security or tools

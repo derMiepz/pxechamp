@@ -130,7 +130,7 @@ func handler(app *webApp) http.Handler {
 			}
 		}
 		if e.Windows {
-			dir = windowsFS{app, e.shareName(data), app.oldWindows(e), e.isWindows11()}
+			dir = windowsFS{app, e.shareName(data), app.windowsBuild(e), e.isWindows11()}
 		}
 		if id == "start-system" {
 			machine := r.URL.Query().Get("net")

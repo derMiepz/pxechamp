@@ -66,8 +66,8 @@
 
 	const loading = (s) => busy && e.progress?.file === s.file;
 	// what takes the place of size and date
-	function doing(s) {
-		if (loading(s)) return progressText(e);
+	function doing(s, short) {
+		if (loading(s)) return progressText(e, short);
 		if (s.picked && !s.installed_at) return busy ? 'Waiting for its download' : 'Not downloaded';
 	}
 	// the update as a whole: what belongs to no system
@@ -91,7 +91,7 @@
 						<div role="listitem" class="not-last:border-b">
 							<Item.Root class="[a]:hover:bg-muted/50 rounded-none border-0 px-2 focus-visible:ring-inset">
 								{#snippet child({ props })}
-									<a href="/clients/{c.mac}#quick-install" {...props}>
+									<a href="/clients/{c.mac}?tab=install" {...props}>
 										<Item.Content class="min-w-0">
 											<Item.Title class="max-w-full"><span class="truncate">{clientName(c)}</span></Item.Title>
 											<Item.Description>
@@ -135,7 +135,7 @@
 						<Table.Header class="max-sm:hidden">
 							<Table.Row class="hover:bg-transparent">
 								<Table.Head>System</Table.Head>
-								<Table.Head class="w-32 lg:w-52">Size</Table.Head>
+								<Table.Head class="w-56">Size</Table.Head>
 								<Table.Head class="w-28 lg:w-32">Downloaded</Table.Head>
 								<Table.Head class="w-12"><span class="sr-only">Delete</span></Table.Head>
 							</Table.Row>
@@ -151,7 +151,7 @@
 											<div class="min-w-0">
 												<p class="truncate font-medium">{s.name}</p>
 												<p class="text-muted-foreground truncate text-xs tabular-nums sm:hidden">
-													{text ?? [bytes(s.size), date && `downloaded ${date}`].filter(Boolean).join(' · ')}
+													{doing(s, true) ?? [bytes(s.size), date && `downloaded ${date}`].filter(Boolean).join(' · ')}
 												</p>
 											</div>
 										</div>

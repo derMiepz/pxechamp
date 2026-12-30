@@ -81,6 +81,7 @@ type Entry struct {
 	Resolve       string   `yaml:"-"` // the source of resolve.js, empty for entries without downloads
 	system        *Option  // the only one of the entry it uses that it starts, see Option.Entry
 	plugin        bool     // of the user, see plugins.go
+	warning       string   // about a plugin that is in the menu all the same
 	iso           *isoFile // the ISO in DATA/custom/isos that it boots, see isos.go
 	dir           fs.FS    // entries/ID/
 	shared        fs.FS    // entries/, with the scripts that several entries use
