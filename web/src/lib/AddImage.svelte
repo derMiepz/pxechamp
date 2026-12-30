@@ -109,7 +109,7 @@
 		choosing = null;
 		listed = untrack(() => entries.filter((e) => !e.enabled).map((e) => e.id));
 	});
-	const found = $derived(entries.filter((e) => (!e.enabled || listed.includes(e.id)) && matches(search, e.name, e.category, [...(e.tags ?? []), e.own])));
+	const found = $derived(entries.filter((e) => (!e.enabled || listed.includes(e.id)) && matches(search, e.name, e.category, [...(e.tags ?? []), e.own, e.id])));
 	const groups = $derived.by(() => {
 		const all = Object.groupBy(found, (e) => e.category);
 		if (onlink && matches(search, esxi.name, esxi.category, esxi.tags)) all.install = [...(all.install ?? []), esxi].sort((a, b) => a.name.localeCompare(b.name));

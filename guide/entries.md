@@ -28,7 +28,7 @@ What each image needs:
 | Parrot Security | 10 GB, better 12 | |
 | Hardware scan | 1 GB | shows what is in the machine, see [Last boot](clients.md#last-boot) |
 | Hardware test | 3.5 GB | Secure Boot off, see [below](#hardware-test) |
-| TinkerOS | 2 GB | a TempleOS with Doom, only with BIOS. Its keyboard is an American one |
+| TempleOS | 2 GB | TinkerOS with Doom, only with BIOS. Its keyboard is an American one |
 | FreeDOS | | only with BIOS. Its installer does not work here |
 
 Many installers need the internet.

@@ -4,7 +4,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
-- New image: TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
+- New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
 - Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
 - Windows Unattended works with your own ISO, too: Windows 10, 11 or Server, with the editions that are in it.
 - Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
