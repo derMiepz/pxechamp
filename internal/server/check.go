@@ -98,6 +98,9 @@ func checkCmd(args []string) error {
 		for _, f := range faults {
 			problems = append(problems, finding{"error", e.ID + ": " + f, ""})
 		}
+		if e.warning != "" {
+			problems = append(problems, finding{"warning", e.ID + ": " + e.warning, ""})
+		}
 		if files != "" {
 			rows = append(rows, []string{ui.Bold(e.ID), version, files})
 		}
@@ -260,22 +263,29 @@ func watchPlugins(ctx context.Context, w io.Writer, data string, builtIn []*Entr
 
 func checkAgain(ctx context.Context, w io.Writer, path string, builtIn []*Entry) {
 	id := filepath.Base(path)
-	var version, files string
+	var version, files, warning string
 	var faults []string
 	if e, err := loadPlugin(filepath.Dir(path), id, builtIn); err != nil {
 		faults = []string{err.Error()}
 	} else {
 		version, files, faults = checkEntry(ctx, w, e)
+		warning = e.warning
 	}
 	if ctx.Err() != nil {
 		return
 	}
 	state := ui.Green("all fine")
+	if warning != "" {
+		state = ui.Yellow("one warning")
+	}
 	if len(faults) > 0 {
 		state, version, files = ui.Red("broken"), "", ""
 	}
 	fmt.Fprintf(w, "%s %s  %s%s%s\n", ui.Dim(time.Now().Format(time.TimeOnly)), ui.Bold(id), state, ui.Aside(version), ui.Aside(files))
 	for _, f := range faults {
 		ui.Problem(w, "error", f, "")
+	}
+	if warning != "" {
+		ui.Problem(w, "warning", warning, "")
 	}
 }

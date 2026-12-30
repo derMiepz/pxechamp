@@ -143,6 +143,9 @@ func TestCheckWatch(t *testing.T) {
 		out.next(t, "mine  all fine · downloads nothing\n")
 		writePlugin(t, data, "mine", map[string]string{"entry.yaml": ownYAML + "colour: red\n"})
 		out.next(t, "mine  broken\nerror: entry.yaml:7: field colour not found\n")
+		writePlugin(t, data, "mine", map[string]string{"entry.yaml": "name: X\nscript: chain {{.URL}}/a.efi\n"})
+		out.next(t, "mine  one warning · downloads nothing\nwarning: entry.yaml:2: script has the file \"a.efi\"")
+		out.next(t, "downloads it\n")
 		writePlugin(t, data, "mine", map[string]string{".entry.yaml.swp": "vim"})
 		time.Sleep(50 * time.Millisecond)
 		if s := out.b.String(); s != "" {

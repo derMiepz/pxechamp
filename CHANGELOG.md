@@ -10,7 +10,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
 - "Your folder has the name of a built-in image" says so in plain words.
 - The example `winpe` has a `resolve.js.example`, for a `boot.wim` on your own web server.
-- The example **My WinPE** is under **Add image** only when your `boot.wim` is there. A script that starts a missing file is a fault.
+- The example **My WinPE** is under **Add image** only when your `boot.wim` is there. `pxechamp check` and the web UI warn when a script starts a file that is not there.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

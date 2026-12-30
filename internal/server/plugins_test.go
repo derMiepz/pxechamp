@@ -119,7 +119,6 @@ func TestPluginFaults(t *testing.T) {
 		{"Big", map[string]string{"entry.yaml": boot, "k": ""}, "only small letters"},
 		{"menu", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
 		{"iso-x", map[string]string{"entry.yaml": boot, "k": ""}, "itself. Give your folder another name."},
-		{"script", map[string]string{"entry.yaml": "name: X\nscript: |\n  initrd {{.URL}}/extra x ||\n  chain {{.URL}}/a.efi\n"}, `entry.yaml:2: script has the file "a.efi", which is not beside entry.yaml`},
 		{"good", map[string]string{"entry.yaml": boot, "k": ""}, ""},
 	} {
 		writePlugin(t, data, c.id, c.files)
@@ -152,7 +151,7 @@ func TestPluginFaults(t *testing.T) {
 	}
 }
 
-// The example winpe is nowhere in the web UI until boot.wim is there. Changed by the user, it is a fault like any other.
+// The example winpe is nowhere in the web UI until boot.wim is there. Changed by the user, it is there with a warning.
 func TestExampleWaits(t *testing.T) {
 	ts := newTestApp(t)
 	data, p := ts.app.about.Data, ts.app.plugins
@@ -173,7 +172,27 @@ func TestExampleWaits(t *testing.T) {
 	want("without it again", false, 0)
 	yaml, _ := os.ReadFile("plugins/winpe/entry.yaml")
 	writePlugin(t, data, "winpe", map[string]string{"entry.yaml": string(yaml) + "login: me\n"})
-	want("changed", false, 1)
+	want("changed", true, 0)
+}
+
+// A script that starts a file that is nowhere stays in the menu, as in 0.1.0-beta.2: it may have another way.
+func TestPluginWarns(t *testing.T) {
+	ts := newTestApp(t)
+	data, p, c := ts.app.about.Data, ts.app.plugins, ts.loggedIn(t)
+	const warning = `entry.yaml:2: script has the file \"a.efi\", which is not beside entry.yaml, and no resolve.js downloads it`
+	writePlugin(t, data, "mine", map[string]string{"entry.yaml": "name: X\nscript: |\n  initrd {{.URL}}/extra x ||\n  chain {{.URL}}/a.efi || goto failed\n"})
+	p.scan()
+	ts.want(t, c, "PUT", "/api/entries/mine", `{"enabled":true}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"warning":"`+warning+`"`)
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"plugins":[]`)
+	if !strings.Contains(ts.menu(t), "item mine X\n") {
+		t.Error("not in the menu")
+	}
+	writePlugin(t, data, "mine", map[string]string{"a.efi": "efi"})
+	p.scan()
+	if e := ts.app.upd.entry("mine"); e == nil || e.warning != "" {
+		t.Errorf("with the file: %+v", e)
+	}
 }
 
 // A script gets wimboot from the program, and what follows it in the menu never starts by itself.

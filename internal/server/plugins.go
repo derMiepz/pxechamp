@@ -99,7 +99,10 @@ func (p *plugins) scan() {
 		switch {
 		case err == nil:
 			slog.Info("plugin", "id", id, "name", e.Name)
-		case !waits(p.dir, id, err):
+			if e.warning != "" {
+				slog.Warn("plugin", "id", id, "warning", e.warning)
+			}
+		case !waits(err):
 			s.problem = err.Error()
 			slog.Warn("plugin", "id", id, "err", err)
 		}
@@ -162,7 +165,7 @@ func loadPlugins(data string, builtIn []*Entry) (entries []*Entry, faults []plug
 	}
 	for _, id := range ids {
 		if e, err := loadPlugin(pluginDir(data), id, builtIn); err != nil {
-			faults = append(faults, pluginFault{id, err.Error(), waits(pluginDir(data), id, err)})
+			faults = append(faults, pluginFault{id, err.Error(), waits(err)})
 		} else {
 			entries = append(entries, e)
 		}
@@ -170,18 +173,10 @@ func loadPlugins(data string, builtIn []*Entry) (entries []*Entry, faults []plug
 	return entries, faults, err
 }
 
-// noFile: a file of the user that entry.yaml starts is not there.
+// noFile: an example, as it came with the program, still needs a file of the user.
 type noFile struct{ error }
 
-// waits tells whether err is only that an example, as it came with the program, still needs a file of the user.
-func waits(dir, id string, err error) bool {
-	if !errors.As(err, new(noFile)) {
-		return false
-	}
-	came, err1 := fs.ReadFile(embeddedFiles, "plugins/"+id+"/entry.yaml")
-	is, err2 := os.ReadFile(filepath.Join(dir, id, "entry.yaml"))
-	return err1 == nil && err2 == nil && string(came) == string(is)
-}
+func waits(err error) bool { return errors.As(err, new(noFile)) }
 
 // pluginIDs lists the folders in dir. Links are there, too: loadPlugin says that they do not work.
 func pluginIDs(dir string) (ids []string, err error) {
@@ -263,12 +258,16 @@ func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 	}
 	if name := e.lacks(); name != "" {
 		b, _ := os.ReadFile(filepath.Join(path, "entry.yaml"))
-		return nil, noFile{yamlFault(b, fmt.Errorf("script has the file %q, which is not beside entry.yaml, and no resolve.js downloads it", name))}
+		err := yamlFault(b, fmt.Errorf("script has the file %q, which is not beside entry.yaml, and no resolve.js downloads it", name))
+		if came, err2 := fs.ReadFile(embeddedFiles, "plugins/"+id+"/entry.yaml"); err2 == nil && string(came) == string(b) {
+			return nil, noFile{err}
+		}
+		e.warning = err.Error() // the script may have another way, or a web server in front of us the file
 	}
 	return e, nil
 }
 
-// lacks returns a file that the script can not do without and that is nowhere, "" for none.
+// lacks returns a file that the script starts and that is nowhere, "" for none.
 func (e *Entry) lacks() string {
 	if e.downloads() {
 		return ""
