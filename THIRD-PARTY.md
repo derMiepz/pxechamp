@@ -109,6 +109,10 @@ The font Mask Dots (`mask-dots.otf`, a dot for hidden passwords), the logo of
 PXEChamp, the splash pictures, Pixie on the loading screen and the cats of the theme Cats are ours; the pictures show
 text in Geist.
 
+The sounds of these cats (`web/src/lib/cats/`), both CC0, cut and made quieter: `purr.mp3` from
+[Cat purring](https://freesound.org/s/262955/) by pickleparade, `meow.mp3` from
+[Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven.
+
 ### Logos of the images
 
 They belong to their projects, which have nothing to do with PXEChamp. The pictures are from

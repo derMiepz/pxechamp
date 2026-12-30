@@ -1,17 +1,20 @@
 <script>
 	// The cat of the theme Cats: it lies on the first card and looks at the mouse, and it sleeps while no machine does
-	// anything. A double click brings the next cat. Loaded by the layout only with this theme.
+	// anything. A click purrs, a double click
+	// brings the next cat with a meow. Loaded by the layout only with this theme.
 	import { data, needsLogin, needsSetup } from '#lib/store.svelte.js';
 	import style from './cats.css?url'; // a plain import would load it with every theme
+	import meow from './meow.mp3?url';
+	import purr from './purr.mp3?url';
 
 	// each picture has six on top of each other, see cats.css. Where its tail begins: x and y there
 	const pictures = import.meta.glob('./*.webp', { eager: true, query: '?url', import: 'default' });
-	const cats = [['calico', 649, 332], ['ginger_tabby', 649, 332], ['silver_tabby', 649, 332], ['siamese', 614, 328], ['tuxedo', 591, 335]];
+	const cats = [['calico', 649, 348], ['ginger_tabby', 649, 348], ['silver_tabby', 649, 348], ['siamese', 614, 344], ['tuxedo', 591, 351]];
 	const KEY = 'pxechamp-cat';
 	let n = $state(+(localStorage.getItem(KEY) ?? 0) % cats.length || 0);
 
 	let styled = $state(false), cat = $state(), look = $state({ x: 0, y: 0 }), petted = $state(false), timer;
-	let mouse, last = 0, frame = 0;
+	let mouse, last = 0, frame = 0, sound;
 	const asleep = $derived(!needsSetup() && !needsLogin() && data.loaded && !data.clients.some((c) => Date.now() - Date.parse(c.last_seen) < 60 * 60_000));
 
 	function move(ev) {
@@ -23,7 +26,7 @@
 	function follow(now) {
 		frame = 0;
 		if (!cat) return;
-		const r = cat.getBoundingClientRect(), x = mouse.clientX - r.left - r.width * 0.25, y = mouse.clientY - r.top - r.height * 0.46;
+		const r = cat.getBoundingClientRect(), x = mouse.clientX - r.left - r.width * 0.25, y = mouse.clientY - r.top - r.height * 0.48;
 		const far = Math.max(r.width, Math.hypot(x, y)), dx = (x / far) * 5 - look.x, dy = (y / far) * 3 - look.y;
 		if (Math.hypot(dx, dy) < 0.02) return;
 		const part = 1 - Math.exp(-Math.min(now - last, 50) / 220);
@@ -31,9 +34,16 @@
 		last = now;
 		frame = requestAnimationFrame(follow);
 	}
+	// never two at once. A sound that can not be played is left out
+	function say(url) {
+		sound?.pause();
+		sound = new Audio(url);
+		sound.play().catch(() => {});
+	}
 	function pet(ev) {
 		if (!cat?.contains(ev.target)) return;
 		petted = true;
+		say(purr);
 		clearTimeout(timer);
 		timer = setTimeout(() => (petted = false), 2000);
 	}
@@ -41,17 +51,18 @@
 		if (!cat?.contains(ev.target)) return;
 		localStorage.setItem(KEY, (n = (n + 1) % cats.length));
 		petted = false; // to see its eyes
+		say(meow);
 	}
-	$effect(() => () => (clearTimeout(timer), cancelAnimationFrame(frame)));
+	$effect(() => () => (clearTimeout(timer), cancelAnimationFrame(frame), sound?.pause()));
 </script>
 
 <svelte:head><link rel="stylesheet" href={style} onload={() => (styled = true)} /></svelte:head>
-<svelte:window onpointermove={move} onpointerdown={pet} ondblclick={next} />
+<svelte:window onpointermove={move} onclick={pet} ondblclick={next} />
 
 {#if styled}
 	<div class={['cat', petted ? 'petted' : asleep && 'asleep']} style="--cat: url({pictures[`./${cats[n][0]}.webp`]}); --x: {look.x}; --y: {look.y}; --tail-x: {cats[n][1]}; --tail-y: {cats[n][2]}" aria-hidden="true">
 		{#each ['tail', 'iris', 'pupils', 'back', 'body', 'lids'] as part (part)}<i class={part}></i>{/each}
 		<b bind:this={cat}></b>
-		{#if petted}<span>prrr…</span>{:else if asleep}<span>z z z</span>{/if}
+		{#if asleep && !petted}<span>z z z</span>{/if}
 	</div>
 {/if}
