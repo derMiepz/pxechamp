@@ -5,7 +5,7 @@
 //   uk: 15/11/2026, 14:30, Monday | us: 11/15/2026, 2:30 PM, Sunday | iso: 2026-11-15, 14:30, Monday
 
 const KEY = 'pxechamp-prefs';
-const defaults = { region: 'auto' };
+const defaults = { region: 'auto', sort: '-boot' }; // sort: of the machines (sortClients in format.js), with a minus from the end
 
 // the color themes (mode-watcher sets the value as data-theme on <html>; default = '' there,
 // the colors in layout.css); light/dark = [background, primary], the swatch in the settings
@@ -44,7 +44,7 @@ export const regions = {
 function stored() {
 	try {
 		const p = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-		return { region: regions[p.region] ? p.region : defaults.region };
+		return { region: regions[p.region] ? p.region : defaults.region, sort: /^-?(name|address|boot|next)$/.test(p.sort) ? p.sort : defaults.sort };
 	} catch {
 		return { ...defaults };
 	}

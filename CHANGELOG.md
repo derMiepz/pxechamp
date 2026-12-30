@@ -9,6 +9,11 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Your own themes: a CSS file in `custom/themes/` is in the list of themes.
 - Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.
 - Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
+- **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
+  has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. PXEChamp looks for them every 10
+  minutes, and every 30 seconds while the dialog is open. **Automatic scan** in the settings changes that
+  or turns it off. Thanks to thakilla.
+- A click on a column sorts the machines, the last boot first by default. On a phone there is a list to pick from.
 - The boot menu shows on **Screen** after an image was started before. "No connection" came and went each second, and after a key the
   screen was gone.
 - The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was

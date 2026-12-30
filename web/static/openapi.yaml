@@ -304,6 +304,7 @@ components:
         name: {type: string, description: The one you gave it, example: Living room}
         notes: {type: string, example: Battery is dead}
         macs: {type: array, description: Of its other network cards, items: {type: string}, example: ["52:54:00:12:34:57"]}
+        added: {type: boolean, description: "Somebody added it, and it has not booted from PXEChamp yet. `last_seen` is when it was added", example: false}
         off: {type: boolean, description: "It is most likely off. An installed system that runs looks the same", example: false}
         wake:
           type: object

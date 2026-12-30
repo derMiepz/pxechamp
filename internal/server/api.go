@@ -86,7 +86,15 @@ type webApp struct {
 	startPXE  func(name string, ip net.IP, base string) (func(), error)
 	stopPXE   func()
 
-	sendWake func(ifname string, macs ...string) error // tests replace it
+	// tests replace them
+	sendWake func(ifname string, macs ...string) error
+	search   func(ifname string, quiet bool) ([]neighbour, *net.IPNet, error)
+	findMu   sync.Mutex // one search at a time
+	findAt   time.Time  // when the last one began
+	findEnd  time.Time  // and ended
+	findOn   string     // on which interface
+	findSaid string     // what the log has about it
+	large    string     // the network that warnLarge has warned of (pxeMu)
 }
 
 // newWebApp opens the database in the data directory and logs the setup code when needed.
@@ -120,6 +128,7 @@ func newWebApp(ab about, entries []*Entry, password string) (*webApp, error) {
 		screenKey: sshKeyFile(ab.Data, screenKeyFile, "the screen of Linux can not be shown"),
 		sshHost:   sshKeyFile(ab.Data, sshHostFile, "nobody can log in from a terminal"),
 		sendWake:  sendWake,
+		search:    search,
 		key: sync.OnceValue(func() *ownKey {
 			k, err := loadKey(ab.Data)
 			if err != nil {
@@ -150,10 +159,11 @@ func (app *webApp) applyInterface() error {
 		}
 		n.Source = "route"
 	}
-	ip, err := interfaceIP(n.Interface)
+	own, err := interfaceNet(n.Interface)
 	if err != nil {
 		return err
 	}
+	ip := own.IP
 	n.IP, n.base = ip.String(), "http://"+ip.String()
 	if app.port != "80" {
 		n.base += ":" + app.port
@@ -169,6 +179,7 @@ func (app *webApp) applyInterface() error {
 	}
 	app.net.Store(n)
 	slog.Info("pxe", "interface", n.Interface, "ip", n.IP, "from", n.Source, "on", app.about.PXE)
+	app.warnLarge(n.Interface, own)
 	return nil
 }
 
@@ -211,6 +222,9 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/log", a.protect(handleServerLog))
 	api.HandleFunc("GET /api/clients/{mac}/messages", a.protect(app.handleMessages))
 	api.HandleFunc("PUT /api/v1/machines/{mac}", a.protect(app.handleClient))
+	api.HandleFunc("POST /api/clients", a.protect(app.handleAddClient))
+	api.HandleFunc("GET /api/clients/find", a.protect(app.handleFind))
+	api.HandleFunc("POST /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("DELETE /api/clients/{mac}", a.protect(app.handleRemoveClient))
 	api.HandleFunc("GET /api/clients/{mac}/screen", a.protect(app.handleScreen))
 	api.HandleFunc("POST /api/clients/{mac}/keys", a.protect(app.handleKeys))
@@ -590,6 +604,8 @@ type settings struct {
 	WebAddress  string `json:"web_address"`       // for the QR codes, "" = the address the machines use (webURL)
 	Releases    bool   `json:"look_for_releases"` // of PXEChamp, once a day (upgrade.go)
 	KeepLogs    int    `json:"keep_logs"`         // days, 0 = for ever (logs.go)
+	Machines    bool   `json:"automatic_scan"`    // also while nobody has Add machine open (find.go)
+	ScanEvery   int    `json:"scan_every"`        // seconds
 }
 
 func settingOr(db *sql.DB, key, def string) string {
@@ -603,7 +619,8 @@ func loadSettings(db *sql.DB) (settings, error) {
 	t, err := strconv.Atoi(settingOr(db, "menu_timeout", "5"))
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k}, errors.Join(err, err2, err3)
+	machines, every := automaticScan(db)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds())}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
@@ -623,7 +640,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -639,6 +656,9 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	case !slices.Contains([]int{0, 7, 30, 90}, s.KeepLogs):
 		problem(w, http.StatusBadRequest, "logs are kept for 7, 30 or 90 days, or 0: for ever")
+		return
+	case s.ScanEvery < 30 || s.ScanEvery > 86400:
+		problem(w, http.StatusBadRequest, "PXEChamp looks for machines every 30 to 86400 seconds")
 		return
 	case s.Interface != old.Interface && app.flagIface != "":
 		problem(w, http.StatusConflict, "the interface is set with --interface, so it can't be changed here")
@@ -657,7 +677,8 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
-		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs)} {
+		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs),
+		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery)} {
 		if err := setSetting(app.db, k, v); err != nil {
 			internal(w, err)
 			return
