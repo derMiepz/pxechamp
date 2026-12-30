@@ -202,6 +202,9 @@ func (n *testnet) toDiskOld(t *testing.T, vm string, line int) {
 
 // newWindowsISO starts pxechamp with an ISO of Windows, and returns its id and what PXEChamp says about it.
 func newWindowsISO(t *testing.T, iso string) (n *testnet, logs *logLines, id, says string) {
+	if _, err := os.Stat(iso); err != nil {
+		t.Skip(err)
+	}
 	n = newTestnet(t)
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", n.path("data")).Run() })
 	if err := os.MkdirAll(n.path("data/custom/isos"), 0o755); err != nil {

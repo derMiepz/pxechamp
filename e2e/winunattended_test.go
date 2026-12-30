@@ -29,13 +29,14 @@ func TestWindowsUnattended(t *testing.T) {
 		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false},
 		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false},
 		{"iso", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false}, // dropped in as one's own
+		{"iso2016", "windows-server-2016/14393.0", "Windows Server 2016 SERVERSTANDARD", "Administrator", true, false},
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			id, _, _ := strings.Cut(c.version, "/")
 			var n *testnet
 			var logs *logLines
-			if c.name == "iso" {
+			if strings.HasPrefix(c.name, "iso") {
 				n, logs, id, _ = newWindowsISO(t, filepath.Join(winDir, c.version, "windows.iso"))
 			} else {
 				n, logs = newWindows(t, c.version)
@@ -70,7 +71,7 @@ func TestWindowsUnattended(t *testing.T) {
 			if image == nil || run == nil || password == "" {
 				t.Fatal("the offer lacks something")
 			}
-			if c.name == "iso" && !strings.Contains(offer, `"image":""`) {
+			if strings.HasPrefix(c.name, "iso") && !strings.Contains(offer, `"image":""`) {
 				t.Errorf("it picks one of the editions in the ISO by itself: %s", offer)
 			}
 			start := time.Now()
