@@ -1,5 +1,5 @@
 <script>
-	// The cat of the theme Cats: it lies on the first card and looks at the mouse, and it sleeps when nobody does anything
+	// The cat of the theme Cats: it lies on its tree and looks at the mouse, and it sleeps when nobody does anything
 	// here for 5 minutes. A click purrs, a double click brings another cat with a meow. Loaded by the layout only with this theme.
 	import style from './cats.css?url'; // a plain import would load it with every theme
 	import meow from './meow.mp3?url';
@@ -68,6 +68,7 @@
 <svelte:window onpointermove={move} onpointerdown={wake} onkeydown={wake} onwheel={wake} onclick={pet} ondblclick={next} />
 
 {#if styled}
+	<div class="cat-tree"></div>
 	<div class={['cat', petted ? 'petted' : asleep && 'asleep']} style="--cat: url({pictures[`./${cats[n][0]}.webp`]}); --x: {look.x}; --y: {look.y}; --tail-x: {cats[n][1]}; --tail-y: {cats[n][2]}" aria-hidden="true">
 		{#each ['tail', 'iris', 'pupils', 'back', 'body', 'lids'] as part (part)}<i class={part}></i>{/each}
 		<b bind:this={cat}></b>

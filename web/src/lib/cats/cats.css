@@ -1,6 +1,6 @@
 /* The shapes of the theme Cats, loaded by Cats.svelte. The colors are in themes.css, the pictures are ours.
    Everything hangs on data-theme: another theme that is only looked at in the settings shows without it. */
-:root:not([data-theme='cats']) .cat, main:not(:has([data-slot='card'])) .cat {
+:root:not([data-theme='cats']) :is(.cat, .cat-tree) {
 	display: none;
 }
 
@@ -14,18 +14,56 @@
 
 /* A picture has six layers of 800 x 616 points, --u is the size of a point: tail, iris, pupils, the rest of the cat with
    holes for the eyes, closed eyes, and the cat curled up. The rest is there twice: only the back breathes, behind the still
-   one, which fades out into it behind the head and above the belly. Its belly is at 500, what hangs over the card is below that.
-   --cat-u, the card (--cat) and the room above it are in themes.css */
+   one, which fades out into it behind the head and above the belly. Its belly is at 500, what hangs over the board is below that.
+   --cat-u and the room for it are in themes.css */
 .cat {
 	--u: var(--cat-u);
 	position: absolute;
-	position-anchor: --cat;
-	bottom: anchor(top);
-	left: anchor(30%);
+	top: 3.5rem;
+	right: 7.5%;
 	z-index: 1;
 	width: calc(800 * var(--u));
 	height: calc(500 * var(--u));
 	pointer-events: none;
+}
+/* the board under it. The post goes down behind the cards to the end of the page, with one more board near the ground */
+.cat::before, .cat-tree::before {
+	content: '';
+	position: absolute;
+	top: 100%;
+	left: -2%;
+	width: 98%;
+	height: 0.75rem;
+	border-radius: 0.375rem;
+	background: linear-gradient(var(--board-light) 0.25rem, var(--board) 0);
+}
+.cat-tree {
+	--post: 1.25rem;
+	position: absolute;
+	z-index: -1;
+	top: calc(3.5rem + 500 * var(--cat-u) + 0.5rem);
+	bottom: 0;
+	right: 7.5%;
+	width: calc(800 * var(--cat-u));
+	pointer-events: none;
+	background:
+		linear-gradient(var(--board-light) 0.25rem, var(--board) 0) 46% 100% / 70% 0.75rem no-repeat,
+		repeating-linear-gradient(var(--rope) 0 0.375rem, var(--rope-dark) 0.375rem 0.5rem) 46% 0 / var(--post) 100% no-repeat;
+}
+.cat-tree::before {
+	top: calc(100% - 9rem);
+}
+:root[data-theme='cats'] {
+	--board: #c08d61;
+	--board-light: #dcae80;
+	--rope: #e3c79f;
+	--rope-dark: #c9a676;
+	&.dark {
+		--board: #6f4a30;
+		--board-light: #93674a;
+		--rope: #a98357;
+		--rope-dark: #7d5c39;
+	}
 }
 .cat i {
 	position: absolute;
@@ -89,8 +127,10 @@
 }
 @media (width < 40rem) {
 	.cat {
-		left: auto;
-		right: anchor(right);
+		right: 0.75rem;
+	}
+	.cat-tree {
+		display: none; /* text is as wide as the page here */
 	}
 }
 
