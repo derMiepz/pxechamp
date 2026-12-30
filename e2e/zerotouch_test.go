@@ -119,7 +119,7 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 	if !strings.Contains(got, "root=yes") {
 		t.Error(got)
 	}
-	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/wwid /sys/block/nvme*/eui /sys/block/nvme*/nguid 2>&1; sudo efibootmgr -v 2>&1 || true"); err != nil || !strings.HasPrefix(out, "zero\n") {
+	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/wwid /sys/block/nvme*/eui /sys/block/nvme*/nguid 2>&1; echo password1 | sudo -S efibootmgr -v 2>&1 || true"); err != nil || !strings.HasPrefix(out, "zero\n") {
 		t.Errorf("%v %s", err, out)
 	} else {
 		t.Log(out)
