@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,21 +32,6 @@ Examples:
   sudo pxechamp update --data /srv/pxechamp debian-trixie
 `
 
-const checkUsage = `Usage: pxechamp check [options] [IMAGE...]
-
-Look for new versions of the images without downloading them. Without a
-name: of all. Finds faults in your image plugins, too. Exits with 1 when
-one fails.
-
-Options:
-  --data DIR    the data of the server (default /var/lib/pxechamp)
-  -h, --help    show this help
-
-Examples:
-  pxechamp check
-  pxechamp check systemrescue clonezilla
-`
-
 // errHelp: --help printed the usage; exit 0.
 var errHelp = errors.New("help")
 
@@ -59,18 +45,26 @@ func (e usageError) Error() string {
 	return e.msg + "\n  pxechamp " + e.cmd + " --help"
 }
 
-// parseFlags parses the args of command cmd. --help prints usage on out.
+// parseFlags parses the args of command cmd and returns those that are no options. Options count before and behind them,
+// up to a "--". --help prints usage on out.
 func parseFlags(out io.Writer, cmd, usage string, args []string, define func(fs *flag.FlagSet)) ([]string, error) {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	define(fs)
-	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
-		fmt.Fprint(out, usage)
-		return nil, errHelp
-	} else if err != nil {
-		return nil, usageError{cmd, err.Error()}
+	var rest []string
+	for {
+		if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+			fmt.Fprint(out, usage)
+			return nil, errHelp
+		} else if err != nil {
+			return nil, usageError{cmd, err.Error()}
+		}
+		left := fs.Args() // from the first that is no option, or behind "--"
+		if n := len(args) - len(left); len(left) == 0 || n > 0 && args[n-1] == "--" {
+			return append(rest, left...), nil
+		}
+		rest, args = append(rest, left[0]), left[1:]
 	}
-	return fs.Args(), nil
 }
 
 func updateCmd(args []string) error {
@@ -82,7 +76,11 @@ func updateCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	all, entries, problems, err := loadSelected(dir, data, ids)
+	builtIn, err := loadEntries(dir)
+	if err != nil {
+		return err
+	}
+	all, entries, problems, err := loadSelected(builtIn, dir, data, ids)
 	if err != nil {
 		return err
 	}
@@ -155,92 +153,19 @@ func updateCmd(args []string) error {
 	return report(problems, true)
 }
 
-func checkCmd(args []string) error {
-	var data, dir string
-	ids, err := parseFlags(os.Stdout, "check", checkUsage, args, func(fs *flag.FlagSet) {
-		fs.StringVar(&data, "data", defaultData, "")
-		fs.StringVar(&dir, "entries", "", "")
-	})
-	if err != nil {
-		return err
-	}
-	_, entries, problems, err := loadSelected(dir, data, ids)
-	if err != nil {
-		return err
-	}
-	var rows [][]string
-	for _, e := range entries {
-		if e.Resolve == "" {
-			if len(ids) > 0 {
-				rows = append(rows, []string{ui.Bold(e.ID), "", ui.Dim("downloads nothing")})
-			}
-			continue
-		}
-		r, err := resolve(context.Background(), e, func(string) {})
-		if err != nil {
-			problems = append(problems, finding{"error", e.ID + ": " + err.Error(), ""})
-			continue
-		}
-		var names []string
-		for _, f := range r.Files {
-			sum := "no checksum"
-			if err := checkSigned(f); err != nil {
-				problems = append(problems, finding{"error", e.ID + ": " + f.Name + ": " + hideLogin(err.Error()), ""})
-			}
-			switch {
-			case f.signed:
-				sum = "signed"
-			case f.SHA512 != "":
-				sum = "sha512"
-			case f.SHA256 != "":
-				sum = "sha256"
-			case f.SumsURL != "":
-				sum = "sums file"
-			}
-			names = append(names, f.Name+" "+ui.Dim(sum))
-		}
-		if n := len(names); n > 9 {
-			names = append(names[:3], fmt.Sprintf("and %d more", n-3))
-		}
-		rows = append(rows, []string{ui.Bold(e.ID), r.Version, strings.Join(names, ", ")})
-	}
-	if len(rows) == 0 && len(problems) == 0 {
-		fmt.Printf("checked nothing%s\n", ui.Aside("these images download nothing"))
-	}
-	if len(rows) > 0 {
-		ui.Table(os.Stdout, []string{"image", "version", "files"}, rows)
-	}
-	if len(ids) == 1 && len(entries) == 1 && len(problems) == 0 { // to look at without a server
-		lines, _ := entries[0].ipxe("http://SERVER:7930/files/"+entries[0].ID, "")
-		fmt.Printf("\nin the boot menu:\n%s", lines)
-	}
-	return report(problems, len(rows) > 0)
-}
-
-// checkSigned checks what is there without the download: a signed list, or whose key signed the file.
-func checkSigned(f File) (err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), hookTimeout)
-	defer cancel()
-	switch {
-	case f.SigURL == "":
-	case f.SumsURL != "":
-		_, _, err = expectedSum(ctx, f)
-	default:
-		_, err = hostAPI{ctx: ctx, keys: f.keys}.signature(f.SigURL)
-	}
-	return err
-}
-
-// loadSelected returns all entries with the plugins in data, those named in ids (all when there are none), and
-// what is wrong with the plugins among them.
-func loadSelected(dir, data string, ids []string) (all, sel []*Entry, problems []finding, err error) {
-	builtIn, err := loadEntries(dir)
-	if err != nil {
-		return nil, nil, nil, err
+// loadSelected returns builtIn with the plugins in data, those named in ids (all when there are none), and what is
+// wrong with the plugins among them. dir is that of --entries.
+func loadSelected(builtIn []*Entry, dir, data string, ids []string) (all, sel []*Entry, problems []finding, err error) {
+	if dir != "" && sameFile(dir, pluginDir(data)) {
+		sel, err = selectEntries(builtIn, ids)
+		return builtIn, sel, nil, err
 	}
 	own, faults, err := loadPlugins(data, builtIn)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if dir != "" { // those in dir are wanted now, and only an ID of the program is built in
+		faults = slices.DeleteFunc(faults, func(f pluginFault) bool { return hasEntry(builtIn, f.ID) && !inProgram(f.ID) })
 	}
 	all = slices.Concat(builtIn, own)
 	named := slices.Clone(ids)
@@ -258,6 +183,18 @@ func loadSelected(dir, data string, ids []string) (all, sel []*Entry, problems [
 	}
 	sel, err = selectEntries(all, named)
 	return all, sel, problems, err
+}
+
+func sameFile(a, b string) bool {
+	x, err1 := os.Stat(a)
+	y, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(x, y)
+}
+
+// inProgram tells whether the image is one of the built-in ones, also when --entries has replaced them.
+func inProgram(id string) bool {
+	_, err := fs.Stat(embeddedFiles, "entries/"+id+"/entry.yaml")
+	return err == nil
 }
 
 // errReported means the errors are printed already; exit with 1 and say nothing more.

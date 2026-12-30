@@ -7,14 +7,17 @@ import (
 	"html"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestUnattended: Windows Setup of a machine offers its disks, gets the answer file once, and the new Windows reports.
@@ -69,11 +72,12 @@ func TestUnattended(t *testing.T) {
 	const defaults = "/api/install/windows-defaults"
 	ts.want(t, c, "PUT", defaults, `{"user":"Administrator","keymap":"de"}`, 422, "Windows uses this name itself")
 	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"xx"}`, 422, "pick a keyboard layout")
-	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de"}`, 204, "")
+	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"","timezone":"x"}`, 422, "pick a time zone")
+	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de","timezone":"Asia/Tokyo"}`, 204, "")
 	ts.want(t, c, "GET", "/api/install/defaults", "", 200, `{"user":"linus","keys":"","keymap":"fr"`)
 	for server, want := range map[bool]string{true: "Administrator", false: "bill"} {
 		i := &installRun{offer: installOffer{Windows: &winInstall{Server: server}}}
-		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" {
+		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" || i.offer.Defaults.Zone != "Asia/Tokyo" {
 			t.Errorf("the offer for a Windows: %+v %v", i.offer.Defaults, err)
 		}
 	}
@@ -117,7 +121,7 @@ func TestUnattended(t *testing.T) {
 	}
 	commands := regexp.MustCompile("<Order>(\\d)</Order>\\s*<CommandLine>(.*)</CommandLine>").FindAllStringSubmatch(file, -1)
 	for i, m := range commands {
-		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1")+20-len("Administrator") > 260 {
+		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1") > 260 {
 			t.Errorf("command %s has %d characters, Windows 10 runs none of more than 260: %s", m[1], len(line), line)
 		}
 	}
@@ -129,7 +133,7 @@ func TestUnattended(t *testing.T) {
 	if strings.Contains(file, "YQAgADwAYgA+") { // "a <b>" as in the answer file
 		t.Error("the answer file has the password")
 	}
-	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser 'Administrator'") {
+	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser $env:USERNAME ") {
 		t.Errorf("the password: %q", got)
 	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}})
@@ -137,7 +141,54 @@ func TestUnattended(t *testing.T) {
 		t.Errorf("the password again: %q", got)
 	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
+	if left := time.Until(ts.app.installs.runs[testToken].until); left > installKept {
+		t.Errorf("after the end it stays for %s", left)
+	}
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
+}
+
+// TestWindowsLanguage: a Windows is added in one of its languages, English without a word.
+func TestWindowsLanguage(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	const id = "windows-10-pro"
+	path := "/api/entries/" + id
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx"}`, 400, "not there in the language")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr"}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"language":"fr-fr"`)
+	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")
+	ts.want(t, c, "PUT", path, `{"enabled":true}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"language":"fr-fr"`)
+	ts.want(t, c, "PUT", "/api/entries/"+server2025, `{"enabled":true}`, 204, "")
+	for _, e := range ts.app.upd.list() {
+		if e.Windows && !slices.Contains(e.Languages, "en-us") {
+			t.Errorf("%s: languages %q", e.ID, e.Languages)
+		}
+		for _, l := range e.Languages { // each has formats and a keyboard
+			if !slices.ContainsFunc(slices.Collect(maps.Values(winKeyboards)), func(k [2]string) bool { return strings.EqualFold(k[0], l) }) {
+				t.Errorf("%s: no keyboard for %s", e.ID, l)
+			}
+		}
+	}
+}
+
+// The switch for PCs without TPM 2.0 is off by itself, and only for Windows 11.
+func TestWindowsNoTPM(t *testing.T) {
+	ts := newTestApp(t)
+	script := func(w11 bool) string {
+		b, _ := io.ReadAll(must(windowsFS{app: ts.app, w11: w11}.Open("pxechamp.cmd")))
+		return string(b)
+	}
+	if strings.Contains(script(true), "LabConfig") {
+		t.Error("it is on")
+	}
+	ts.want(t, ts.loggedIn(t), "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`, 204, "")
+	if !strings.Contains(script(true), "\r\nfor %%i in (TPM SecureBoot) do reg add HKLM\\SYSTEM\\Setup\\LabConfig /v Bypass%%iCheck /t REG_DWORD /d 1 /f >nul\r\n") || strings.Contains(script(false), "LabConfig") {
+		t.Errorf("pxechamp.cmd: %s", script(true))
+	}
+	if !ts.app.upd.entry("windows-11-pro").isWindows11() || ts.app.upd.entry(server2025).isWindows11() {
+		t.Error("isWindows11")
+	}
 }
 
 func must(f fs.File, err error) fs.File {

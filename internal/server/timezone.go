@@ -3,12 +3,15 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -83,4 +86,16 @@ func serverZone() string {
 		}
 	}
 	return "Etc/UTC"
+}
+
+// savedZones are the time zones that the defaults can have: Windows and the small Linux of Quick install know them all.
+func savedZones() []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(winZones())), func(z string) bool { return strings.HasPrefix(z, "Arctic/") })
+}
+
+func checkSavedZone(z string) error {
+	if z != "" && !slices.Contains(savedZones(), z) {
+		return errors.New("pick a time zone")
+	}
+	return nil
 }

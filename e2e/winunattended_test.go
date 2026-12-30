@@ -3,9 +3,11 @@
 package e2e
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,25 +21,51 @@ func TestWindowsUnattended(t *testing.T) {
 	for _, c := range []struct {
 		name, version, image, user string
 		uefi, drivers              bool
+		virtio                     string // the disk, as Proxmox makes it, with a VirtIO network card
 	}{
-		{"win11", win11, "Windows 11 Pro", "champ", true, true},
-		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
-		{"win10", win10, "Windows 10 Pro", "champ", true, false},
-		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
+		{"win11", win11, "Windows 11 Pro", "champ", true, true, ""},
+		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"server-fr", server2025 + "-fr-fr", "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""}, // its account is Administrateur
+		{"win10", win10, "Windows 10 Pro", "champ", true, false, ""},
+		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false, ""},
+		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false, ""},
+		{"iso", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""}, // dropped in as one's own
+		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false, ""},
+		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, virtioSCSI},
+		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, virtioBlk},
+		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, virtioSCSI},
+		{"win11-proxmox", win11, "Windows 11 Pro", "champ", true, false, "proxmox"},
+		{"server-proxmox", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "proxmox"},
+		{"win10-proxmox", win10, "Windows 10 Pro", "champ", false, false, "proxmox"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			n, logs := newWindows(t, c.version)
+			id, _, _ := strings.Cut(c.version, "/")
+			var n *testnet
+			var logs *logLines
+			if c.name == "iso" {
+				n, logs, id, _ = newWindowsISO(t, filepath.Join(winDir, c.version, "windows.iso"))
+			} else {
+				n, logs = newWindows(t, c.version)
+			}
 			if c.drivers {
 				if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winDrivers)); err != nil {
 					t.Fatal(err)
 				}
 			}
-			hardware, disk := n.sataDisk, "disk.img"
-			if c.version == win11 {
+			hardware, disk, cpu := n.sataDisk, "disk.img", "host"
+			if c.virtio == "proxmox" {
+				hardware = func(t *testing.T) []string { return n.proxmox(t, c.uefi, false) }
+			} else if c.name == "win11-old-pc" {
+				cpu = oldCPU
+				n.noTPM(t)
+			} else if strings.HasPrefix(c.version, win11) {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
-			id, _, _ := strings.Cut(c.version, "/")
-			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, hardware(t)...)...)
+			args := hardware(t)
+			if c.virtio != "" && c.virtio != "proxmox" {
+				args = n.virtio(t, args, c.virtio)
+			}
+			vm, ip := n.clientHW(t, c.uefi, 4096, cmp.Or(n.windowsNIC, "e1000e"), append([]string{"-cpu", cpu, "-smp", "4"}, args...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
 			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`/unattended"}`)
@@ -55,8 +83,11 @@ func TestWindowsUnattended(t *testing.T) {
 			if image == nil || run == nil || password == "" {
 				t.Fatal("the offer lacks something")
 			}
+			if c.name == "iso" && !strings.Contains(offer, `"image":""`) {
+				t.Errorf("it picks one of the editions in the ISO by itself: %s", offer)
+			}
 			start := time.Now()
-			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, run[1], image[1], c.user, password))
+			n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"%s","disk":"Disk 0","hostname":"winbox","user":"%s","password":"%s","timezone":"Europe/Vienna","keymap":"%s"}`, run[1], image[1], c.user, password, map[bool]string{true: "jp", false: "de"}[c.name == "win11-ja"]))
 			menus := func() int { return logs.count(fetched(ip, "/client/next", "200")) }
 			before := menus()
 			for shots := 1; menus() == before; shots++ {
@@ -86,6 +117,27 @@ func TestWindowsUnattended(t *testing.T) {
 				t.Error("the password is still on the disk")
 			}
 		})
+	}
+}
+
+// oldCPU says that it is an AMD FX of 2012, which Windows 11 does not support. For a host with an AMD CPU: WinPE hangs when the
+// maker is another one.
+const oldCPU = "host,family=21,model=2,stepping=0"
+
+// noTPM turns on the switch for PCs without TPM 2.0.
+func (n *testnet) noTPM(t *testing.T) {
+	n.api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`)
+}
+
+// TestWindows11OldPC: without the switch, the setup stops on a PC without TPM 2.0 and Secure Boot. The old CPU is fine for it.
+// That it installs with the switch is win11-old-pc of TestWindowsUnattended.
+func TestWindows11OldPC(t *testing.T) {
+	n, logs := newWindows(t, win11)
+	vm, _ := n.windowsSetup(t, logs, win11, true, append(n.sataDisk(t), "-cpu", oldCPU)...)
+	n.toImages(t, vm, "tab", "ret")
+	n.click(t, vm, "5-stopped", "alt-n") // look at it: "This PC doesn't currently meet Windows 11 system requirements"
+	if listShown(n.screendump(t, vm, vm)) == nil {
+		t.Error("the list of images is still there")
 	}
 }
 

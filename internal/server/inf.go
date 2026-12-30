@@ -19,8 +19,15 @@ type inf struct {
 	class, provider, version, date string
 	devices                        []string // names, for x86_64
 	amd64, arm64                   bool
-	build                          int // the oldest build of Windows 10 and later it is for, 0 = each
+	build                          int // the oldest build of Windows 10 and later it is made for, 0 = each
+	models                         []infModels
 	catalogs, programs             []string
+}
+
+// infModels are the hardware IDs in one list of models, none when it is only for a PC or only for a server.
+type infModels struct {
+	build int
+	ids   []string
 }
 
 var (
@@ -28,12 +35,17 @@ var (
 	infARM64  = regexp.MustCompile(`(?i)NTarm64`)
 	infWiFi   = regexp.MustCompile(`(?im)^\s*\*IfType\s*=\s*"?71\b`) // IF_TYPE_IEEE80211
 	infString = regexp.MustCompile(`%[^%]*%`)
+	infTyped  = regexp.MustCompile(`(?i)^NTamd64\.\d+\.\d+\.\w`)
+	// in the .cat file: for which Windows Microsoft has certified it, from RS1 (1607) to names like 24H2
+	infTested = regexp.MustCompile(`_v100_X64_(RS\d|\d\dH\d|Vb)`)
+	// a folder of virtio-win, whose .inf files name an older Windows
+	infFolder = regexp.MustCompile(`(?i)(?:^|[^0-9a-z])(w10|w11|2k16|2k19|2k22|2k25)(?:[^0-9a-z]|$)`)
 	infDate   = regexp.MustCompile(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
 )
 
-// readINF reads the .inf file name. What it does not understand stays empty.
-func readINF(name string) inf {
-	b, _ := os.ReadFile(name)
+// readINF reads the .inf file name in dir. What it does not understand stays empty.
+func readINF(dir, name string) inf {
+	b, _ := os.ReadFile(filepath.Join(dir, name))
 	text := infText(b)
 	sections := map[string][][2]string{} // lines as key and value, by the name in lower case
 	section := ""
@@ -83,15 +95,22 @@ func readINF(name string) inf {
 				continue
 			}
 			builds = append(builds, infBuild(system))
+			list := infModels{build: infBuild(system)}
 			for _, d := range sections[strings.ToLower(strings.TrimSpace(models)+"."+system)] {
+				for id := range strings.SplitSeq(strings.ToUpper(say(d[1])), ",") {
+					if id = strings.TrimSpace(id); strings.Contains(id, `\`) && !infTyped.MatchString(system) {
+						list.ids = append(list.ids, id)
+					}
+				}
 				if s := say(d[0]); !slices.Contains(i.devices, s) {
 					i.devices = append(i.devices, s)
 				}
 			}
+			i.models = append(i.models, list)
 		}
 	}
 	if len(builds) > 0 {
-		i.build = slices.Min(builds)
+		i.build = max(slices.Min(builds), i.madeFor(dir, name))
 	}
 	for _, s := range []string{"sourcedisksfiles", "sourcedisksfiles.amd64"} {
 		for _, l := range sections[s] {
@@ -103,8 +122,50 @@ func readINF(name string) inf {
 	return i
 }
 
-// network tells whether WinPE needs the driver to reach PXEChamp.
-func (i inf) network() bool { return strings.EqualFold(i.class, "Net") && i.amd64 }
+// madeFor returns the oldest build that the driver in the .inf file name in dir was made for, 0 = nothing says it. The .inf file
+// itself often takes an older one, too.
+func (i inf) madeFor(dir, name string) (build int) {
+	if m := infFolder.FindStringSubmatch(filepath.Dir(name)); m != nil {
+		build = infReleases[strings.ToLower(m[1])]
+	}
+	dir = filepath.Join(dir, filepath.Dir(name))
+	list, _ := os.ReadDir(dir)
+	for _, f := range list {
+		if !slices.ContainsFunc(i.catalogs, func(c string) bool { return strings.EqualFold(c, f.Name()) }) {
+			continue
+		}
+		b, _ := os.ReadFile(filepath.Join(dir, f.Name()))
+		tested := []int{}
+		for _, m := range infTested.FindAllSubmatch(bytes.ReplaceAll(b, []byte{0}, nil), -1) {
+			if n := infReleases[strings.ToLower(string(m[1]))]; n > 0 {
+				tested = append(tested, n)
+			}
+		}
+		if len(tested) > 0 {
+			build = slices.Min(tested)
+		}
+	}
+	return build
+}
+
+// inWinPE tells whether WinPE needs the driver before the setup: to reach PXEChamp, or to see the disks.
+func (i inf) inWinPE() bool {
+	return i.amd64 && slices.Contains([]string{"net", "scsiadapter", "hdc"}, strings.ToLower(i.class))
+}
+
+// ids returns the hardware IDs of the driver in a build of Windows, that takes its newest list.
+func (i inf) ids(build int) (ids []string) {
+	newest := -1
+	for _, m := range i.models {
+		if m.build <= build && m.build >= newest {
+			if m.build > newest {
+				newest, ids = m.build, nil
+			}
+			ids = append(ids, m.ids...)
+		}
+	}
+	return ids
+}
 
 // problem says why Windows can not use the driver, "" = it can. files: what is in its folder, in lower case.
 func (i inf) problem(files map[string]bool) string {
@@ -133,8 +194,14 @@ var windowsNames = []struct {
 	build int
 	name  string
 }{
-	{28000, "11 26H1"}, {26100, "11 24H2"}, {22621, "11 22H2"}, {22000, "11"}, {20348, "Server 2022"}, {19041, "10 2004"}, {18362, "10 1903"},
+	{28000, "11 26H1"}, {26200, "11 25H2"}, {26100, "11 24H2"}, {22621, "11 22H2"}, {22000, "11"}, {20348, "Server 2022"}, {19041, "10 2004"}, {18362, "10 1903"},
 	{17763, "10 1809"}, {17134, "10 1803"}, {16299, "10 1709"}, {15063, "10 1703"}, {14393, "10 1607"}, {10240, "10"},
+}
+
+// infReleases are the names of the builds in .cat files, and in the folders of virtio-win.
+var infReleases = map[string]int{
+	"rs1": 14393, "rs2": 15063, "rs3": 16299, "rs4": 17134, "rs5": 17763, "19h1": 18362, "vb": 19041, "21h2": 20348, "22h2": 22621, "24h2": 26100,
+	"25h2": 26200, "26h1": 28000, "w10": 10240, "2k16": 14393, "2k19": 17763, "2k22": 20348, "w11": 22000, "2k25": 26100,
 }
 
 // windows names the oldest Windows for the driver, "" = each.
