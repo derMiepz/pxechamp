@@ -80,8 +80,8 @@ func (info *isoInfo) inspectWindows(img fs.FS, file string) {
 		info.Same = "windows-10-pro"
 	case "Windows 11":
 		info.Same, info.Arch = "windows-11-pro", []string{"efi"}
-	case "Windows Server 2025":
-		info.Same = "windows-server-2025"
+	case "Windows Server 2019", "Windows Server 2022", "Windows Server 2025":
+		info.Same = strings.ReplaceAll(strings.ToLower(product), " ", "-")
 	}
 }
 

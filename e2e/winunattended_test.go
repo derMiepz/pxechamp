@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// TestWindowsUnattended installs Windows 11 Pro and Windows Server 2025 from the web UI, without a key at the machine, until
+// TestWindowsUnattended installs Windows 11 Pro, Windows Server and others from the web UI, without a key at the machine, until
 // the new Windows says that it is there. Then it looks for the password on the disk.
 func TestWindowsUnattended(t *testing.T) {
 	for _, c := range []struct {
@@ -23,6 +23,8 @@ func TestWindowsUnattended(t *testing.T) {
 	}{
 		{"win11", win11, "Windows 11 Pro", "champ", true, true},
 		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
+		{"server2022", server2022, "Windows Server 2022 SERVERSTANDARD", "Administrator", true, false},
+		{"server2019", server2019, "Windows Server 2019 SERVERSTANDARD", "Administrator", true, false},
 		{"win10", win10, "Windows 10 Pro", "champ", true, false},
 		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false},
 		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false},

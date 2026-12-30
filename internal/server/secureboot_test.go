@@ -218,7 +218,7 @@ func TestShim(t *testing.T) {
 	}
 	if want := strings.Fields("local quick-install almalinux-10 almalinux-9 almalinux-8 debian-trixie debian-bookworm debian-forky debian-sid fedora fedora-rawhide home-assistant kde-neon mint opensuse-leap opensuse-tumbleweed oraclelinux-10 proxmox-backup-server proxmox-datacenter-manager proxmox-mail-gateway proxmox " +
 		"rockylinux-10 rockylinux-9 rockylinux-8 ubuntu-server-26.04 ubuntu-server-24.04 ubuntu-server ubuntu-desktop-26.04 ubuntu-desktop " +
-		"windows-10-pro windows-11-pro windows-server-2025 clonezilla grml rescuezilla start-system tails gparted hwinfo netinfo"); !slices.Equal(signed, want) {
+		"windows-10-pro windows-11-pro windows-server-2019 windows-server-2022 windows-server-2025 clonezilla grml rescuezilla start-system tails gparted hwinfo netinfo"); !slices.Equal(signed, want) {
 		t.Errorf("with Secure Boot start %q, want %q", signed, want)
 	}
 }

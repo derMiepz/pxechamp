@@ -153,7 +153,7 @@ func TestWindowsLanguage(t *testing.T) {
 	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":false}`, 409, "licence terms")
 	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":true}`, 400, "not there in the language")
 	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":true}`, 204, "")
-	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Count(list, `"terms":true`) != 2 || !strings.Contains(list, `"language":"fr-fr"`) {
+	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Count(list, `"terms":true`) != 4 || !strings.Contains(list, `"language":"fr-fr"`) {
 		t.Errorf("images: %s", list)
 	}
 	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")

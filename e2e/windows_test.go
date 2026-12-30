@@ -24,6 +24,8 @@ import (
 const (
 	winDir     = "/var/tmp/pxechamp-win/entries"
 	server2025 = "windows-server-2025/26100.32230"
+	server2022 = "windows-server-2022/20348.587"
+	server2019 = "windows-server-2019/17763.3650"
 	win11      = "windows-11-pro/26300.10251"
 	win10      = "windows-10-pro/19045.3803"
 )
@@ -56,6 +58,19 @@ func TestWindows10(t *testing.T) {
 			vm, _ := n.windowsSetup(t, logs, win10, arch == "uefi")
 			n.toImagesOld(t, vm, "alt-i") // "I don't have a product key"
 		})
+	}
+}
+
+// TestWindowsOldServers does so with Windows Server 2022 and 2019.
+func TestWindowsOldServers(t *testing.T) {
+	for _, version := range []string{server2022, server2019} {
+		for _, arch := range []string{"bios", "uefi"} {
+			t.Run(version[:strings.Index(version, "/")]+"/"+arch, func(t *testing.T) {
+				n, logs := newWindows(t, version)
+				vm, _ := n.windowsSetup(t, logs, version, arch == "uefi")
+				n.toImagesOld(t, vm)
+			})
+		}
 	}
 }
 
