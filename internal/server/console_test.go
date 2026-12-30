@@ -258,6 +258,11 @@ func TestMenuAfterLoaded(t *testing.T) {
 
 	ts.next(t, mac1, "efi") // it was reset
 	conn := ts.remote(t, mac1)
+	for start := time.Now(); !ts.app.consoles.menu(mac1); time.Sleep(10 * time.Millisecond) { // a busy computer takes its time
+		if time.Since(start) > 5*time.Second {
+			t.Fatal("no menu")
+		}
+	}
 	stays := func(text string) {
 		t.Helper()
 		io.WriteString(conn, text)
