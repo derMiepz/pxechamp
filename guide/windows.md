@@ -4,8 +4,7 @@ Install **Windows 11 Pro**, **Windows 10 Pro** or **Windows Server 2025** withou
 [web UI](clients.md#screen). Bring your own licence. Windows 10 and 11 also run without a key,
 not activated. Windows Server 2025 is a trial for 180 days, longer with your own key. The machine needs 4 GB of RAM.
 
-When you add one, pick its language. To change it later, open its page under **Images**: it is downloaded again. The
-licence terms of Microsoft are asked for once.
+When you add one, pick its language. To change it later, open its page under **Images**: it is downloaded again.
 
 Two languages at the same time, another edition or Windows? Drop its [ISO](custom.md#your-own-iso) on the page **Images**: Windows 10, 11 or Server 2016
 and newer, for 64 bits. It has **Unattended**, too. With several editions in it you pick one.
@@ -21,7 +20,7 @@ and newer, for 64 bits. It has **Unattended**, too. With several editions in it 
 2. Open the page of the machine, pick the edition and the disk, and click **Install**. The disk is erased.
 3. Wait for the desktop, 20 to 45 minutes. Nobody has to touch the machine.
 
-Unattended does not show the licence terms of Microsoft: it accepts them for you.
+By adding a Windows you accept Microsoft's licence terms. Unattended may accept them in the setup for you.
 
 The password goes to the machine unencrypted.
 

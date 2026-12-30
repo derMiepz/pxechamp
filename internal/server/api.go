@@ -294,7 +294,6 @@ type entryJSON struct {
 	DownloadSize int64          `json:"download_size,omitempty"` // bytes of a big download, about
 	Note         string         `json:"note,omitempty"`          // to know before turning it on
 	Login        string         `json:"login,omitempty"`
-	Terms        bool           `json:"terms,omitempty"`     // nobody has accepted its licence terms yet
 	Languages    []string       `json:"languages,omitempty"` // to pick one of
 	Language     string         `json:"language,omitempty"`  // the picked one
 	Problem      string         `json:"problem,omitempty"`   // on and downloaded, but not in the menu
@@ -351,7 +350,6 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
 		j.Languages, j.Language = e.Languages, states[e.ID].language(e)
-		j.Terms = !accepted(app.db, e)
 		if !st.Enabled && e.system == nil && installed(app.about.Data, e.files()) != "" { // another image has loaded them
 			j.DownloadSize = 0
 		}
@@ -518,20 +516,9 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 		Remove  string   `json:"remove"`
 
 		Language string `json:"language"` // of a Windows
-		Terms    bool   `json:"terms"`    // somebody accepts its licence terms
 	}
 	if e == nil || !readJSON(w, r, &req) {
 		return
-	}
-	if req.Enabled != nil && *req.Enabled && !accepted(app.db, e) {
-		if !req.Terms {
-			problem(w, http.StatusConflict, e.Name+" needs a yes to its licence terms first")
-			return
-		}
-		if err := accept(app.db, e); err != nil {
-			internal(w, err)
-			return
-		}
 	}
 	if req.Language != "" {
 		if !slices.Contains(e.Languages, req.Language) {

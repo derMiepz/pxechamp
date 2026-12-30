@@ -1,5 +1,5 @@
 <script>
-	// Asks what a Windows needs before it is added, where there is no dialog Add image: on the page of an image.
+	// Asks for the language of a Windows before it is added, where there is no dialog Add image: on the page of an image.
 	import { addImage, data } from '#lib/store.svelte.js';
 	import WindowsChoice from '#lib/WindowsChoice.svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';

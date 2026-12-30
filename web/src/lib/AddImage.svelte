@@ -46,7 +46,7 @@
 	let choosing = $state(null);
 	let addButton;
 	function add(e, ev) {
-		if (!e.terms && !e.languages) return onadd(e);
+		if (!e.languages) return onadd(e);
 		addButton = ev.currentTarget;
 		choosing = e;
 	}

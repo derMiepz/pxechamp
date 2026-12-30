@@ -71,7 +71,6 @@ type Entry struct {
 	ForbiddenArgs []string `yaml:"forbidden_args"`
 	Size          int64    `yaml:"size"`      // of a big download in bytes, about; shown before it is turned on
 	Note          string   `yaml:"note"`      // shown before it is turned on
-	Terms         bool     `yaml:"terms"`     // licence terms of its maker have to be accepted before it is turned on
 	Languages     []string `yaml:"languages"` // to pick one of, resolve() gets it. en-us when nobody has
 	language      string   // the picked one
 	Login         string   `yaml:"login"` // of the system that starts, for the page of the machine

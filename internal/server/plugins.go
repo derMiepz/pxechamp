@@ -252,8 +252,8 @@ func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 	}
 	e.plugin = true
 	switch {
-	case e.Always || e.CustomFiles || e.Terms || e.Languages != nil:
-		return nil, errors.New("entry.yaml: always, custom_files, terms and languages are only for built-in images")
+	case e.Always || e.CustomFiles || e.Languages != nil:
+		return nil, errors.New("entry.yaml: always, custom_files and languages are only for built-in images")
 	case e.Uses != "" && !slices.ContainsFunc(builtIn, func(o *Entry) bool { return o.ID == e.Uses && o.Resolve != "" }):
 		return nil, fmt.Errorf("entry.yaml: uses %s, which is no built-in image with a download", e.Uses)
 	}

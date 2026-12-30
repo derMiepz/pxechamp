@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -148,47 +147,22 @@ func TestUnattended(t *testing.T) {
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
 }
 
-// Two Windows that are added at the same moment: both yes stay.
-func TestAcceptTwo(t *testing.T) {
-	ts := newTestApp(t)
-	entries := []*Entry{{ID: "a", Terms: true}, {ID: "b", Terms: true}}
-	for range 30 {
-		if err := setSetting(ts.app.db, "terms", ""); err != nil {
-			t.Fatal(err)
-		}
-		var wg sync.WaitGroup
-		for _, e := range entries {
-			wg.Go(func() { accept(ts.app.db, e) })
-		}
-		wg.Wait()
-		if !accepted(ts.app.db, entries[0]) || !accepted(ts.app.db, entries[1]) {
-			t.Fatal("one is lost")
-		}
-	}
-}
-
-// TestWindowsLanguage: a Windows is added with a yes to its licence terms, once, and in one of its languages.
+// TestWindowsLanguage: a Windows is added in one of its languages, English without a word.
 func TestWindowsLanguage(t *testing.T) {
 	ts := newTestApp(t)
 	c := ts.loggedIn(t)
 	const id = "windows-10-pro"
 	path := "/api/entries/" + id
-	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"terms":true`)
-	ts.want(t, c, "PUT", path, `{"enabled":true}`, 409, "licence terms")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":false}`, 409, "licence terms")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":true}`, 400, "not there in the language")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":true}`, 204, "")
-	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Count(list, `"terms":true`) != 2 || !strings.Contains(list, `"language":"fr-fr"`) {
-		t.Errorf("images: %s", list)
-	}
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx"}`, 400, "not there in the language")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr"}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"language":"fr-fr"`)
 	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")
 	ts.want(t, c, "PUT", path, `{"enabled":true}`, 204, "")
-	if other := ts.app.upd.entry(server2025); accepted(ts.app.db, other) {
-		t.Error("the terms of another product are accepted, too")
-	}
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"language":"fr-fr"`)
+	ts.want(t, c, "PUT", "/api/entries/"+server2025, `{"enabled":true}`, 204, "")
 	for _, e := range ts.app.upd.list() {
-		if e.Windows && (!e.Terms || !slices.Contains(e.Languages, "en-us")) {
-			t.Errorf("%s: terms %v, languages %q", e.ID, e.Terms, e.Languages)
+		if e.Windows && !slices.Contains(e.Languages, "en-us") {
+			t.Errorf("%s: languages %q", e.ID, e.Languages)
 		}
 		for _, l := range e.Languages { // each has formats and a keyboard
 			if !slices.ContainsFunc(slices.Collect(maps.Values(winKeyboards)), func(k [2]string) bool { return strings.EqualFold(k[0], l) }) {

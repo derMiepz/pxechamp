@@ -100,18 +100,11 @@ func updateCmd(args []string) error {
 	if err := syncEntries(db, data, all); err != nil {
 		return err
 	}
-	states, err := loadStates(db)
-	if err != nil {
-		return err
-	}
 	named := map[string]bool{} // the files of the entries in ids
 	ran := 0
 	for _, e := range entries {
 		if len(ids) == 0 {
 			break
-		}
-		if !accepted(db, e) && !states[e.ID].Enabled {
-			return fmt.Errorf("%s needs a yes to its licence terms first\n  add it on the page Images of the web UI", e.Name)
 		}
 		if err := setEnabled(db, e.ID, true); err != nil {
 			return err
@@ -123,7 +116,7 @@ func updateCmd(args []string) error {
 			fmt.Printf("turned on %s%s\n", ui.Bold(e.ID), ui.Aside("it downloads nothing"))
 		}
 	}
-	states, err = loadStates(db)
+	states, err := loadStates(db)
 	if err != nil {
 		return err
 	}

@@ -401,7 +401,7 @@ func TestSkill(t *testing.T) {
 		}
 		return names
 	}
-	same("entry.yaml", section("\n## entry.yaml\n", "\n## "), `[a-z_]+`, tagged(Entry{}, "yaml", "always", "custom_files", "terms", "languages"))
+	same("entry.yaml", section("\n## entry.yaml\n", "\n## "), `[a-z_]+`, tagged(Entry{}, "yaml", "always", "custom_files", "languages"))
 	js := section("\n## resolve.js\n", "\n| function |")
 	same("resolve()", js, `[A-Za-z0-9]+`, tagged(Resolved{}, "json", "sha1"))
 	functions := []string{"log"}
