@@ -19,7 +19,7 @@ import (
 )
 
 type winImage struct {
-	name, kind  string
+	name, kind  string // kind: "Client|de-DE" with its language, else en-US
 	arch, build int
 	display     string
 }
@@ -38,7 +38,11 @@ func fakeWIM(images ...winImage) string {
 	xml := "<WIM>"
 	for i, m := range images {
 		table = append(append(table, resource(0, 8, 2)...), make([]byte, 26)...)
-		xml += fmt.Sprintf(`<IMAGE INDEX="%d"><NAME>%s</NAME><DISPLAYNAME>%s</DISPLAYNAME><WINDOWS><ARCH>%d</ARCH><INSTALLATIONTYPE>%s</INSTALLATIONTYPE><VERSION><BUILD>%d</BUILD></VERSION></WINDOWS></IMAGE>`, i+1, m.name, m.display, m.arch, m.kind, m.build)
+		kind, language, ok := strings.Cut(m.kind, "|")
+		if !ok {
+			language = "en-US"
+		}
+		xml += fmt.Sprintf(`<IMAGE INDEX="%d"><NAME>%s</NAME><DISPLAYNAME>%s</DISPLAYNAME><WINDOWS><ARCH>%d</ARCH><INSTALLATIONTYPE>%s</INSTALLATIONTYPE><VERSION><BUILD>%d</BUILD></VERSION><LANGUAGES><DEFAULT>%s</DEFAULT></LANGUAGES></WINDOWS></IMAGE>`, i+1, m.name, m.display, m.arch, kind, m.build, language)
 	}
 	text := []byte{0xff, 0xfe}
 	for _, u := range utf16.Encode([]rune(xml + "</WIM>")) {
@@ -102,6 +106,7 @@ func TestWindowsISOUnattended(t *testing.T) {
 		{fakeWIM(home, pro), "", true},
 		{fakeWIM(pro), "Windows 11 Pro", true},
 		{fakeWIM(pro, pro), "", false}, // which one?
+		{fakeWIM(winImage{"Windows 11 Pro", "Client|", 9, 26100, ""}), "Windows 11 Pro", false}, // of no language
 		{fakeWIM(winImage{"Windows 10 Pro", "Client", 9, 10240, ""}), "Windows 10 Pro", false},
 	} {
 		img := fstest.MapFS{}

@@ -20,7 +20,8 @@ import (
 type winInfo struct {
 	Build    int      `json:"build"`
 	Editions []string `json:"editions"`
-	// Unattended: from Windows 10 1607 on, whose PowerShell can set a password, and when the name of an edition says which it is.
+	// Unattended: from Windows 10 1607 on, whose PowerShell can set a password, when the name of an edition says
+	// which it is, and when it has a language: the answer file names it.
 	Unattended bool `json:"unattended"`
 }
 
@@ -57,7 +58,7 @@ func (info *isoInfo) inspectWindows(img fs.FS, file string) {
 			info.Problem = "Can't start this Windows: only Windows 10, 11 and Server 2016 or newer work."
 			return
 		}
-		win.Unattended = win.Unattended && i.Build >= 14393 && !names[i.Name]
+		win.Unattended = win.Unattended && i.Build >= 14393 && !names[i.Name] && i.Language != ""
 		names[i.Name] = true
 		product, win.Build, server = m, i.Build, i.Type != "Client"
 		if e := strings.TrimSpace(strings.TrimPrefix(cmp.Or(i.Display, i.Name), m)); e != "" && !slices.Contains(win.Editions, e) {
