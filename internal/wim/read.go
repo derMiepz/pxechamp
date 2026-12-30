@@ -133,7 +133,7 @@ func (w *WIM) readMetadata(image int) ([]byte, error) {
 		return nil, fmt.Errorf("the WIM file has no image %d", image)
 	}
 	m := w.Images[image-1].metadata
-	if m.size > maxTable {
+	if m.size > maxMeta {
 		return nil, damaged("size of the metadata")
 	}
 	var b bytes.Buffer

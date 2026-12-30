@@ -682,6 +682,7 @@ func TestExtractISOParts(t *testing.T) {
 	first, rest := strings.Repeat("x", 4096), "the rest"
 	b := makeISO(t, map[string]string{"big1": first, "big2": rest, "other": "o"})
 	b = bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("BIG2"), []byte("BIG1")), []byte("big2"), []byte("big1"))
+	b[bytes.Index(b, []byte("BIG1"))-8] |= 0x80 // it goes on
 	iso, out := filepath.Join(t.TempDir(), "x.iso"), t.TempDir()
 	os.WriteFile(iso, b, 0o644)
 	if n, err := extract(iso, out, []string{"*"}, nil); n != 2 || err != nil {

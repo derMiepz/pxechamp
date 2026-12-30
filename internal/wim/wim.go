@@ -23,7 +23,8 @@ const (
 	solidMagic     = 1 << 32 // the "size" of a solid resource in the blob table
 
 	maxChunk = 64 << 20 // what Microsoft uses for ESD files
-	maxTable = 256 << 20
+	maxTable = 32 << 20 // 600,000 files
+	maxMeta  = 256 << 20
 )
 
 var (
