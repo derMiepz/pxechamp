@@ -19,7 +19,7 @@
 	const needs = (c) =>
 		(c.install && !['done', 'failed'].includes(c.install.state)) ||
 		c.last?.result === 'loading' ||
-		(!c.off && c.awaits && (c.awaits.windows ? since(c.last?.at, 60 * 60_000) : !c.awaits.seen && since(c.awaits.since, LATE)));
+		(c.awaits && (c.awaits.windows ? since(c.last?.at, 60 * 60_000) && (c.awaits.setup || since(c.awaits.since, LATE)) : !c.awaits.seen && since(c.awaits.since, LATE)));
 	let names = $state([]);
 	let asking = $state(false);
 	let starting = $state(false);

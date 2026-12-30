@@ -9,14 +9,14 @@ import (
 	"time"
 )
 
-// Turning on a machine from the web UI (Wake-on-LAN). Its wish stays until the boot menu takes it.
+// Waking up a machine from the web UI (Wake-on-LAN). Its wish stays until the boot menu takes it.
 
 const (
 	quiet      = 5 * time.Minute // without a word for longer, a machine is most likely off
 	wakeCounts = time.Hour       // what a machine does later has nothing to do with it
 )
 
-// wakeJSON: the machine was turned on here.
+// wakeJSON: the machine was woken here.
 type wakeJSON struct {
 	At   *time.Time `json:"at"`
 	Came string     `json:"came"` // "" = not yet, network, or disk: its system asked for an address
@@ -65,14 +65,16 @@ func sendWake(ifname string, macs ...string) error {
 	return nil
 }
 
-// handleWake turns a machine on.
+// handleWake wakes a machine up.
 func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	cs := app.clients
 	cs.mu.Lock()
 	c := cs.find(parseMAC(r.PathValue("mac")))
 	var mac string
 	var macs []string
+	on := false
 	if c != nil {
+		on = cs.connected(c)
 		mac, macs = c.MAC, append([]string{c.MAC}, c.MACs...) // which card it is that wakes it, nobody knows
 	}
 	cs.mu.Unlock()
@@ -80,7 +82,7 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
 		return
 	}
-	if app.consoles.get(mac) != nil {
+	if on {
 		problem(w, http.StatusConflict, "the machine is on")
 		return
 	}
@@ -88,7 +90,7 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	if app.about.PXE { // else a dev server, which sends nothing into the network
 		if err := app.sendWake(n, macs...); err != nil {
 			slog.Error("wake", "mac", mac, "interface", n, "err", err)
-			problem(w, http.StatusBadGateway, "the packet that turns it on could not be sent: "+err.Error())
+			problem(w, http.StatusBadGateway, "the packet that wakes it up could not be sent: "+err.Error())
 			return
 		}
 	}
@@ -105,7 +107,7 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// cameBy notes how a machine came that was turned on here. The caller holds mu.
+// cameBy notes how a machine came that was woken here. The caller holds mu.
 func (cs *clients) cameBy(c *client, how string) {
 	if time.Since(c.woken) < wakeCounts && c.came != how && c.came != "network" {
 		c.came = how
@@ -113,7 +115,14 @@ func (cs *clients) cameBy(c *client, how string) {
 	}
 }
 
-// off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too.
+// connected: the machine has a connection to us, so it is on. Not one whose other end is gone: iPXE and most systems close
+// none when they end. The caller holds mu.
+func (cs *clients) connected(c *client) bool {
+	o := cs.consoles.get(c.MAC)
+	return o.lives() || o != nil && o.scr.linux == nil && !o.over.Load() || c.found != nil && c.found.State == "menu" // its GRUB (startsystem.go)
+}
+
+// off: the machine is most likely off, for the API. An installed system that runs says nothing, so it counts as off, too.
 func (c *client) off(o *console, install *installNow) bool {
 	installing := install != nil && install.State != "done" && install.State != "failed"
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
