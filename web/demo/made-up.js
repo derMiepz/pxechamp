@@ -24,6 +24,7 @@ export const sizes = { tinycore: 22e6 };
 
 // ISOs of somebody's own, their names and sizes: one starts, one perhaps, one can not
 export const isos = [['lubuntu-26.04-desktop-amd64.iso', 3.4e9, 'Lubuntu 26.04 LTS'], ['FD14LIVE.iso', 316e6, 'FreeDOS 1.4'], ['ghostbsd-26.1-amd64.iso', 2.9e9, 'GhostBSD 26.1']];
+export const isoID = (file, name) => `iso-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${file.length.toString(16).padStart(4, '0')}`;
 
 // for the UEFI Shell
 export const shellFiles = [['AfuEfix64.efi', 655e3], ['E7D25AMS.1K0', 33.6e6], ['startup.nsh', 62]].map(([name, size]) => ({ name, size, problem: '', folder: false }));

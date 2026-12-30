@@ -1,7 +1,7 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { devices, driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
+import { devices, driverPacks, fillMachines, images, isoID, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const found = (s, list) => ({ network: '192.0.2.0/24', again: 30_000, devices: list.filter((d) => !s.machines.some((m) => m.mac === d.mac)).map(({ gone = 0, ...d }) => ({ ...d, last_seen: ago(gone) })) });
@@ -164,7 +164,7 @@ class Server {
 	}
 	// an ISO of somebody's own: only its name is looked at
 	async addISO(file, size, known) {
-		const name = known ?? (file.replace(/\.iso$/i, '').replace(/[-_.](x86_64|amd64|x64)\b/gi, '').replace(/[-_]+/g, ' ').trim() || 'ISO'), id = `iso-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${file.length.toString(16).padStart(4, '0')}`;
+		const name = known ?? (file.replace(/\.iso$/i, '').replace(/[-_.](x86_64|amd64|x64)\b/gi, '').replace(/[-_]+/g, ' ').trim() || 'ISO'), id = isoID(file, name);
 		const i = { file, id, name, size, total: size, state: 'checking', text: '' };
 		this.state.isos = [...this.state.isos, i].sort((a, b) => a.name.localeCompare(b.name));
 		if (!known) this.state.free -= size, await wait(1800);
