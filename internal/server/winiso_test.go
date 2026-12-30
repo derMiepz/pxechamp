@@ -112,7 +112,7 @@ func TestWindowsISOUnattended(t *testing.T) {
 		{fakeWIM(home, pro, server), "", "de", true},
 		{fakeWIM(server, pro), "Windows Server 2025 SERVERSTANDARD", "", true},
 		{fakeWIM(pro), "Windows 11 Pro", "de", true},
-		{fakeWIM(pro, pro), "", "de", false}, // which one?
+		{fakeWIM(pro, pro), "", "de", false},                                                        // which one?
 		{fakeWIM(winImage{"Windows 11 Pro", "Client|", 9, 26100, ""}), "Windows 11 Pro", "", false}, // of no language
 		{fakeWIM(winImage{"Windows 10 Pro", "Client", 9, 10240, ""}), "Windows 10 Pro", "", false},
 	} {
@@ -130,6 +130,24 @@ func TestWindowsISOUnattended(t *testing.T) {
 		o := installOffer{}
 		if err := ts.app.winOffer(httptest.NewRequest("POST", "/", nil), mac1, e, &o); err != nil || o.Image != c.image || o.Windows.Keymap != c.keymap {
 			t.Errorf("%q: offers %q %+v %v", info.Windows.Editions, o.Image, o.Windows, err)
+		}
+	}
+}
+
+// An ISO with a desktop and a server Windows is the kind that Unattended offers, the first one. Setup has the editions of both.
+func TestWindowsISOBoth(t *testing.T) {
+	pro, server := winImage{"Windows 11 Pro", "Client", 9, 26200, ""}, winImage{"Windows Server 2025 SERVERSTANDARD", "Server", 9, 26100, ""}
+	for _, c := range []struct {
+		images []winImage
+		name   string
+		server bool
+		build  int
+	}{{[]winImage{pro, server}, "Windows 11 26200", false, 26200}, {[]winImage{server, pro}, "Windows Server 2025", true, 26100}} {
+		var info isoInfo
+		info.inspect(isoOf(winFiles(fakeWIM(c.images...))), "a.iso", 1<<30)
+		e := &Entry{ID: "iso-a", Windows: true, iso: &isoFile{info: &info}}
+		if info.Name != c.name || info.Server != c.server || e.isWindows11() == c.server || slices.Contains(info.Arch, "bios") != c.server || info.Windows.Build != c.build || len(info.Windows.Editions) != 2 {
+			t.Errorf("%s: %+v %+v", c.name, info, info.Windows)
 		}
 	}
 }

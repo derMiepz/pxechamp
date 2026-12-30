@@ -58,9 +58,11 @@ func (info *isoInfo) inspectWindows(img fs.FS, file string) {
 			info.Problem = "Can't start this Windows: only Windows 10, 11 and Server 2016 or newer work."
 			return
 		}
-		win.Unattended = win.Unattended && i.Build >= 14393 && !names[i.Name] && i.Language != ""
-		names[i.Name] = true
-		product, win.Build, server = m, i.Build, i.Type != "Client"
+		if isServer := i.Type != "Client"; product == "" || server == isServer { // of both kinds the first one, like Unattended
+			win.Unattended = win.Unattended && i.Build >= 14393 && !names[i.Name] && i.Language != ""
+			names[i.Name] = true
+			product, win.Build, server = m, i.Build, isServer
+		}
 		if e := strings.TrimSpace(strings.TrimPrefix(cmp.Or(i.Display, i.Name), m)); e != "" && !slices.Contains(win.Editions, e) {
 			win.Editions = append(win.Editions, e)
 		}
