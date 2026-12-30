@@ -119,7 +119,7 @@ func TestUnattended(t *testing.T) {
 	}
 	commands := regexp.MustCompile("<Order>(\\d)</Order>\\s*<CommandLine>(.*)</CommandLine>").FindAllStringSubmatch(file, -1)
 	for i, m := range commands {
-		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1")+20-len("Administrator") > 260 {
+		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1") > 260 {
 			t.Errorf("command %s has %d characters, Windows 10 runs none of more than 260: %s", m[1], len(line), line)
 		}
 	}
@@ -131,7 +131,7 @@ func TestUnattended(t *testing.T) {
 	if strings.Contains(file, "YQAgADwAYgA+") { // "a <b>" as in the answer file
 		t.Error("the answer file has the password")
 	}
-	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser 'Administrator'") {
+	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser $env:USERNAME ") {
 		t.Errorf("the password: %q", got)
 	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}})
