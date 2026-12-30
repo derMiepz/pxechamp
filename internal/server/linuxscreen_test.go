@@ -5,11 +5,13 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -353,4 +355,93 @@ func TestOldWish(t *testing.T) {
 	if err := cs.flush(); err != nil {
 		t.Error(err)
 	}
+}
+
+// TestUsual: how long an image needs from being loaded to its screen, for the bar on the page.
+func TestUsual(t *testing.T) {
+	ts := withTool(t)
+	c, cs := ts.loggedIn(t), ts.app.clients
+	ts.app.upd.entry("tool").Screen = "yes"
+	const mac2 = "52:54:00:99:00:02"
+	awaits := func(mac string) (a awaitJSON) {
+		t.Helper()
+		res, err := c.Get(ts.URL + "/api/v1/machines")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var list []clientJSON
+		if err := json.NewDecoder(res.Body).Decode(&list); err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range list {
+			if m.MAC == mac && m.Awaits != nil {
+				a = *m.Awaits
+			}
+		}
+		return a
+	}
+	// load starts the image, loaded ago, and gives its machine
+	load := func(mac string, ago time.Duration) *client {
+		t.Helper()
+		http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac)
+		ts.get(t, "/client/picked?entry=tool&mac="+mac)
+		if a := awaits(mac); a.Usual != 0 || a.Loaded != 0 {
+			t.Errorf("still loading: %+v", a)
+		}
+		ts.get(t, "/client/watcher?mac="+mac)
+		cs.mu.Lock()
+		cl := cs.byMAC[mac]
+		files := slices.Clone(cl.loading)
+		cs.mu.Unlock()
+		for _, f := range files {
+			cs.served("127.0.0.1", f, 1, 1)
+		}
+		cs.mu.Lock()
+		defer cs.mu.Unlock()
+		cl.loadedAt = cl.loadedAt.Add(-ago)
+		return cl
+	}
+	arrives := func(cl *client) {
+		t.Helper()
+		if err := cs.hostKey(cl, cl.pass.Token, "127.0.0.1", "key"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	about := func(what string, got, want int64) {
+		t.Helper()
+		if got < want || got > want+2000 {
+			t.Errorf("%s: %d ms, want about %d", what, got, want)
+		}
+	}
+
+	cl := load(mac1, 8*time.Second)
+	if a := awaits(mac1); a.Usual != 0 || a.Loaded != 0 {
+		t.Errorf("nobody knows how long it takes: %+v", a)
+	}
+	arrives(cl)
+
+	other := load(mac2, 3*time.Second)
+	a := awaits(mac2)
+	about("on another machine", a.Usual, 8000)
+	about("since it was loaded", a.Loaded, 3000)
+	arrives(other)
+	if a := awaits(mac2); a.Usual != 0 { // no console in this test: as if its screen was lost
+		t.Errorf("its screen is lost: %+v", a)
+	}
+
+	load(mac1, 0)
+	about("its own time comes first", awaits(mac1).Usual, 8000)
+	load(mac2, 0)
+	about("the other one, too", awaits(mac2).Usual, 3000)
+	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac2)
+	if a := awaits(mac2); a.Usual != 0 {
+		t.Errorf("in the menu again: %+v", a)
+	}
+
+	again, err := newClients(ts.app.db, cs.ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	about("after a restart of PXEChamp", again.usual(&client{image: cl.image}), 3000)
 }

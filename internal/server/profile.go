@@ -20,6 +20,8 @@ type profile struct {
 
 	Unattended bool `json:",omitempty"` // the last boot was Windows Unattended: its label does not tell, an ISO can have any name
 
+	Usual map[string]int64 `json:",omitempty"` // ms from an image being loaded to its first screen, the last time
+
 	Boots     []bootedImage `json:",omitempty"` // before the last one, the newest first
 	Installed *installedOS  `json:",omitempty"` // by Quick install
 	Hardware  *hardware     `json:",omitempty"`

@@ -293,6 +293,8 @@ components:
             setup: {type: boolean, description: "Windows Setup is connected now, so it can be restarted", example: false}
             restart: {type: string, description: "It restarts: from the network, or in the order of its firmware (order)", example: network}
             soon: {type: boolean, description: "Its screen comes as soon as it has started, not only once it has its own network", example: true}
+            loaded: {type: integer, description: "Milliseconds since it has all files of its image. Only until its screen comes, and with `usual`", example: 2100}
+            usual: {type: integer, description: "How many milliseconds the image needed the last time from there to its screen, on this machine or on another one", example: 9800}
         found:
           type: object
           description: What Start a broken system has found on its disks
