@@ -106,13 +106,16 @@ func TestWindowsISO(t *testing.T) {
 	}
 }
 
-// TestWindows10Install installs Windows 10 Pro until the questions of the first run.
+// TestWindows10Install installs Windows 10 Pro until the questions of the first run, with a disk and a network card of VirtIO.
 func TestWindows10Install(t *testing.T) {
 	t.Setenv("TMPDIR", "/var/tmp")
 	n, logs := newWindows(t, win10)
-	vm, ip := n.windowsSetup(t, logs, win10, true, n.sataDisk(t)...)
-	n.toImagesOld(t, vm, "alt-i")
-	n.installOld(t, logs, vm, ip, 6) // Pro
+	vm, ip := n.windowsSetup(t, logs, win10, true, n.virtio(t, n.sataDisk(t), virtioSCSI)...)
+	n.toImagesOld(t, vm)                                              // with the answer file for the drivers nobody asks for a key, or whether it is an upgrade
+	n.click(t, vm, "5-picked", slices.Repeat([]string{"down"}, 5)...) // Pro
+	n.click(t, vm, "6-license", "alt-n")
+	n.click(t, vm, "7-disk", "alt-a", "alt-n")
+	n.copied(t, logs, vm, ip, "alt-n")
 }
 
 // TestWindowsISOInstall installs a Windows Server before 2025, win2019.iso in PXECHAMP_ISOS, until it wants a
@@ -218,6 +221,72 @@ func (n *testnet) sataDisk(t *testing.T) []string {
 	return []string{"-machine", "q35", "-drive", "if=none,id=d0,format=raw,discard=unmap,file=" + disk, "-device", "ide-hd,drive=d0,bus=ide.0,bootindex=2"}
 }
 
+// The disks of VirtIO that Proxmox offers.
+const (
+	virtioSCSI = "virtio-scsi-pci -device scsi-hd,drive=d0,bootindex=2"
+	virtioBlk  = "virtio-blk-pci,drive=d0,bootindex=2"
+)
+
+// virtio puts another disk in the place of the last QEMU argument, gives the next VM a VirtIO network card, and PXEChamp
+// the drivers of the catalog.
+func (n *testnet) virtio(t *testing.T, args []string, disk string) []string {
+	if err := os.CopyFS(n.path("data/drivers"), os.DirFS(winCatalog)); err != nil {
+		t.Fatal(err)
+	}
+	n.windowsNIC = "virtio-net-pci"
+	return append(args[:len(args)-1], strings.Fields(disk)...)
+}
+
+// pveDir has three files of Proxmox VE 9, from the packages pve-edk2-firmware-ovmf and qemu-server of download.proxmox.com:
+// OVMF_CODE_4M.secboot.fd, OVMF_VARS_4M.ms.fd and pve-q35-4.0.cfg.
+const pveDir = "/var/tmp/pxechamp-pve"
+
+// proxmox returns the QEMU arguments of the machine that the wizard of Proxmox VE 9 makes for a Windows, as `qm showcmd` has
+// them, with disk and network card on VirtIO: for Windows 11 and Server 2025 q35, UEFI with Secure Boot on and a TPM 2.0,
+// for older ones i440FX and BIOS. The disk is disk.img. PXEChamp gets the drivers of the catalog.
+// untouched: disk and network card as the wizard has them, IDE and Intel E1000.
+func (n *testnet) proxmox(t *testing.T, uefi, untouched bool) []string {
+	disk := n.path("disk.img")
+	n.virtio(t, n.sataDisk(t), virtioSCSI)
+	n.windowsNIC = "virtio-net-pci,bus=pci.0,addr=0x12,rx_queue_size=1024,tx_queue_size=256,host_mtu=1500,host_tunnel=off"
+	args := []string{"-cpu", "qemu64,+aes,+popcnt,+pni,+sse4.1,+sse4.2,+ssse3,enforce,hv_ipi,hv_relaxed,hv_reset,hv_runtime,hv_spinlocks=0x1fff,hv_stimer,hv_synic,hv_time,hv_vapic,hv_vpindex,+kvm_pv_eoi,+kvm_pv_unhalt",
+		"-smp", "4,sockets=1,cores=4,maxcpus=4", "-rtc", "driftfix=slew,base=localtime", "-global", "kvm-pit.lost_tick_policy=discard",
+		"-boot", "menu=on,strict=on,reboot-timeout=1000"}
+	if uefi {
+		vars, err := os.ReadFile(filepath.Join(pveDir, "OVMF_VARS_4M.ms.fd"))
+		if err != nil {
+			t.Skip(err)
+		}
+		if err := os.WriteFile(n.path("pve.vars"), vars, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		args = append(append(args, n.tpm(t)[:4]...), "-device", "tpm-tis,tpmdev=tpm0", "-machine", "q35,hpet=off", "-readconfig", filepath.Join(pveDir, "pve-q35-4.0.cfg"),
+			"-global", "ICH9-LPC.disable_s3=1", "-global", "ICH9-LPC.disable_s4=1", "-device", "usb-tablet,bus=ehci.0,port=1",
+			"-drive", "if=pflash,unit=0,format=raw,readonly=on,file="+filepath.Join(pveDir, "OVMF_CODE_4M.secboot.fd"),
+			"-drive", "if=pflash,unit=1,format=raw,file="+n.path("pve.vars"))
+	} else {
+		args = append(args, "-machine", "pc,hpet=off", "-global", "PIIX4_PM.disable_s3=1", "-global", "PIIX4_PM.disable_s4=1",
+			"-device", "pci-bridge,id=pci.3,chassis_nr=3,bus=pci.0,addr=0x5", "-device", "piix3-usb-uhci,id=uhci,bus=pci.0,addr=0x1.0x2", "-device", "usb-tablet,bus=uhci.0,port=1")
+	}
+	args = append(args, "-device", "vmgenid,guid=auto", "-device", "virtio-balloon-pci,bus=pci.0,addr=0x3,free-page-reporting=on",
+		"-drive", "if=none,id=d0,format=raw,cache=none,aio=io_uring,discard=unmap,file="+disk)
+	if untouched {
+		n.windowsNIC = "e1000,bus=pci.0,addr=0x12"
+		return append(args, "-device", "ide-hd,bus=ide.0,unit=0,drive=d0,bootindex=2")
+	}
+	return append(args, "-object", "iothread,id=io0", "-device", "virtio-scsi-pci,id=virtioscsi0,bus=pci.3,addr=0x1,iothread=io0",
+		"-device", "scsi-hd,bus=virtioscsi0.0,channel=0,scsi-id=0,lun=0,drive=d0,bootindex=2,write-cache=on")
+}
+
+// TestWindowsProxmox reaches the editions of Windows 11 on a machine that somebody has clicked together in Proxmox without a
+// change, but for the VirtIO RNG that the firmware needs for the network.
+func TestWindowsProxmox(t *testing.T) {
+	n, logs := newWindows(t, win11)
+	vm, _ := n.windowsSetup(t, logs, win11, true, n.proxmox(t, true, true)...)
+	n.toImages(t, vm, "tab", "ret") // "I don't have a product key"
+	n.watch()
+}
+
 // TestWindows11 is the same for Windows 11 Pro, on a PC that meets its requirements.
 func TestWindows11(t *testing.T) {
 	n, logs := newWindows(t, win11)
@@ -228,6 +297,9 @@ func TestWindows11(t *testing.T) {
 
 // winDrivers has a folder with the VirtIO drivers of network card and disk for Windows 11, from virtio-win.iso.
 const winDrivers = "/var/tmp/pxechamp-drivers"
+
+// winCatalog has what PXEChamp downloads from the Microsoft Update Catalog with a Windows.
+const winCatalog = winDir + "/../drivers"
 
 // TestWindowsDrivers is TestWindows11 with a card that Windows has no driver for, but the page for drivers.
 func TestWindowsDrivers(t *testing.T) {

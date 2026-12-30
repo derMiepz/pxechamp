@@ -24,14 +24,14 @@ Your own `autounattend.xml`: add it on the page **Images**, **Windows**, then pi
 
 ## Drivers
 
-Windows does not know every network card. If yours is missing, the setup shows a black window with its hardware ID:
+VirtIO network cards and disks work, in Proxmox for example. PXEChamp downloads their drivers with Windows, from Microsoft.
+
+If the driver of a network card is missing, the setup shows a black window with its hardware ID:
 
 1. Search for the ID in the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com) and download the driver.
 2. Add it under **Drivers** on the page **Images**, **Windows**, and click **Unpack**. An installer (`.exe`) does not work.
 3. Restart the machine.
 
-Windows before 11 24H2 and Server 2025 has these drivers only during the setup. Install them again afterwards.
-
-In a virtual machine, use an Intel E1000E network card and a SATA disk.
+Each Windows gets the drivers made for it. Windows before 11 24H2 and Server 2025 takes only those of network cards and disks.
 
 Windows is not in the boot menu? See [Problems](problems.md#windows-is-not-in-the-boot-menu).

@@ -22,7 +22,7 @@
 		if (data.entries) loadDrivers().catch(() => {});
 	});
 
-	let input = $state(), folderInput = $state(), opened = $state({});
+	let input = $state(), folderInput = $state(), opened = $state({}), showOwn = $state(false);
 	const own = $derived(drivers.packs?.filter((p) => p.own) ?? []);
 	const yours = $derived(drivers.packs?.filter((p) => !p.own) ?? []);
 	const loads = $derived((drivers.packs ?? []).reduce((n, p) => n + p.loads, 0));
@@ -86,7 +86,7 @@
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Drivers</Card.Title>
-			<Card.Description>For all Windows images and ISOs. Before Windows 11 24H2 and Server 2025 only drivers of network cards work, and only during the setup.</Card.Description>
+			<Card.Description>For all Windows images and ISOs. Of several drivers for one card, each Windows gets the one made for it. Before Windows 11 24H2 and Server 2025 only drivers of network cards and disks work.</Card.Description>
 			<Card.Action class="flex gap-2">
 				<Button variant="outline" class="max-sm:hidden" onclick={() => folderInput.click()}><FolderIcon /> Add folder</Button>
 				<Button class="max-sm:h-11" onclick={() => input.click()}><PlusIcon /> Add files</Button>
@@ -103,10 +103,11 @@
 			{:else}
 				<p class="text-muted-foreground text-sm">Add a .cab, a .zip, or a folder with the .inf, .sys and .cat files of a driver.</p>
 			{/if}
-			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">Every machine loads {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
+			{#if loads > 100e6}<p class="text-warning mt-3 text-sm">A machine loads up to {bytes(loads)} of drivers before the setup. Delete those you do not need.</p>{/if}
 			{#if own.length}
-				<h2 class="text-muted-foreground mt-6 text-xs font-medium">Built-in</h2>
-				<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>
+				<Fold title="From the Microsoft Update Catalog" description="{count(own.length)}, downloaded with Windows" open={showOwn} onchange={(open) => (showOwn = open)} class="mt-6" titleClass="text-sm">
+					<Item.Group class="gap-0">{#each own as p (p.name)}{@render row(p)}{/each}</Item.Group>
+				</Fold>
 			{/if}
 		</Card.Content>
 	</Card.Root>

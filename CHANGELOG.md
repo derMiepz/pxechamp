@@ -4,6 +4,10 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- Windows installs on VirtIO disks and network cards, as in Proxmox, with nothing to add. The drivers come from the Microsoft
+  Update Catalog, together with Windows.
+- Windows drivers: of several for one card, each Windows gets the one made for it. Windows 10 and other older ones keep the drivers
+  of network cards and disks after the setup.
 - The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
   forgets it 5 minutes after the installation, with Windows too.
 - At the end of Quick install the page of the machine says how the post-install scripts went. A click opens the log of
