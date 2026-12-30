@@ -54,7 +54,9 @@ func checkCmd(args []string) error {
 	}
 	var ids, folders []string
 	for _, name := range names {
-		if !isFolder(name, data, builtIn) {
+		if own := filepath.Join(pluginDir(data), name); !strings.Contains(name, "/") && strings.HasSuffix(name, example) && isDir(own) {
+			folders = append(folders, own)
+		} else if !isFolder(name, data, builtIn) {
 			ids = append(ids, name)
 		} else if path, err := pluginFolder(name); err != nil {
 			return err
@@ -88,6 +90,9 @@ func checkCmd(args []string) error {
 			continue
 		}
 		entries = append(entries, e)
+		if name := filepath.Base(path); name != e.ID {
+			problems = append(problems, finding{"hint", fmt.Sprintf("%s is an example: rename the folder to %s to use it", name, e.ID), ""})
+		}
 	}
 	var rows [][]string
 	for _, e := range entries {
@@ -124,7 +129,11 @@ func isFolder(name, data string, builtIn []*Entry) bool {
 	if _, err := os.Lstat(filepath.Join(pluginDir(data), name)); err == nil || hasEntry(builtIn, name) {
 		return false
 	}
-	st, err := os.Stat(name)
+	return isDir(name)
+}
+
+func isDir(path string) bool {
+	st, err := os.Stat(path)
 	return err == nil && st.IsDir()
 }
 

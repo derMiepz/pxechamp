@@ -28,8 +28,8 @@ func TestWinPE(t *testing.T) {
 	data := n.path("data")
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", data).Run() })
 	bin := build(t, n.dir)
-	yaml, _ := os.ReadFile("../plugins/winpe/entry.yaml")
-	js, err := os.ReadFile("../plugins/winpe/resolve.js.example")
+	yaml, _ := os.ReadFile("../plugins/winpe.example/entry.yaml")
+	js, err := os.ReadFile("../plugins/winpe.example/resolve.js.example")
 	if err != nil {
 		t.Fatal(err)
 	}

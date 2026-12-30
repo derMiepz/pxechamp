@@ -43,7 +43,11 @@ func newPlugins(data string, upd *updater, builtIn []*Entry) *plugins {
 
 // addExamples puts the examples there that this data folder never had. Who has deleted all it had wants no others.
 func (p *plugins) addExamples() error {
-	there := func(id string) bool { _, err := os.Lstat(filepath.Join(p.dir, id)); return err == nil }
+	there := func(id string) bool {
+		_, err := os.Lstat(filepath.Join(p.dir, id))
+		_, err2 := os.Lstat(filepath.Join(p.dir, id+example))
+		return err == nil || err2 == nil
+	}
 	had := strings.Fields(settingOr(p.upd.db, "examples", "tinycore")) // that of 0.1.0-beta.1, which kept no list
 	if !there("") {
 		had = nil
@@ -56,9 +60,9 @@ func (p *plugins) addExamples() error {
 		return err
 	}
 	for _, d := range list {
-		if id := d.Name(); !slices.Contains(had, id) {
+		if id := strings.TrimSuffix(d.Name(), example); !slices.Contains(had, id) {
 			if !there(id) {
-				if err := os.CopyFS(filepath.Join(p.dir, id), mustSub(examples, id)); err != nil {
+				if err := os.CopyFS(filepath.Join(p.dir, d.Name()), mustSub(examples, d.Name())); err != nil {
 					return err
 				}
 			}
@@ -96,15 +100,14 @@ func (p *plugins) scan() {
 		} else if !p.isBuiltIn(id) {
 			p.upd.take(id) // its settings and downloads stay until it is right again
 		}
-		switch {
-		case err == nil:
+		if err != nil {
+			s.problem = err.Error()
+			slog.Warn("plugin", "id", id, "err", err)
+		} else {
 			slog.Info("plugin", "id", id, "name", e.Name)
 			if e.warning != "" {
 				slog.Warn("plugin", "id", id, "warning", e.warning)
 			}
-		case !waits(err):
-			s.problem = err.Error()
-			slog.Warn("plugin", "id", id, "err", err)
 		}
 		p.mu.Lock()
 		p.known[id] = s
@@ -141,7 +144,6 @@ func hasEntry(entries []*Entry, id string) bool {
 type pluginFault struct {
 	ID      string `json:"id"`
 	Problem string `json:"problem"`
-	waits   bool   // see waits
 }
 
 func (p *plugins) faults() []pluginFault {
@@ -150,7 +152,7 @@ func (p *plugins) faults() []pluginFault {
 	list := []pluginFault{}
 	for id, s := range p.known {
 		if s.problem != "" {
-			list = append(list, pluginFault{ID: id, Problem: s.problem})
+			list = append(list, pluginFault{id, s.problem})
 		}
 	}
 	slices.SortFunc(list, func(a, b pluginFault) int { return cmp.Compare(a.ID, b.ID) })
@@ -165,7 +167,7 @@ func loadPlugins(data string, builtIn []*Entry) (entries []*Entry, faults []plug
 	}
 	for _, id := range ids {
 		if e, err := loadPlugin(pluginDir(data), id, builtIn); err != nil {
-			faults = append(faults, pluginFault{id, err.Error(), waits(err)})
+			faults = append(faults, pluginFault{id, err.Error()})
 		} else {
 			entries = append(entries, e)
 		}
@@ -173,16 +175,14 @@ func loadPlugins(data string, builtIn []*Entry) (entries []*Entry, faults []plug
 	return entries, faults, err
 }
 
-// noFile: an example, as it came with the program, still needs a file of the user.
-type noFile struct{ error }
-
-func waits(err error) bool { return errors.As(err, new(noFile)) }
+// example ends the name of a folder that is no plugin until somebody renames it.
+const example = ".example"
 
 // pluginIDs lists the folders in dir. Links are there, too: loadPlugin says that they do not work.
 func pluginIDs(dir string) (ids []string, err error) {
 	list, err := os.ReadDir(dir)
 	for _, d := range list {
-		if !d.Type().IsRegular() && !strings.HasPrefix(d.Name(), ".") {
+		if !d.Type().IsRegular() && !strings.HasPrefix(d.Name(), ".") && !strings.HasSuffix(d.Name(), example) {
 			ids = append(ids, d.Name())
 		}
 	}
@@ -217,6 +217,7 @@ var menuLabels = []string{"ended", "failed", "graphics", "menu", "own", "signed"
 
 func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 	path := filepath.Join(dir, id)
+	id = strings.TrimSuffix(id, example) // check looks at one, too
 	st, err := os.Lstat(path)
 	switch {
 	case err != nil:
@@ -258,11 +259,8 @@ func loadPlugin(dir, id string, builtIn []*Entry) (*Entry, error) {
 	}
 	if name := e.lacks(); name != "" {
 		b, _ := os.ReadFile(filepath.Join(path, "entry.yaml"))
-		err := yamlFault(b, fmt.Errorf("script has the file %q, which is not beside entry.yaml, and no resolve.js downloads it", name))
-		if came, err2 := fs.ReadFile(embeddedFiles, "plugins/"+id+"/entry.yaml"); err2 == nil && string(came) == string(b) {
-			return nil, noFile{err}
-		}
-		e.warning = err.Error() // the script may have another way, or a web server in front of us the file
+		// no fault: the script may have another way, or a web server in front of us the file
+		e.warning = yamlFault(b, fmt.Errorf("script has the file %q, which is not beside entry.yaml, and no resolve.js downloads it", name)).Error()
 	}
 	return e, nil
 }

@@ -44,7 +44,7 @@ func TestPlugins(t *testing.T) {
 	_, body := ts.call(t, c, "GET", "/api/v1/images", "")
 	json.Unmarshal([]byte(body), &list)
 	for _, e := range list.Images {
-		if own := slices.Contains([]string{"mine", "tinycore", "talos", "winpe"}, e.ID); own != (e.Own == "plugin") {
+		if own := slices.Contains([]string{"mine", "tinycore", "talos"}, e.ID); own != (e.Own == "plugin") {
 			t.Errorf("%s: own %q", e.ID, e.Own)
 		}
 	}
@@ -151,28 +151,39 @@ func TestPluginFaults(t *testing.T) {
 	}
 }
 
-// The example winpe is nowhere in the web UI until boot.wim is there. Changed by the user, it is there with a warning.
-func TestExampleWaits(t *testing.T) {
+// A folder x.example is no plugin until somebody renames it. The folder winpe of 0.1.0-beta.2 stays as it is.
+func TestExampleFolder(t *testing.T) {
 	ts := newTestApp(t)
-	data, p := ts.app.about.Data, ts.app.plugins
-	want := func(what string, listed bool, faults int) {
-		t.Helper()
-		p.scan()
-		if (ts.app.upd.entry("winpe") != nil) != listed || len(p.faults()) != faults {
-			t.Errorf("%s: listed %v, faults %v", what, !listed, p.faults())
-		}
+	data, p, c := ts.app.about.Data, ts.app.plugins, ts.loggedIn(t)
+	dir := filepath.Join(p.dir, "winpe")
+	writePlugin(t, data, "my.example", map[string]string{"entry.yaml": "broken: ["})
+	p.scan()
+	if _, body := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Contains(body, "winpe") || !strings.Contains(body, `"plugins":[]`) {
+		t.Errorf("an example is in the web UI: %s", body)
 	}
-	want("at first", false, 0)
-	if _, faults, _ := loadPlugins(data, nil); len(faults) != 1 || !faults[0].waits || !strings.Contains(faults[0].Problem, `"boot.wim"`) {
-		t.Errorf("check: %+v", faults)
+	if own, faults, err := loadPlugins(data, nil); len(own) != 2 || len(faults) != 0 || err != nil {
+		t.Errorf("check: %v %v %v", own, faults, err)
 	}
-	writePlugin(t, data, "winpe", map[string]string{"boot.wim": "wim"})
-	want("with boot.wim", true, 0)
-	os.Remove(filepath.Join(p.dir, "winpe/boot.wim"))
-	want("without it again", false, 0)
-	yaml, _ := os.ReadFile("plugins/winpe/entry.yaml")
-	writePlugin(t, data, "winpe", map[string]string{"entry.yaml": string(yaml) + "login: me\n"})
-	want("changed", true, 0)
+	writePlugin(t, data, "winpe.example", map[string]string{"boot.wim": "wim"})
+	if err := os.Rename(dir+example, dir); err != nil {
+		t.Fatal(err)
+	}
+	p = newPlugins(data, ts.app.upd, nil) // it does not come back
+	if e := ts.app.upd.entry("winpe"); e == nil || e.warning != "" || len(p.faults()) != 0 || isDir(dir+example) {
+		t.Errorf("renamed: %+v, faults %v", e, p.faults())
+	}
+
+	setSetting(ts.app.db, "examples", "talos tinycore winpe") // of 0.1.0-beta.2
+	os.Remove(filepath.Join(dir, "boot.wim"))
+	newPlugins(data, ts.app.upd, nil)
+	if e := ts.app.upd.entry("winpe"); e == nil || !strings.Contains(e.warning, `"boot.wim"`) || isDir(dir+example) {
+		t.Errorf("of beta.2, without boot.wim: %+v", e)
+	}
+	os.RemoveAll(dir)
+	newPlugins(data, ts.app.upd, nil)
+	if isDir(dir) || isDir(dir+example) {
+		t.Error("deleted, it came back")
+	}
 }
 
 // A script that starts a file that is nowhere stays in the menu, as in 0.1.0-beta.2: it may have another way.
@@ -246,19 +257,19 @@ func TestExamplePlugins(t *testing.T) {
 		}
 	}
 	remove("talos")
-	known("deleted", "tinycore", "winpe")
+	known("deleted", "tinycore")
 	forget := func() { ts.app.db.Exec("DELETE FROM settings WHERE key = 'examples'") }
 	forget()
-	known("from 0.1.0-beta.1", "talos", "tinycore", "winpe")
+	known("from 0.1.0-beta.1", "talos", "tinycore")
 	remove("talos")
-	remove("winpe")
+	remove("winpe.example")
 	remove("tinycore")
 	known("all deleted")
 	forget()
 	known("from 0.1.0-beta.1, deleted there")
 	writePlugin(t, data, "talos", map[string]string{"entry.yaml": ownYAML, "vmlinuz": "", "sub/initrd": ""})
 	os.CopyFS(filepath.Join(pluginDir(data), "tinycore"), os.DirFS("plugins/tinycore"))
-	known("one of their own with that name", "talos", "tinycore", "winpe")
+	known("one of their own with that name", "talos", "tinycore")
 	if b, _ := os.ReadFile(filepath.Join(pluginDir(data), "talos/entry.yaml")); string(b) != ownYAML {
 		t.Error("the folder of the user is another one now")
 	}
@@ -269,6 +280,7 @@ func TestExamplePlugins(t *testing.T) {
 func TestOwnWinPE(t *testing.T) {
 	ts := newTestApp(t)
 	c, data, up := ts.loggedIn(t), ts.app.about.Data, newTestUpstream(t)
+	os.Rename(filepath.Join(pluginDir(data), "winpe.example"), filepath.Join(pluginDir(data), "winpe"))
 	b, err := os.ReadFile(filepath.Join(pluginDir(data), "winpe/resolve.js.example"))
 	js := string(b)
 	if err != nil || !strings.Contains(js, "https://files.example.org/winpe/") {

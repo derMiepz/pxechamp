@@ -1,5 +1,5 @@
 // For a boot.wim that you build again and again: PXEChamp downloads it from your web server when version.txt changes.
-// Write your address in here and rename this file to resolve.js. Then no boot.wim is needed beside it.
+// Write your address in here, rename this file to resolve.js and the folder to winpe. Then no boot.wim is needed beside it.
 // Guide: https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#windows-pe
 function resolve() {
   const base = "https://files.example.org/winpe/"; // has boot.wim, version.txt and sha256sum.txt

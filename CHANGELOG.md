@@ -9,8 +9,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
 - `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
 - "Your folder has the name of a built-in image" says so in plain words.
-- The example `winpe` has a `resolve.js.example`, for a `boot.wim` on your own web server.
-- The example **My WinPE** is under **Add image** only when your `boot.wim` is there. `pxechamp check` and the web UI warn when a script starts a file that is not there.
+- The example for a Windows PE is the folder `winpe.example` now, and no image until you rename it to `winpe`. In it is a
+  `resolve.js.example`, for a `boot.wim` on your own web server. If you have a folder `winpe` already, it stays as it is.
+- `pxechamp check` and the web UI warn when a script starts a file that is not there.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

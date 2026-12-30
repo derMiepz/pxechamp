@@ -78,6 +78,13 @@ func TestCheck(t *testing.T) {
 	has(check(true, filepath.Join(away, "none")), "there is no folder "+away+"/none")
 	has(check(true, filepath.Join(away, "js/entry.yaml")), "is a file, not the folder")
 
+	// an example: that of DATA by its name, or a folder anywhere
+	os.CopyFS(filepath.Join(pluginDir(data), "winpe.example"), os.DirFS(repo+"/plugins/winpe.example"))
+	has(check(false), "looked in "+pluginDir(data)+" · no image plugins there")
+	hint := "hint: winpe.example is an example: rename the folder to winpe to use it"
+	has(check(false, "winpe.example"), "checked "+pluginDir(data)+"/winpe.example\n", `warning: winpe: entry.yaml:`, `the file "boot.wim"`, hint)
+	has(check(false, pluginDir(data)+"/winpe.example/"), hint)
+
 	// without a slash: an image with this ID first, then a folder here
 	t.Chdir(away)
 	writePlugin(t, data, "js", ownFiles())
