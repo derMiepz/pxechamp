@@ -11,13 +11,25 @@
 	let n = $state(+(localStorage.getItem(KEY) ?? 0) % cats.length || 0);
 
 	let styled = $state(false), cat = $state(), look = $state({ x: 0, y: 0 }), petted = $state(false), timer;
+	let mouse, last = 0, frame = 0;
 	const asleep = $derived(!needsSetup() && !needsLogin() && data.loaded && !data.clients.some((c) => Date.now() - Date.parse(c.last_seen) < 60 * 60_000));
 
 	function move(ev) {
-		if (!cat || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		const r = cat.getBoundingClientRect(), x = ev.clientX - r.left - r.width * 0.25, y = ev.clientY - r.top - r.height * 0.46;
-		const far = Math.max(r.width / 3, Math.hypot(x, y));
-		look = { x: (x / far) * 6, y: (y / far) * 4.5 };
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		mouse = ev;
+		if (!frame) (last = performance.now()), (frame = requestAnimationFrame(follow));
+	}
+	// the eyes go after the mouse, softly and a little later
+	function follow(now) {
+		frame = 0;
+		if (!cat) return;
+		const r = cat.getBoundingClientRect(), x = mouse.clientX - r.left - r.width * 0.25, y = mouse.clientY - r.top - r.height * 0.46;
+		const far = Math.max(r.width, Math.hypot(x, y)), dx = (x / far) * 5 - look.x, dy = (y / far) * 3 - look.y;
+		if (Math.hypot(dx, dy) < 0.02) return;
+		const part = 1 - Math.exp(-Math.min(now - last, 50) / 220);
+		look = { x: look.x + dx * part, y: look.y + dy * part };
+		last = now;
+		frame = requestAnimationFrame(follow);
 	}
 	function pet(ev) {
 		if (!cat?.contains(ev.target)) return;
@@ -26,19 +38,19 @@
 		timer = setTimeout(() => (petted = false), 2000);
 	}
 	function next(ev) {
-		if (cat?.contains(ev.target)) localStorage.setItem(KEY, (n = (n + 1) % cats.length));
+		if (!cat?.contains(ev.target)) return;
+		localStorage.setItem(KEY, (n = (n + 1) % cats.length));
+		petted = false; // to see its eyes
 	}
-	$effect(() => () => clearTimeout(timer));
-	// on the page: an empty list shows it, too
-	$effect(() => document.documentElement.style.setProperty('--cat', `url(${pictures[`./${cats[n][0]}.webp`]})`));
+	$effect(() => () => (clearTimeout(timer), cancelAnimationFrame(frame)));
 </script>
 
 <svelte:head><link rel="stylesheet" href={style} onload={() => (styled = true)} /></svelte:head>
 <svelte:window onpointermove={move} onpointerdown={pet} ondblclick={next} />
 
 {#if styled}
-	<div class={['cat', petted ? 'petted' : asleep && 'asleep']} style="--x: {look.x}; --y: {look.y}; --tail-x: {cats[n][1]}; --tail-y: {cats[n][2]}" aria-hidden="true">
-		{#each ['tail', 'iris', 'pupils', 'body', 'lids', 'curled'] as part, i (part)}<i class={part} style="--i: {i}"></i>{/each}
+	<div class={['cat', petted ? 'petted' : asleep && 'asleep']} style="--cat: url({pictures[`./${cats[n][0]}.webp`]}); --x: {look.x}; --y: {look.y}; --tail-x: {cats[n][1]}; --tail-y: {cats[n][2]}" aria-hidden="true">
+		{#each ['tail', 'iris', 'pupils', 'back', 'body', 'lids'] as part (part)}<i class={part}></i>{/each}
 		<b bind:this={cat}></b>
 		{#if petted}<span>prrr…</span>{:else if asleep}<span>z z z</span>{/if}
 	</div>

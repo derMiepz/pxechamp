@@ -13,7 +13,8 @@
 }
 
 /* A picture has six layers of 800 x 600 points, --u is the size of a point: tail, iris, pupils, the rest of the cat with
-   holes for the eyes, closed eyes, and the cat curled up. Its belly is at 484, what hangs over the card is below that.
+   holes for the eyes, closed eyes, and the cat curled up. The rest is there twice: only the back breathes, behind the still
+   one, which fades out into it behind the head and above the belly. Its belly is at 484, what hangs over the card is below that.
    --cat-u and the room for it are in themes.css */
 .cat {
 	--u: var(--cat-u);
@@ -23,7 +24,6 @@
 	height: calc(484 * var(--u));
 	margin: 0 0 -1.5rem 8rem;
 	pointer-events: none;
-	transform-origin: bottom;
 }
 header + .cat {
 	margin-top: calc(-484 * var(--cat-u));
@@ -53,15 +53,41 @@ header + .cat {
 	background: var(--cat) 0 calc(var(--i) * -600 * var(--u)) / 100% auto no-repeat;
 }
 .cat .tail {
+	--i: 0;
 	transform-origin: calc(var(--tail-x) * var(--u)) calc(var(--tail-y) * var(--u));
 }
-.cat .pupils {
-	transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u)));
+.cat .iris {
+	--i: 1;
 }
-.cat:not(.petted) .lids,
-.cat:not(.asleep) .curled,
-.cat.asleep i:not(.curled) {
+/* turned by next to nothing: Firefox moves it in whole pixels otherwise. The same for the back */
+.cat .pupils {
+	--i: 2;
+	transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u))) rotate(0.02deg);
+	will-change: transform;
+}
+.cat :is(.back, .body) {
+	--i: 3;
+}
+.cat .back {
+	clip-path: inset(0 0 24% 54%);
+	transform-origin: 50% 80.7%;
+}
+.cat .body {
+	mask-image: linear-gradient(to right, #000 55%, #0000 63%), linear-gradient(to top, #000 27%, #0000 37%);
+}
+.cat .lids {
+	--i: 4;
+}
+.cat:not(.petted) .lids {
 	opacity: 0;
+}
+.cat.asleep {
+	& :is(.back, .body) {
+		--i: 5;
+	}
+	& i:not(.back, .body) {
+		display: none;
+	}
 }
 /* what one can click, nothing of the card */
 .cat b {
@@ -104,20 +130,11 @@ header + .cat {
 		font-family: 'Fredoka', var(--font-sans);
 		font-weight: 600;
 	}
-	/* in place of the icon of an empty list */
-	& [data-slot='empty-icon'] {
-		width: 160px;
-		height: 100px;
-		background: var(--cat) 0 -600px / 100% auto no-repeat; /* curled up */
-		& svg {
-			display: none;
-		}
-	}
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.cat {
-		animation: cat-breath 3.2s ease-in-out infinite alternate;
+	.cat .back {
+		animation: cat-breath 3s ease-in-out infinite alternate;
 	}
 	.cat .tail {
 		animation: cat-tail 1.9s ease-in-out infinite alternate;
@@ -128,13 +145,13 @@ header + .cat {
 	.cat:not(.petted, .asleep) .lids {
 		animation: cat-blink 5.5s infinite;
 	}
-	.cat .pupils {
-		transition: transform 0.12s ease-out;
-	}
 }
 @keyframes cat-breath {
+	from {
+		transform: rotate(0.02deg);
+	}
 	to {
-		transform: scaleY(1.012);
+		transform: rotate(0.02deg) scaleY(1.025);
 	}
 }
 @keyframes cat-tail {
