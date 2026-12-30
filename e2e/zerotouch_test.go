@@ -38,7 +38,7 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 		t.Cleanup(func() { exec.Command("sudo", "rm", "-f", disk).Run() })
 		device := []string{"-device", fmt.Sprintf("ide-hd,drive=d%d,bus=ahci.%d,serial=%s,bootindex=%d", i, i, serial, i+2)}
 		if nvme {
-			device = []string{"-device", fmt.Sprintf("nvme,id=n%d,serial=%s", i, serial), "-device", fmt.Sprintf("nvme-ns,drive=d%d,bus=n%d,bootindex=%d,eui64=0x0025385b01b41c2%d", i, i, i+2, i)}
+			device = []string{"-device", fmt.Sprintf("nvme,id=n%d,serial=%s", i, serial), "-device", fmt.Sprintf("nvme-ns,drive=d%d,bus=n%d,eui64=0x0025385b01b41c2%d", i, i, i)} // with a bootindex here, OVMF starts from the disks first
 		}
 		hw = append(append(hw, "-drive", fmt.Sprintf("file=%s,format=raw,if=none,id=d%d,cache=unsafe", disk, i)), device...)
 	}
@@ -119,7 +119,7 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 	if !strings.Contains(got, "root=yes") {
 		t.Error(got)
 	}
-	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/wwid /sys/block/nvme*/eui /sys/block/nvme*/nguid 2>&1; echo password1 | sudo -S efibootmgr -v 2>&1 || true"); err != nil || !strings.HasPrefix(out, "zero\n") {
+	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/wwid /sys/block/nvme*/eui /sys/block/nvme*/nguid 2>&1; cd /sys/firmware/efi/efivars && for f in BootCurrent-* BootOrder-* Boot0*; do echo ${f%%-*} $(od -An -v -tx1 $f | tr -d ' \\n'); done; true"); err != nil || !strings.HasPrefix(out, "zero\n") {
 		t.Errorf("%v %s", err, out)
 	} else {
 		t.Log(out)
