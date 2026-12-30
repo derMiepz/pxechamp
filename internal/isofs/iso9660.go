@@ -24,7 +24,7 @@ type iso9660 struct {
 	label  string
 	joliet bool
 	rock   bool
-	left   int64 // bytes of directories that may still be read
+	short  func(string) string // the case of the short names
 	dirs   map[uint32]bool
 }
 
@@ -51,12 +51,50 @@ func Label(img fs.FS) string {
 	return ""
 }
 
+// Extent is a file of an ISO9660 image: Size bytes from Start. They can be behind the end of the image.
+type Extent struct {
+	Name        string
+	Start, Size int64
+}
+
+// Extents returns where the files of an ISO9660 image are, in the order of their names, without its links. As in Open the
+// names are those of Rock Ridge or Joliet, but the short ones stay as they are, in upper case.
+func Extents(r io.ReaderAt) ([]Extent, error) {
+	i := newISO9660(r)
+	i.short = func(name string) string { return name }
+	if err := i.open(); err != nil {
+		return nil, err
+	}
+	var list []Extent
+	for name, f := range i.nodes {
+		if f.dir || f.link != "" {
+			continue
+		}
+		for n, e := range f.extents[1:] { // the parts of a file over 4 GiB
+			if before := f.extents[n]; e.off != before.off+before.len {
+				return nil, fmt.Errorf("%s: its parts are not one after the other", name)
+			}
+		}
+		list = append(list, Extent{name, f.extents[0].off, f.size})
+	}
+	slices.SortFunc(list, func(a, b Extent) int { return strings.Compare(a.Name, b.Name) })
+	return list, nil
+}
+
+func newISO9660(r io.ReaderAt) *iso9660 {
+	return &iso9660{tree: tree{r: r, left: maxRead}, short: strings.ToLower}
+}
+
 func openISO9660(r io.ReaderAt) (*iso9660, error) {
-	i := &iso9660{tree: tree{r: r}, left: 64 << 20}
+	i := newISO9660(r)
+	return i, i.open()
+}
+
+func (i *iso9660) open() error {
 	var primary, joliet []byte
 	for n := int64(16); n < 48; n++ {
 		b := make([]byte, blockSize)
-		if _, err := r.ReadAt(b, n*blockSize); err != nil || string(b[1:6]) != "CD001" || b[0] == 255 {
+		if _, err := i.r.ReadAt(b, n*blockSize); err != nil || string(b[1:6]) != "CD001" || b[0] == 255 {
 			break
 		}
 		switch esc := string(b[88:91]); {
@@ -67,14 +105,14 @@ func openISO9660(r io.ReaderAt) (*iso9660, error) {
 		}
 	}
 	if primary == nil || le.Uint16(primary[128:]) != blockSize {
-		return nil, errISO
+		return errISO
 	}
 	i.label = strings.TrimRight(string(primary[40:72]), " \x00")
 	if err := i.read(primary); err != nil || i.rock || joliet == nil {
-		return i, err
+		return err
 	}
 	i.joliet = true
-	return i, i.read(joliet)
+	return i.read(joliet)
 }
 
 // Size returns the size that an ISO file has when it is complete, as the image says itself: 0 when its
@@ -106,12 +144,18 @@ func (i *iso9660) read(volume []byte) error {
 
 // walk adds what is in the directory name, which lies at sector.
 func (i *iso9660) walk(name string, dir *node, sector, size uint32) error {
-	if i.left -= int64(size); size > maxDirSize || i.left < 0 || i.dirs[sector] || strings.Count(name, "/") > 64 {
+	if err := i.take(int64(size)); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if size > maxDirSize || i.dirs[sector] || strings.Count(name, "/") > 64 {
 		return fmt.Errorf("%s: directory too large, too deep or in a loop", name)
 	}
 	i.dirs[sector] = true
-	b := make([]byte, size)
-	if _, err := i.r.ReadAt(b, int64(sector)*blockSize); err != nil {
+	if size == 0 {
+		return nil
+	}
+	b, err := readAll(i.r, int64(sector)*blockSize, int64(size))
+	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	type sub struct {
@@ -172,6 +216,9 @@ func (i *iso9660) walk(name string, dir *node, sector, size uint32) error {
 		if len(i.nodes) >= maxNodes {
 			return fmt.Errorf("%s: too many files", name)
 		}
+		if err := i.take(int64(len(p) + len(f.link))); err != nil { // and what fields has read for it
+			return fmt.Errorf("%s: %w", name, err)
+		}
 		i.nodes[p] = f
 		dir.entries = append(dir.entries, fs.FileInfoToDirEntry(info{f}))
 		switch {
@@ -207,7 +254,7 @@ func (i *iso9660) plainName(id []byte) string {
 	}
 	name, _, _ = strings.Cut(name, ";")
 	if !i.joliet {
-		name = strings.ToLower(strings.TrimSuffix(name, "."))
+		name = i.short(strings.TrimSuffix(name, "."))
 	}
 	return name
 }
@@ -221,7 +268,7 @@ func (i *iso9660) fields(use []byte, f func(sig string, data []byte)) {
 			use = use[use[2]:]
 			if sig == "CE" && len(data) >= 24 {
 				size := le.Uint32(data[16:])
-				if size > 64<<10 {
+				if size > 64<<10 || i.take(int64(size)) != nil {
 					return
 				}
 				next = make([]byte, size)
