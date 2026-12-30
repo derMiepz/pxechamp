@@ -13,7 +13,6 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
 	import NextBoot from '#lib/NextBoot.svelte';
-	import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -58,12 +57,12 @@
 	<Table.Head class={width} aria-sort={column === by ? (down ? 'descending' : 'ascending') : undefined}>
 		<button
 			type="button"
-			class="hover:text-foreground focus-visible:ring-ring/50 phone:h-11 -mx-1 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 outline-none focus-visible:ring-3"
+			class="hover:text-muted-foreground focus-visible:ring-ring/50 phone:h-11 -mx-1 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 outline-none focus-visible:ring-3"
 			title="Sort by {columns[column].toLowerCase()}"
 			onclick={() => sortBy(column)}
 		>
 			{columns[column]}
-			{#if column === by}{#if down}<ArrowDownIcon class="size-3.5" />{:else}<ArrowUpIcon class="size-3.5" />{/if}{/if}
+			{#if column === by}<ArrowUpIcon class={['size-3.5 transition-transform duration-200 motion-reduce:transition-none', down && 'rotate-180']} />{/if}
 		</button>
 	</Table.Head>
 {/snippet}
@@ -91,7 +90,7 @@
 						</Select.Content>
 					</Select.Root>
 					<Button variant="outline" size="icon" class="phone:size-11" aria-label="Turn the order around" onclick={() => sortBy(by)}>
-						{#if down}<ArrowDownIcon />{:else}<ArrowUpIcon />{/if}
+						<ArrowUpIcon class={['transition-transform duration-200 motion-reduce:transition-none', down && 'rotate-180']} />
 					</Button>
 				</div>
 			{/if}
