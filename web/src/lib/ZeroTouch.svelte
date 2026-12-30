@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '#lib/api.js';
-	import { ago, clientName } from '#lib/format.js';
+	import { ago, clientName, connected, startsUntil } from '#lib/format.js';
 	import { focusError, plain, submit } from '#lib/form.js';
 	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
 	import { data, load, run, setNextBoot } from '#lib/store.svelte.js';
@@ -32,8 +32,12 @@
 	const keymaps = $derived(keymapItems(offer?.keymaps));
 	const shared = $derived(Object.entries(errors).filter(([f]) => !f.includes(' ') && !['user', 'timezone', 'keymap'].includes(f)));
 
-	// the defaults follow the system until somebody picks another keyboard. windows.keymap: that of its language
+	// the defaults follow the system until somebody picks another keyboard or zone. windows.keymap: that of its language
 	const keymap = $derived(form?.keymap || (windows ? offer.defaults.windows?.keymap || windows.keymap : offer?.defaults.keymap) || guessKeymap(offer?.keymaps));
+	const timezone = $derived.by(() => {
+		const saved = windows ? offer.defaults.windows?.timezone : offer?.defaults.timezone;
+		return form?.timezone || (offer?.zones.includes(saved) ? saved : browserZone(offer?.zones ?? []));
+	});
 
 	// a name for the new system, of what a machine is called
 	const plainName = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -61,7 +65,7 @@
 			return;
 		}
 		const first = offer.systems.find((s) => s.image === offer.last && !s.bad) ?? offer.systems.find((s) => !s.bad);
-		form = { system: first ? `${first.next} ${first.image}` : '', user: offer.defaults.user, winUser: offer.defaults.windows?.user ?? '', timezone: browserZone(offer.zones), keymap: '', scripts: {} };
+		form = { system: first ? `${first.next} ${first.image}` : '', user: offer.defaults.user, winUser: offer.defaults.windows?.user ?? '', timezone: '', keymap: '', scripts: {} };
 		rows = picked; // taken: without them
 		const names = new Set();
 		rows = picked.map((c, i) => {
@@ -112,7 +116,7 @@
 				next: system.next,
 				image: system.image,
 				user: user.trim(),
-				timezone: form.timezone,
+				timezone,
 				keymap,
 				keys: windows ? '' : offer.defaults.keys,
 				scripts: scripts.filter((s) => form.scripts[s.id] ?? s.always).map((s) => s.id),
@@ -159,7 +163,7 @@
 		const go = (r, how) => api.post(`/v1/machines/${r.mac}/${how}`).catch(() => failed.push(r.title));
 		if (start) {
 			const menu = rows.filter((r) => state(r).screen).map((r) => go(r, 'now'));
-			for (const r of rows.filter((r) => !state(r).screen && state(r).off)) await go(r, 'wake');
+			for (const r of rows.filter((r) => sleeps(state(r)))) await go(r, 'wake');
 			await Promise.all(menu);
 		}
 		busy = open = false;
@@ -168,6 +172,8 @@
 		ondone?.();
 	}
 
+	// it has no connection and starts nothing: it can be woken, as in BootBar.svelte
+	const sleeps = (c) => !connected(c) && startsUntil(c) < Date.now();
 	// what is in a machine nobody knows yet: the Hardware scan looks
 	const scan = $derived(data.entries.find((e) => e.id === 'hwinfo' && e.enabled));
 	const look = (r) =>
@@ -175,7 +181,7 @@
 			await setNextBoot(r.mac, { id: 'hwinfo', label: scan.name });
 			const c = data.clients.find((c) => c.mac === r.mac);
 			if (c?.screen) await api.post(`/v1/machines/${r.mac}/now`);
-			else if (c?.off) await api.post(`/v1/machines/${r.mac}/wake`);
+			else if (c && sleeps(c)) await api.post(`/v1/machines/${r.mac}/wake`);
 		}, `${r.title}: Hardware scan is the next boot`);
 </script>
 
@@ -212,7 +218,7 @@
 				{#if !own && (windows || !offer.defaults.saved)}<p>Each machine gets a random password. Its page shows it for 24 hours.</p>{/if}
 				<Field.Field orientation="horizontal">
 					<Checkbox id="zt-start" bind:checked={start} />
-					<Field.Label for="zt-start">Start now: turn on what is off, go on in the boot menu</Field.Label>
+					<Field.Label for="zt-start">Start now: wake up what is off, go on in the boot menu</Field.Label>
 				</Field.Field>
 				<Dialog.Footer>
 					<Button data-keep variant="outline" class="max-sm:h-12" disabled={busy} onclick={() => (review = false)}>Back</Button>
@@ -246,7 +252,7 @@
 							{/if}
 							<Field.Field data-invalid={!!errors.timezone}>
 								<Field.Label>Time zone</Field.Label>
-								<SearchSelect items={offer.zones.map((z) => ({ value: z, label: z }))} value={form.timezone} onpick={(z) => (form.timezone = z)} placeholder="Pick one" aria-label="Time zone" class="phone:h-11" />
+								<SearchSelect items={offer.zones.map((z) => ({ value: z, label: z }))} value={timezone} onpick={(z) => (form.timezone = z)} placeholder="Pick one" aria-label="Time zone" class="phone:h-11" />
 								{@render problem('timezone')}
 							</Field.Field>
 							<Field.Field data-invalid={!!errors.keymap}>

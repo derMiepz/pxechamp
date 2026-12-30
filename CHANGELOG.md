@@ -9,6 +9,45 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - **Select** in the list of machines installs several at once, each with a name and a disk of its own. The list shows how far each is.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
 - Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
+- Windows installs on VirtIO disks and network cards, as in Proxmox, with nothing to add. The drivers come from the Microsoft
+  Update Catalog, together with Windows.
+- Windows drivers: of several for one card, each Windows gets the one made for it. Windows 10 and other older ones keep the drivers
+  of network cards and disks after the setup.
+- The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
+  forgets it 5 minutes after the installation, with Windows too.
+- At the end of Quick install the page of the machine says how the post-install scripts went. A click opens the log of
+  the last boot, which has their output under **Scripts** when one failed.
+- Quick install and Windows Unattended: set the time zone under **Defaults**.
+- Windows Unattended: your own answer file has a line of its own on the page of the machine, above System.
+- **Discard changes** in the settings, box **Server**, too. **Save** is at the same place in every box with several fields.
+- The name of your own ISO is changed at the top of its page, with the pencil.
+- **Last boot**, **Log** is always there, with **PXEChamp**, **System** and **Scripts**. What has nothing in it is greyed out.
+- Downloads and uploads show their speed in MB/s, the upgrade of PXEChamp also how far it is.
+- `pxechamp completion --install` completes commands, options and images with Tab in bash, zsh and fish.
+- `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
+- Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR`.
+- `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
+- "Your folder has the name of a built-in image" says so in plain words.
+- The example for a Windows PE is the folder `winpe.example` now, and no image until you rename it to `winpe`. In it is a
+  `resolve.js.example`, for a `boot.wim` on your own web server. If you have a folder `winpe` already, it stays as it is.
+- `pxechamp check` and the web UI warn when a script starts a file that is not there.
+- **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
+  has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. PXEChamp looks for them every 10
+  minutes, and every 30 seconds while the dialog is open. **Automatic scan** in the settings changes that
+  or turns it off. Thanks to thakilla.
+- A click on a column sorts the machines, the last boot first by default. On a phone there is a list to pick from.
+- The boot menu shows on **Screen** after an image was started before. "No connection" came and went each second, and after a key the
+  screen was gone.
+- The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was
+  deleted after an installation and came back.
+- A deleted machine no longer comes back with its old installation. While an installation runs on it, it can't be deleted.
+- The page of a machine no longer changes to **Quick install** by itself, its tab lights up. The tab is in the address, so a reload keeps it.
+- **Wake up** instead of **Turn on**: it is there at once for every machine without a connection to PXEChamp, not only after 5 minutes of
+  silence.
+- A machine that is turned off in its boot menu loses its screen here after half a minute.
+- In the boot menu the button beside **Next boot** is called **Start**: it starts the image at once.
+- **Screen**, **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key and Ctrl+Alt+F1 to F6, for Windows Setup Shift+F10.
+- The words over a screen that is gone no longer jump at each refresh.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

@@ -39,16 +39,16 @@ func TestReadINF(t *testing.T) {
 	name := filepath.Join(t.TempDir(), "card.inf")
 	read := func(text string) inf {
 		os.WriteFile(name, []byte(text), 0o644)
-		return readINF(name)
+		return readINF(filepath.Dir(name), filepath.Base(name))
 	}
 	want := inf{class: "Net", provider: `Card "Inc"`, version: "1.2.3.4", date: "2025-06-02", devices: []string{"Fast card", "Slow; card"}, amd64: true,
-		build: 22000, catalogs: []string{"card.cat"}, programs: []string{"card.sys"}}
+		build: 22000, models: []infModels{{22000, []string{`PCI\VEN_1234&DEV_0001`, `PCI\VEN_1234&DEV_0002`, `PCI\VEN_1234&DEV_0003`}}, {26100, nil}}, catalogs: []string{"card.cat"}, programs: []string{"card.sys"}}
 	i := read(cardINF)
 	if !reflect.DeepEqual(i, want) {
 		t.Errorf("got  %+v\nwant %+v", i, want)
 	}
-	if s := i.windows(); s != "Windows 11" || !i.network() {
-		t.Errorf("for %q, network %v", s, i.network())
+	if s := i.windows(); s != "Windows 11" || !i.inWinPE() {
+		t.Errorf("for %q, network %v", s, i.inWinPE())
 	}
 	for _, c := range []struct{ old, new, files, want string }{
 		{"", "", "card.sys card.cat", ""},
@@ -67,7 +67,7 @@ func TestReadINF(t *testing.T) {
 			t.Errorf("%+v: %q", c, s)
 		}
 	}
-	if i := read(cardINF + "[Install]\n*IfType = 71 ; Wi-Fi\n"); i.class != "Wi-Fi" || i.network() {
+	if i := read(cardINF + "[Install]\n*IfType = 71 ; Wi-Fi\n"); i.class != "Wi-Fi" || i.inWinPE() {
 		t.Errorf("Wi-Fi: %q", i.class)
 	}
 	read("")
@@ -91,9 +91,9 @@ func TestDriverPage(t *testing.T) {
 	ts.want(t, c, "GET", path, "", 200, "[]")
 
 	// a .zip stays packed until somebody says yes
-	good := map[string]string{"net/card.inf": cardINF, "net/x64/card.sys": "sys", "net/card.cat": "cat", "disk/disk.inf": strings.Replace(cardINF, "Net", "SCSIAdapter", 1), "__MACOSX/net/._card.inf": "", "readme": ""}
+	good := map[string]string{"net/card.inf": cardINF, "net/x64/card.sys": "sys", "net/card.cat": "cat", "disk/disk.inf": strings.Replace(cardINF, "Net", "Display", 1), "__MACOSX/net/._card.inf": "", "readme": ""}
 	ts.want(t, c, "POST", path+"/My%20card.zip", zipped(t, good), 204, "")
-	if p := list(); len(p) != 1 || !p[0].Archive || p[0].Found != 2 || len(p[0].Drivers) != 0 || hasDrivers(ts.app.about.Data) {
+	if p := list(); len(p) != 1 || !p[0].Archive || p[0].Found != 2 || len(p[0].Drivers) != 0 || len(pickDrivers(ts.app.about.Data, 0)) > 0 {
 		t.Errorf("packed: %+v", p)
 	}
 	ts.want(t, c, "POST", path+"/my%20CARD.cab", "x", 409, "") // its folder would be the same for Windows
@@ -108,7 +108,7 @@ func TestDriverPage(t *testing.T) {
 	if d := p[0].Drivers[1]; d.Problem != "card.sys is missing" {
 		t.Errorf("%+v", d)
 	}
-	files, err := cab.Files(packDrivers(ts.app.about.Data))
+	files, err := cab.Files(packDrivers(ts.app.about.Data, 26100))
 	if err != nil || len(files) != 3 || files[2].Name != `1\x64\card.sys` {
 		t.Errorf("WinPE gets %d files, %v", len(files), err)
 	}

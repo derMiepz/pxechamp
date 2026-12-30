@@ -3,6 +3,7 @@
 	// over the screen, on: the machine takes files now
 	import { toast } from 'svelte-sonner';
 	import { bytes } from '#lib/format.js';
+	import { forget, measure, speedText } from '#lib/speed.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -49,6 +50,7 @@
 			}
 		}
 		now = null;
+		forget('drop');
 		queue = [];
 		if (!paths.length) return;
 		const at = paths[0].lastIndexOf('/');
@@ -83,6 +85,7 @@
 				if (m.error) return fail(`${file.name} was not copied: ${m.error}`);
 				done = m.done;
 				now.percent = (100 * done) / (file.size || 1);
+				measure('drop', done, file.name);
 				send();
 			};
 			s.onclose = () => fail(`${file.name} was not copied. Try again, or restart the machine.`);
@@ -104,7 +107,7 @@
 		<p class="bg-background text-foreground relative rounded-md border px-4 py-3 text-sm shadow-sm">Drop it to copy it to the machine</p>
 	{:else if now}
 		<div class="bg-background text-foreground pointer-events-auto grid w-full max-w-sm grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 self-end rounded-md border px-4 py-3 text-sm shadow-sm">
-			<span class="truncate">{now.name}</span>
+			<span class="flex min-w-0"><span class="truncate">{now.name}</span><span class="text-muted-foreground shrink-0 whitespace-pre tabular-nums">{speedText('drop')}</span></span>
 			<Button variant="ghost" size="icon-sm" class="phone:size-11 row-span-2" aria-label="Stop copying" title="Stop copying" onclick={stop}><XIcon class="size-4" /></Button>
 			<Progress value={now.percent} aria-label="Copying {now.name}" />
 		</div>

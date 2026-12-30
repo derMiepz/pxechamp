@@ -210,7 +210,7 @@ func TestZeroTouchDefaults(t *testing.T) {
 	if err := setSetting(ts.app.db, "install_defaults", string(saved)); err != nil {
 		t.Fatal(err)
 	}
-	ts.want(t, c, "GET", planPath, "", 200, `"defaults":{"user":"linus","keys":"ssh-ed25519 AAAA me@home","keymap":"de","saved":true`)
+	ts.want(t, c, "GET", planPath, "", 200, `"defaults":{"user":"linus","keys":"ssh-ed25519 AAAA me@home","keymap":"de","timezone":"","saved":true`)
 	body := strings.Replace(planBody(true, [3]string{mac1, "box", disk1}), `"machines"`, `"keys":"ssh-ed25519 AAAA me@home","scripts":["a"],"machines"`, 1)
 	ts.want(t, c, "POST", planPath, body, 204, "")
 	ts.boots(t, mac1, "PC1")

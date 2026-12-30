@@ -2,9 +2,8 @@
 	// Quick install and Windows Unattended on the page of their machine, all at one spot: it starts, its overview with a question
 	// behind each line (as at the machine, install.sh), the last question, how it goes, and the end.
 	import { tick, untrack } from 'svelte';
-	import { page } from '$app/state';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, atScreen, installStates, networkLate, scriptTypes } from '#lib/format.js';
+	import { NETWORK_FIRST, atScreen, installStates, networkLate, scriptsText, scriptTypes } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
@@ -13,6 +12,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
+	import PasswordButtons from '#lib/PasswordButtons.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { focusError, plain, submit } from '#lib/form.js';
@@ -25,7 +25,8 @@
 
 	// step: where it is, for the card around it (MachineCard.svelte)
 	// name: what the tab says
-	let { c, step = $bindable(''), name = $bindable('') } = $props();
+	// details: GET /v1/machines/MAC, onscripts: shows the output of the post-install scripts
+	let { c, details, onscripts, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
 
 	let status = $state(null); // GET /install/MAC, or { state: 'starting' }
@@ -34,7 +35,8 @@
 	let proposed = ''; // the random password, '' = there is a saved one
 	let seen = ''; // the disks and the one that somebody picked by hand, both as they were (JSON)
 	let picked = '';
-	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them
+	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them after 5 minutes
+	let visible = $state(false); // the random password, on a stream nobody shall see it
 	let review = $state(false); // the last question, below the overview
 	let last = $state(); // its element
 	let errors = $state({}); // by the field of the form
@@ -73,6 +75,7 @@
 		secret = null;
 		form = {
 			image,
+			file: '', // the ID of an answer file of one's own, '' = none
 			hostname: suggested(image),
 			user: suggestedUser(image),
 			moreKeys: [], // for this installation only
@@ -82,13 +85,14 @@
 			address: o.address,
 			gateway: o.gateway,
 			dns: o.dns || o.gateway,
-			timezone: browserZone(o.zones),
+			timezone: o.zones.includes(o.defaults.timezone) ? o.defaults.timezone : browserZone(o.zones),
 			keymap: o.defaults.keymap || guessKeymap(o.keymaps),
 			...form // started again, or other disks: what was typed stays
 		};
 		// the random password is a new one after each start of the installer
 		if (form.password === undefined || form.password === proposed) form.password = o.password;
 		proposed = o.password;
+		visible = false; // whoever looked at the last one did not ask for this one
 		// a single disk is filled in, as at the machine. Of several only the one that somebody picked, while it is the same
 		const same = o.disks.find((d) => JSON.stringify(d) === picked);
 		if (!same) picked = '';
@@ -155,13 +159,10 @@
 	});
 
 	let card = $state();
-	// where the QR code at the machine and the page Quick install lead
-	const linked = $derived(page.url.hash === '#quick-install');
-
-	const shown = $derived(status?.state ?? (linked && !c.install && !c.screen ? 'none' : ''));
+	const shown = $derived(status?.state ?? '');
 	const steps = { waiting: 'overview', auto: 'run', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
 	$effect(() => {
-		step = shown === 'starting' && late ? 'late' : shown === 'none' && status ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
+		step = shown === 'starting' && late ? 'late' : shown === 'none' ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
 	});
 	// the end stays until the machine starts something else than its new system
 	let ended;
@@ -169,7 +170,7 @@
 		const { at, label } = c.last ?? {};
 		if (!['done', 'failed'].includes(status?.state)) ended = undefined;
 		else if (ended === undefined) ended = at ?? '';
-		else if (at !== ended && label !== data.entries.find((e) => e.id === 'local')?.name) status = secret = null;
+		else if ((at ?? '') !== ended && label !== data.entries.find((e) => e.id === 'local')?.name) status = secret = null;
 	});
 
 	// the saved keys and those that were added here, all on at first
@@ -215,7 +216,7 @@
 
 	// an answer file of one's own says itself which disks it erases
 	const files = $derived((windows && offer.defaults.answer_files) || []);
-	const own = $derived(files.find((f) => `file:${f.id}` === form?.image));
+	const own = $derived(files.find((f) => f.id === form?.file));
 	const picking = $derived(offer?.systems.find((s) => s.id === form.image));
 	const system = $derived(own?.name ?? picking?.label);
 	const disk = $derived(own ? { name: own.disks.join(', '), has: offer.disks.filter((d) => own.disks.includes(d.name)).flatMap((d) => d.has) } : offer?.disks.find((d) => d.name === form.disk));
@@ -230,11 +231,12 @@
 	const lines = $derived.by(() => {
 		if (!form) return {};
 		const random = offer.password && form.password === offer.password;
-		if (own)
-			return {
-				system: { label: 'Answer file', value: own.name, note: own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk', ask: 'What to install', fields: ['image'] }
-			};
+		const file = files.length && {
+			file: { label: 'Answer file', value: own?.name ?? 'None', note: own && (own.disks.length ? `Erases ${disk.name}. ${holds(disk)}` : 'Windows Setup asks for the disk'), ask: 'Answer file', fields: ['file'] }
+		};
+		if (own) return file; // it says all the rest
 		const all = {
+			...file,
 			system: { label: 'System', value: system ?? 'Pick one', ask: 'What to install', fields: ['image'] },
 			disk: {
 				label: 'Disk',
@@ -249,7 +251,7 @@
 			password: {
 				label: 'Password',
 				value: random ? form.password : form.password ? 'as typed' : offer.defaults.saved ? 'saved in the web UI' : 'Type one',
-				mono: random,
+				secret: random,
 				ask: `Password of ${form.user}`,
 				hint: random ? 'A random one, shown again at the end.' : '',
 				fields: ['password']
@@ -286,18 +288,19 @@
 		asked = '';
 	}
 
-	function check(f, confirm = false) {
-		const { network, moreKeys, keysOff, scripts: ticked, ...answers } = f;
+	async function check(f, confirm = false) {
+		const { file: id, network, moreKeys, keysOff, scripts: ticked, ...answers } = f;
 		if (network === 'dhcp') Object.assign(answers, { address: '', gateway: '', dns: '' });
-		const file = files.find((x) => `file:${x.id}` === f.image);
-		if (file) answers.disk = file.disks.join(', ');
+		const file = files.find((x) => x.id === id);
+		if (file) Object.assign(answers, { image: `file:${id}`, disk: file.disks.join(', ') });
 		for (const k in answers) if (k !== 'password') answers[k] = answers[k].trim();
 		answers.keys = keysOf(f)
 			.filter((k) => !keysOff.includes(k.fingerprint))
 			.map((k) => k.line)
 			.join('\n');
 		answers.scripts = scripts.filter((s) => ticked[s.id] ?? s.always).map((s) => s.id);
-		return submit(() => api.put(`/install/${mac}`, { ...answers, id: offer.id, confirm }));
+		const refused = await submit(() => api.put(`/install/${mac}`, { ...answers, id: offer.id, confirm }));
+		return file && refused?.image ? { file: refused.image } : refused;
 	}
 
 	// OK: what the server says against this answer shows here, what it says against others at their lines
@@ -335,6 +338,7 @@
 			card?.querySelector('[data-refused]')?.focus();
 		} else if (confirm) {
 			status = { ...status, state: 'answered' };
+			visible = false;
 			if (!own && !picking.whole && form.password && form.password === offer.password) secret = { user: form.user.trim(), password: form.password };
 		} else {
 			review = true;
@@ -352,9 +356,7 @@
 	}
 
 	const messages = $derived({
-		none: status
-			? [`No word from ${name} any more`, `The machine was restarted, turned off or lost its network. Start ${name} there again.`]
-			: ['Quick install is not running', 'Start it from the boot menu or as the next boot.'],
+		none: [`No word from ${name} any more`, `The machine was restarted, turned off or lost its network. Start ${name} there again.`],
 		conflict: ['Two installers say that they are this machine', 'Go on at the machine, with its keyboard.'],
 		keyboard: ['Somebody goes on at the machine', `To go on here, start ${name} again.`]
 	});
@@ -382,9 +384,17 @@
 	</div>
 {/snippet}
 
+{#snippet hidden()}<span aria-hidden="true">••••••••••••</span><span class="sr-only">hidden</span>{/snippet}
+
 {#snippet login()}
 	{@render row('User', secret.user, '', '', 'font-mono text-xl font-semibold')}
-	{@render row('Password', secret.password, '', '', 'font-mono text-xl font-semibold select-all')}
+	<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+		<dt class="text-muted-foreground text-sm">Password</dt>
+		<dd class="flex min-w-0 items-center gap-1">
+			<span class="min-w-0 font-mono text-xl font-semibold break-words {visible ? 'select-all' : ''}">{#if visible}{secret.password}{:else}{@render hidden()}{/if}</span>
+			<PasswordButtons value={secret.password} bind:shown={visible} />
+		</dd>
+	</div>
 {/snippet}
 
 {#if shown}
@@ -426,7 +436,7 @@
 	<Card.Header>
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>
 		{#if secret}
-			<Card.Description>Note down the password: it is shown only here, until you leave this page.</Card.Description>
+			<Card.Description>Note down the password: after 5 minutes it is gone when you leave this page.</Card.Description>
 		{:else if status.page}
 			<Card.Description>In a few minutes, go on at <a href={status.page} target="_blank" rel="noreferrer" class="text-foreground underline">{status.page.replace('http://', '')}</a></Card.Description>
 		{:else if !status.user}
@@ -438,6 +448,12 @@
 			{#if secret}{@render login()}{/if}
 			{@render row('Name', status.hostname)}
 			{@render row('Address', status.address || (status.page ? 'From DHCP, its screen shows it' : windows ? 'From DHCP' : 'From DHCP, the login screen shows it'))}
+			{#if details.installed?.scripts && details.installed.hostname === status.hostname}
+				<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+					<dt class="text-muted-foreground text-sm">Post-install scripts</dt>
+					<dd class="min-w-0 break-words"><Button variant="link" class="phone:min-h-11 h-auto justify-start border-0 p-0 text-left text-base whitespace-normal underline {details.installed.scripts.state === 'failed' ? 'text-destructive' : 'text-foreground'}" onclick={onscripts}>{scriptsText(details.installed.scripts)}</Button></dd>
+				</div>
+			{/if}
 			{#if networkLate(c)}
 				{@render row('Boot order', NETWORK_FIRST)}
 			{/if}
@@ -457,7 +473,7 @@
 		<ul class="-mx-2 gap-x-6 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:grid-rows-[repeat(var(--rows),auto)]" style:--rows={half}>
 			{#each Object.entries(lines) as [id, line], i (id)}
 				{@const error = errorOf(id)}
-				<li class={['border-b last:border-b-0', i === half - 1 && 'lg:border-b-0']}>
+				<li class={['relative border-b last:border-b-0', i === half - 1 && 'lg:border-b-0']}>
 					<button
 						type="button"
 						aria-haspopup="dialog"
@@ -466,13 +482,16 @@
 						onclick={() => openLine(id)}
 					>
 						<span class="text-muted-foreground w-20 shrink-0 text-sm">{line.label}</span>
-						<span class="min-w-0 flex-1">
-							<span class="block break-words {line.mono ? 'font-mono' : ''}">{line.value}</span>
+						<span class={['min-w-0 flex-1', line.secret && 'phone:pr-22 pr-15']}>
+							<span class={['block break-words', line.secret && 'font-mono']}>{#if line.secret && !visible}{@render hidden()}{:else}{line.value}{/if}</span>
 							{#if line.note}<span class="text-muted-foreground block text-sm break-words">{line.note}</span>{/if}
 							{#if error}<span class="text-destructive block text-sm">{error}</span>{/if}
 						</span>
 						<ChevronRightIcon class="text-muted-foreground size-4 shrink-0" />
 					</button>
+					{#if line.secret}
+						<span class="absolute inset-y-0 right-7 flex items-center"><PasswordButtons value={form.password} bind:shown={visible} /></span>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -537,11 +556,15 @@
 							{#each offer.systems as s (s.id)}
 								<Field.Label for="system-{s.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value={s.id} id="system-{s.id}" />{s.label}</Field.Label>
 							{/each}
-							{#each files as f (f.id)}
-								<Field.Label for="system-{f.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value="file:{f.id}" id="system-{f.id}" />Answer file: {f.name}</Field.Label>
-							{/each}
 						</RadioGroup.Root>
 						{@render problem('image')}
+					{:else if asked === 'file'}
+						<RadioGroup.Root bind:value={draft.file} aria-label={line.ask} class="gap-0">
+							{#each [{ id: '', name: 'None' }, ...files] as f (f.id)}
+								<Field.Label for="file-{f.id}" class="-mx-2 min-h-11 w-auto gap-3 rounded-lg px-2 text-base font-normal"><RadioGroup.Item value={f.id} id="file-{f.id}" />{f.name}</Field.Label>
+							{/each}
+						</RadioGroup.Root>
+						{@render problem('file')}
 					{:else if asked === 'disk'}
 						<RadioGroup.Root bind:value={draft.disk} aria-label={line.ask}>
 							{#each offer.disks as d (d.name)}
@@ -566,14 +589,7 @@
 					{:else if asked === 'user'}
 						{@render text('user', line.ask)}
 					{:else if asked === 'password'}
-						{@render text(
-							'password',
-							line.ask,
-							'',
-							offer.password && draft.password === offer.password
-								? { type: 'text', revealable: true, class: 'h-10 font-mono md:text-base [&+button]:hidden' } // the same element, or typing loses the focus
-								: { type: 'password', revealable: true, savable: false, placeholder: offer.defaults.saved ? 'The saved one' : '' }
-						)}
+						{@render text('password', line.ask, '', { type: 'password', revealable: true, savable: false, placeholder: offer.defaults.saved ? 'The saved one' : '' })}
 					{:else if asked === 'keys'}
 						{@const keys = keysOf(draft)}
 						{#if keys.length}

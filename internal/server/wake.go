@@ -5,18 +5,17 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"syscall"
 	"time"
 )
 
-// Turning on a machine from the web UI (Wake-on-LAN). Its wish stays until the boot menu takes it.
+// Waking up a machine from the web UI (Wake-on-LAN). Its wish stays until the boot menu takes it.
 
 const (
 	quiet      = 5 * time.Minute // without a word for longer, a machine is most likely off
 	wakeCounts = time.Hour       // what a machine does later has nothing to do with it
 )
 
-// wakeJSON: the machine was turned on here.
+// wakeJSON: the machine was woken here.
 type wakeJSON struct {
 	At   *time.Time `json:"at"`
 	Came string     `json:"came"` // "" = not yet, network, or disk: its system asked for an address
@@ -36,13 +35,7 @@ func sendWake(ifname string, macs ...string) error {
 	for i := range to.IP {
 		to.IP[i] = n.IP[i] | ^n.Mask[i]
 	}
-	// the address alone does not tell the interface: Ethernet and Wi-Fi can be in the same subnet
-	d := net.Dialer{LocalAddr: &net.UDPAddr{IP: n.IP}, Control: func(_, _ string, c syscall.RawConn) (err error) {
-		if e := c.Control(func(fd uintptr) { err = syscall.BindToDevice(int(fd), ifname) }); e != nil {
-			return e
-		}
-		return err
-	}}
+	d := net.Dialer{LocalAddr: &net.UDPAddr{IP: n.IP}, Control: bindTo(ifname)}
 	conn, err := d.Dial("udp4", to.String())
 	if err != nil {
 		return err
@@ -65,7 +58,7 @@ func sendWake(ifname string, macs ...string) error {
 	return nil
 }
 
-// handleWake turns a machine on.
+// handleWake wakes a machine up.
 func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	if app.planNeedsLogin(w, r) {
 		return
@@ -75,7 +68,9 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	c := cs.find(parseMAC(r.PathValue("mac")))
 	var mac string
 	var macs []string
+	on := false
 	if c != nil {
+		on = cs.connected(c)
 		mac, macs = c.MAC, append([]string{c.MAC}, c.MACs...) // which card it is that wakes it, nobody knows
 	}
 	cs.mu.Unlock()
@@ -83,7 +78,7 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
 		return
 	}
-	if app.consoles.get(mac) != nil {
+	if on {
 		problem(w, http.StatusConflict, "the machine is on")
 		return
 	}
@@ -91,7 +86,7 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	if app.about.PXE { // else a dev server, which sends nothing into the network
 		if err := app.sendWake(n, macs...); err != nil {
 			slog.Error("wake", "mac", mac, "interface", n, "err", err)
-			problem(w, http.StatusBadGateway, "the packet that turns it on could not be sent: "+err.Error())
+			problem(w, http.StatusBadGateway, "the packet that wakes it up could not be sent: "+err.Error())
 			return
 		}
 	}
@@ -108,20 +103,35 @@ func (app *webApp) handleWake(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// cameBy notes how a machine came that was turned on here. The caller holds mu.
+// cameBy notes how a machine came that was woken here. The caller holds mu.
 func (cs *clients) cameBy(c *client, how string) {
 	if time.Since(c.woken) < wakeCounts && c.came != how && c.came != "network" {
 		c.came = how
 		if how == "disk" && c.plan != nil { // somebody may work on it now
 			cs.stopPlan(c, "the machine started from its disk")
 		}
-		cs.seen(c.MAC, "")
+		if !c.Added { // from its disk it has not booted from here
+			c.LastSeen = time.Now().Unix()
+		}
+		cs.changed(c.MAC)
 	}
 }
 
-// off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too.
+// connected: the machine has a connection to us, so it is on. Not one whose other end is gone: iPXE and most systems close
+// none when they end. The caller holds mu.
+func (cs *clients) connected(c *client) bool {
+	o := cs.consoles.get(c.MAC)
+	return o.lives() || o != nil && o.scr.linux == nil && !o.over.Load() || c.found != nil && c.found.State == "menu" // its GRUB (startsystem.go)
+}
+
+// off: the machine is most likely off, for the API. An installed system that runs says nothing, so it counts as off, too.
+// One that was added counts from when it was in the network last.
 func (c *client) off(o *console, install *installNow) bool {
 	installing := install != nil && install.State != "done" && install.State != "failed"
 	asks := c.found != nil && c.found.State == "menu" // its GRUB does (startsystem.go)
-	return o == nil && !installing && !asks && time.Since(time.Unix(c.LastSeen, 0)) > quiet && time.Since(c.since) > quiet
+	last := time.Unix(c.LastSeen, 0)
+	if c.Added {
+		last = c.answered
+	}
+	return o == nil && !installing && !asks && time.Since(last) > quiet && time.Since(c.since) > quiet
 }
