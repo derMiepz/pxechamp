@@ -6,8 +6,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
   forgets it 5 minutes after the installation, with Windows too.
-- At the end of Quick install the page of the machine says how the post-install scripts went. **Show output** opens the output of
-  one that failed.
+- At the end of Quick install the page of the machine says how the post-install scripts went. A click opens the log of
+  the last boot, which has their output under **Scripts** when one failed.
 - Quick install and Windows Unattended: set the time zone under **Defaults**.
 - Windows Unattended: your own answer file has a line of its own on the page of the machine, above System.
 - Downloads and uploads show their speed in MB/s, the upgrade of PXEChamp also how far it is.

@@ -31,5 +31,5 @@ are there, in a [cloud-config](https://docs.cloud-init.io) in `runcmd` and `boot
 
 Put no passwords into scripts. Anybody in your network can read them.
 
-Did a script fail? The page of the machine says which one, **Show output** has the end of its output. Everything is in
+Did a script fail? The page of the machine says which one. Click it to see the end of its output. Everything is in
 `/var/log/cloud-init-output.log` on the new system.

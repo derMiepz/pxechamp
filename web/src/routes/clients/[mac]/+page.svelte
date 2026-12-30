@@ -1,5 +1,6 @@
 <script>
 	// One client: the machine, how its last boot went in plain words, and its next boot.
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
@@ -66,6 +67,28 @@
 	const boot = $derived(c?.last?.at);
 	let logOf = $derived((boot, 'pxechamp')); // another boot has other messages
 	const showLog = $derived(logOpen ?? (failed || (!!c && !c.last && !c.ip)));
+
+	// the post-install scripts belong to the last boot while that is the installation. When the firmware starts the network first,
+	// the new system starts from here: for a day, as the server does not list the same start twice
+	const scriptsHere = $derived.by(() => {
+		const i = details.installed;
+		if (!i?.scripts || !c?.last) return false;
+		const since = (b) => Date.parse(b.at) - Date.parse(i.at);
+		return since(c.last) <= 0 || (since(c.last) < 86400_000 && c.last.label === data.entries.find((e) => e.id === 'local')?.name && !details.boots.some((b) => b.result !== 'scripts' && since(b) > 0));
+	});
+	let scriptsPicked = $state(false);
+	const logShown = $derived(scriptsPicked && scriptsHere ? 'scripts' : logOf);
+	function pickLog(v) {
+		scriptsPicked = v === 'scripts';
+		if (!scriptsPicked) logOf = v;
+	}
+	async function showScripts(ev) {
+		ev?.preventDefault();
+		if (scriptsHere) scriptsPicked = logOpen = true;
+		else scriptsOpen = true;
+		await tick();
+		document.getElementById(scriptsHere ? 'log' : 'history')?.scrollIntoView({ behavior: 'smooth' });
+	}
 
 	// a start that was asked for on this page may scroll it
 	let acted = 0;
@@ -152,19 +175,24 @@
 				{#if image?.login}{@render row('Login', image.login)}{/if}
 				{#if image?.note}{@render row('Note', image.note[0].toUpperCase() + image.note.slice(1))}{/if}
 			</dl>
-			{#if log.length}
-				<Fold title="Log" description={count(log.length, 'line')} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
-					<!-- a click on the selected one would clear it -->
-					<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="pt-1 pb-3" bind:value={() => logOf, (v) => v && (logOf = v)}>
-						<ToggleGroup.Item value="pxechamp" class="phone:h-11 px-3 text-xs">PXEChamp</ToggleGroup.Item>
-						<ToggleGroup.Item value="system" class="phone:h-11 px-3 text-xs" disabled={!c.awaits?.here && logOf !== 'system'}>System</ToggleGroup.Item>
-					</ToggleGroup.Root>
-					{#if logOf === 'system'}
-						<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
-					{:else}
-						<LogLines lines={log} />
-					{/if}
-				</Fold>
+			{#if log.length || scriptsHere}
+				<div id="log" class="scroll-mt-4">
+					<Fold title="Log" description={count(log.length, 'line')} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
+						<!-- a click on the selected one would clear it -->
+						<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="pt-1 pb-3" bind:value={() => logShown, (v) => v && pickLog(v)}>
+							<ToggleGroup.Item value="pxechamp" class="phone:h-11 px-3 text-xs">PXEChamp</ToggleGroup.Item>
+							<ToggleGroup.Item value="system" class="phone:h-11 px-3 text-xs" disabled={!c.awaits?.here && logShown !== 'system'}>System</ToggleGroup.Item>
+							{#if scriptsHere}<ToggleGroup.Item value="scripts" class="phone:h-11 px-3 text-xs">Scripts</ToggleGroup.Item>{/if}
+						</ToggleGroup.Root>
+						{#if logShown === 'scripts'}
+							<div class="text-sm"><ScriptsResult mac={c.mac} {details} always /></div>
+						{:else if logShown === 'system'}
+							<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
+						{:else}
+							<LogLines lines={log} />
+						{/if}
+					</Fold>
+				</div>
 			{/if}
 		</Card.Content>
 	</Card.Root>
@@ -186,7 +214,7 @@
 			</Card.Action>
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
-			{#if scriptsFailed}<Card.Description><a href="#history" onclick={() => (scriptsOpen = true)} class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsText(details.installed.scripts)}</a></Card.Description>{/if}
+			{#if scriptsFailed}<Card.Description><a href={scriptsHere ? '#log' : '#history'} onclick={showScripts} class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsText(details.installed.scripts)}</a></Card.Description>{/if}
 			{#if newTest}
 				{@const [result, color] = testResult(c.hwtest)}
 				<Card.Description><a href="#hardware-tests" class="{color} phone:py-2 inline-block break-words underline underline-offset-4">Hardware test: {result}{result.startsWith('Running') ? '' : ` · ${testDay} ${formatTime(new Date(c.hwtest.at))}`}</a></Card.Description>
@@ -212,7 +240,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	{#key c.mac}<MachineCard {c} {details} {follow} onpress={act} />{/key}
+	{#key c.mac}<MachineCard {c} {details} onscripts={showScripts} {follow} onpress={act} />{/key}
 
 	{@render lastBoot()}
 

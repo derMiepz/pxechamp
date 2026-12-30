@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, atScreen, installStates, networkLate, scriptTypes } from '#lib/format.js';
+	import { NETWORK_FIRST, atScreen, installStates, networkLate, scriptsText, scriptTypes } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
@@ -14,7 +14,6 @@
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import PasswordButtons from '#lib/PasswordButtons.svelte';
-	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { focusError, plain, submit } from '#lib/form.js';
@@ -26,8 +25,8 @@
 
 	// step: where it is, for the card around it (MachineCard.svelte)
 	// name: what the tab says
-	// details: GET /v1/machines/MAC
-	let { c, details, step = $bindable(''), name = $bindable('') } = $props();
+	// details: GET /v1/machines/MAC, onscripts: shows the output of the post-install scripts
+	let { c, details, onscripts, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
 
 	// browsers may know a zone by its old name (Asia/Calcutta), the list has the new one
@@ -469,7 +468,7 @@
 			{#if details.installed?.scripts && details.installed.hostname === status.hostname}
 				<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
 					<dt class="text-muted-foreground text-sm">Post-install scripts</dt>
-					<dd class="min-w-0 break-words"><ScriptsResult {mac} {details} /></dd>
+					<dd class="min-w-0 break-words"><Button variant="link" class="phone:min-h-11 h-auto justify-start border-0 p-0 text-left text-base whitespace-normal underline {details.installed.scripts.state === 'failed' ? 'text-destructive' : 'text-foreground'}" onclick={onscripts}>{scriptsText(details.installed.scripts)}</Button></dd>
 				</div>
 			{/if}
 			{#if networkLate(c)}
