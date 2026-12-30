@@ -11,7 +11,9 @@
 	const pictures = import.meta.glob('./*.webp', { eager: true, query: '?url', import: 'default' });
 	const cats = [['calico', 649, 348], ['ginger_tabby', 649, 348], ['silver_tabby', 649, 348], ['siamese', 614, 344], ['tuxedo', 591, 351]];
 	const KEY = 'pxechamp-cat';
-	let n = $state(+(localStorage.getItem(KEY) ?? 0) % cats.length || 0);
+	// a random one in each new tab, which keeps it
+	let n = $state(+(sessionStorage.getItem(KEY) ?? Math.floor(Math.random() * cats.length)) % cats.length || 0);
+	$effect(() => sessionStorage.setItem(KEY, n));
 
 	let styled = $state(false), cat = $state(), look = $state({ x: 0, y: 0 }), petted = $state(false), timer;
 	let mouse, last = 0, frame = 0, sound;
@@ -49,7 +51,7 @@
 	}
 	function next(ev) {
 		if (!cat?.contains(ev.target)) return;
-		localStorage.setItem(KEY, (n = (n + 1) % cats.length));
+		n = (n + 1) % cats.length;
 		petted = false; // to see its eyes
 		say(meow);
 	}

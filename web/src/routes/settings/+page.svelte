@@ -1,4 +1,5 @@
 <script>
+	import { onDestroy } from 'svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
@@ -49,7 +50,9 @@
 	// Weeb moves the page: the open list stays where it is, so no other theme gets under the mouse
 	let themeButton = $state(null);
 	let themeAnchor = $state(null);
+	let themesOpen = false; // the list still tells what the mouse is on while it fades out
 	function themeList(open) {
+		themesOpen = open;
 		if (open) {
 			const place = themeButton.getBoundingClientRect();
 			themeAnchor = { getBoundingClientRect: () => place };
@@ -58,6 +61,7 @@
 			peek.theme = null;
 		}
 	}
+	onDestroy(() => themesOpen && themeList(false)); // the back button leaves the list open
 	const regionOptions = [
 		{ value: 'auto', label: 'Auto' },
 		{ value: 'de', label: 'DE' },
@@ -236,7 +240,7 @@
 		</Select.Trigger>
 		<Select.Content align="end" customAnchor={themeAnchor}>
 			{#each themes as t (t.value)}
-				<Select.Item value={t.value} label={t.label} class="text-xs" onHighlight={() => showTheme(t.value)}>
+				<Select.Item value={t.value} label={t.label} class="text-xs" onHighlight={() => themesOpen && showTheme(t.value)}>
 					<ThemeSwatch theme={t} />
 					{t.label}
 				</Select.Item>
