@@ -81,6 +81,7 @@ type installStatus struct {
 	Address  string        `json:"address"`
 	User     string        `json:"user,omitempty"`     // both only at the end, and only when
 	Password string        `json:"password,omitempty"` // the password is a random one
+	Planned  bool          `json:"planned,omitempty"`  // by zero touch: the password stays for a day
 	Page     string        `json:"page,omitempty"`     // where the new system goes on in the browser
 	Offer    *installOffer `json:"offer,omitempty"`
 }

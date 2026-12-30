@@ -35,7 +35,7 @@
 	let proposed = ''; // the random password, '' = there is a saved one
 	let seen = ''; // the disks and the one that somebody picked by hand, both as they were (JSON)
 	let picked = '';
-	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them after 5 minutes
+	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them after 5 minutes, after zero touch the next day
 	let visible = $state(false); // the random password, on a stream nobody shall see it
 	let review = $state(false); // the last question, below the overview
 	let last = $state(); // its element
@@ -436,7 +436,7 @@
 	<Card.Header>
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>
 		{#if secret}
-			<Card.Description>Note down the password: after 5 minutes it is gone when you leave this page.</Card.Description>
+			<Card.Description>Note down the password: after {status?.planned ? 'a day' : '5 minutes'} it is gone when you leave this page.</Card.Description>
 		{:else if status.page}
 			<Card.Description>In a few minutes, go on at <a href={status.page} target="_blank" rel="noreferrer" class="text-foreground underline">{status.page.replace('http://', '')}</a></Card.Description>
 		{:else if !status.user}

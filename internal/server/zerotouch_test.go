@@ -190,6 +190,7 @@ func TestZeroTouch(t *testing.T) {
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"install":{"state":"started"`)
 	ts.machine(t, testToken, url.Values{"state": {"done"}, "percent": {"100"}})
 	ts.want(t, c, "GET", "/api/install/"+mac1, "", 200, `"user":"champ","password":"`) // a random one
+	ts.want(t, c, "GET", "/api/install/"+mac1, "", 200, `"planned":true`)              // the page says how long it stays
 	if left := time.Until(ts.app.installs.runs[testToken].until); left < 23*time.Hour {
 		t.Errorf("the password goes after %s", left)
 	}

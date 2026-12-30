@@ -455,6 +455,7 @@ func (i *installRun) shown() installStatus {
 	if s.State == "waiting" && i.plan != nil && i.plan.stopped() == "" {
 		s.State = "auto"
 	}
+	s.Planned = i.plan != nil
 	return s
 }
 
