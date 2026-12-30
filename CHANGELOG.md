@@ -76,6 +76,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - In the boot menu the button beside **Next boot** is called **Start**: it starts the image at once.
 - **Screen**, **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key and Ctrl+Alt+F1 to F6, for Windows Setup Shift+F10.
 - The words over a screen that is gone no longer jump at each refresh.
+- Demo: Windows Unattended can be played through, also for several machines at once, and every page opens by its address.
 
 ## 0.1.0-beta.2 - 2026-12-29
 

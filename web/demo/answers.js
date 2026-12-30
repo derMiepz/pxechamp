@@ -1,5 +1,6 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
+import { windowsKeymaps } from '../src/lib/keymaps.js';
 import { Machine } from './machine.js';
 import { devices, driverPacks, fillMachines, images, isoID, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
 
@@ -8,6 +9,9 @@ const found = (s, list) => ({ network: '192.0.2.0/24', again: 30_000, devices: l
 const now = () => new Date().toISOString();
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const pictures = import.meta.glob(['../../splash/*.png', '!**/card.png'], { eager: true, query: '?url', import: 'default' });
+
+// the keyboard of a language, as winKeyboards in wininstall.go: mostly its region
+const keymapOf = (language = '') => windowsKeymaps.find((k) => k !== 'us' && k === (language === 'es-mx' ? 'latam' : language.split('-').pop()));
 
 export class Problem extends Error {
 	constructor(status, detail, errors) {
@@ -50,7 +54,7 @@ class Server {
 		for (const e of state.images) {
 			e.secure_boot = signed.includes(e.id);
 			const on = images[e.id];
-			if (on) Object.assign(e, { enabled: true, status: 'ok' }, e.downloads && { version: on.version ?? versions[e.files], size: on.size, installed_at: ago(on.days * 1440), checked_at: ago(130) }, on.set);
+			if (on) Object.assign(e, { enabled: true, status: 'ok' }, e.downloads && { version: on.version ?? versions[e.files], size: on.size, installed_at: ago(on.days * 1440), checked_at: ago(130) }, on.set), delete e.terms;
 		}
 		for (const s of this.entry('quick-install').systems) if (['debian-13', 'almalinux-10', 'ubuntu-server-26-04-lts'].includes(s.id)) Object.assign(s, { picked: true, installed_at: ago(2 * 1440) });
 		this.toolFiles = { 'uefi-shell': structuredClone(shellFiles), freedos: structuredClone(dosFiles) };
@@ -79,11 +83,28 @@ class Server {
 	label = (e) => (e.version && (e.added ? e.added.length === 1 : e.files === e.id && !e.always) ? `${e.name} ${e.version}` : e.name);
 	menu = (arch) => this.state.images.filter((e) => e.enabled && (!e.downloads || e.version) && e.arch.includes(arch));
 	// what an id of the menu starts
-	target(id) {
+	target(id, arch) {
 		const [name] = id.split('/'), entry = this.entry(name);
 		if (!entry) return { label: id, problem: 'is no longer in the menu' };
 		const variant = [...(entry.variants ?? []), ...(entry.advanced ?? [])].find((v) => v.id === id);
-		return { entry, variant, label: this.label(entry) + (variant ? ' · ' + variant.label : ''), problem: !entry.enabled ? 'is not in the menu' : entry.downloads && !entry.version ? 'is not downloaded yet' : '' };
+		return { entry, variant, label: this.label(entry) + (variant ? ' · ' + variant.label : ''), problem: !entry.enabled ? 'is not in the menu' : entry.downloads && !entry.version ? 'is not downloaded yet' : arch && !entry.arch.includes(arch) ? `does not boot on ${{ bios: 'BIOS', efi: 'UEFI' }[arch]}` : '' };
+	}
+
+	// what Windows Unattended asks for (winSystems in wininstall.go)
+	windowsOffer(e) {
+		const d = this.defaults, server = e.tags.includes('server'), iso = this.state.isos.find((i) => i.id === e.id);
+		const names = iso ? iso.editions.map((n) => `${e.name} ${n}`) : server ? ['Standard', 'Datacenter'].flatMap((n) => [`${e.name} ${n} Evaluation`, `${e.name} ${n} Evaluation (Desktop Experience)`]) : [e.name];
+		return { systems: names.map((n) => ({ id: n, label: n })), image: names.length === 1 ? names[0] : iso ? '' : names[1], windows: { server, keymap: keymapOf(e.language) },
+			keymaps: windowsKeymaps.toSorted(), zones: Intl.supportedValuesOf('timeZone'), defaults: { user: server ? 'Administrator' : d.windows.user, keymap: d.windows.keymap, answer_files: d.answer_files } };
+	}
+	// what can install itself (planSystems in zerotouch.go)
+	planSystems() {
+		const linux = this.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: y.name }));
+		const windows = this.state.images.filter((e) => e.variants?.some((v) => v.id === `${e.id}/unattended`) && !this.target(e.id).problem).flatMap((e) => {
+			const o = this.windowsOffer(e), next = `${e.id}/unattended`;
+			return [...o.systems.map((y) => ({ next, image: y.id, label: y.label, windows: o.windows })), ...(this.defaults.answer_files ?? []).map((f) => ({ next, image: `file:${f.id}`, label: `${e.name}, answer file ${f.name}`, windows: o.windows, ...(f.disks.length === 1 ? { disk: f.disks[0] } : { bad: 'it has to name one disk' }) }))];
+		});
+		return [...linux, ...windows];
 	}
 
 	// --- downloads: one after the other, 10 to 20 seconds each ---
@@ -175,7 +196,7 @@ class Server {
 			const server = /server/i.test(file), eleven = windows && !server && !/10/.test(file);
 			if (windows) i.editions = server ? ['Standard', 'Standard (Desktop Experience)', 'Datacenter', 'Datacenter (Desktop Experience)'] : ['Home', 'Education', 'Pro'];
 			Object.assign(i, { state: 'ok', text: windows ? `Should start with ${eleven ? 'UEFI and TPM 2.0' : 'BIOS and UEFI'} · needs about 4 GB of RAM` : cd ? 'Starts like a CD with BIOS, may not work' : esxi ? 'Should start with BIOS and UEFI · needs about 8 GB of RAM' : `Should start with BIOS and UEFI · needs about ${Math.ceil(size / 1e9) + 2} GB of RAM` });
-			const kind = windows ? { category: 'install', tags: ['windows', server ? 'server' : 'desktop'], arch: eleven ? ['efi'] : ['bios', 'efi'], kernel: false, secure_boot: true, screen: 'graphical' } : cd ? { category: 'tools', tags: [], arch: ['bios'], kernel: false, warning: i.text, secure_boot: false, screen: 'no' } : esxi ? { category: 'install', tags: ['server'], arch: ['bios', 'efi'], kernel: false, secure_boot: false, screen: 'no' } : { category: 'install', tags: ['linux'], arch: ['bios', 'efi'], kernel: true, secure_boot: true, screen: 'yes' };
+			const kind = windows ? { variants: [{ id: `${id}/setup`, label: 'Setup' }, { id: `${id}/unattended`, label: 'Unattended' }], category: 'install', tags: ['windows', server ? 'server' : 'desktop'], arch: eleven ? ['efi'] : ['bios', 'efi'], kernel: false, secure_boot: true, screen: 'graphical' } : cd ? { category: 'tools', tags: [], arch: ['bios'], kernel: false, warning: i.text, secure_boot: false, screen: 'no' } : esxi ? { category: 'install', tags: ['server'], arch: ['bios', 'efi'], kernel: false, secure_boot: false, screen: 'no' } : { category: 'install', tags: ['linux'], arch: ['bios', 'efi'], kernel: true, secure_boot: true, screen: 'yes' };
 			const order = ['install', 'rescue', 'security', 'tools'];
 			const at = this.state.images.findIndex((e) => order.indexOf(e.category) > order.indexOf(kind.category) || (e.category === kind.category && e.name.localeCompare(name) > 0));
 			this.state.images.splice(at < 0 ? this.state.images.length : at, 0, { id, name, files: id, downloads: false, enabled: true, args: '', version: '', size, error: '', own: 'iso', iso: file, installed_at: null, checked_at: null, status: 'ok', progress: null, ...kind });
@@ -281,7 +302,28 @@ function saveScript(s, d, body, id) {
 	i < 0 ? d.scripts.push(script) : (d.scripts[i] = script);
 }
 
+// as checkWindows in wininstall.go
+const badWinUser = (u) => (!/^[\w-]([\w. -]{0,18}[\w-])?$/.test(u) ? 'the user takes up to 20 letters, digits, spaces, _ and -' : /^(administrator|guest|defaultaccount|wdagutilityaccount|system|none)$/i.test(u) && 'Windows uses this name itself, take another one');
+const badWinHost = (h) => (!/^[a-z0-9]([a-z0-9-]{0,13}[a-z0-9])?$/i.test(h) || /^\d+$/.test(h)) && 'the name of the machine takes up to 15 letters, digits and -, and not only digits';
+function checkWindows(a, o) {
+	if (a.image.startsWith('file:')) {
+		const gone = o.defaults.answer_files.find((f) => a.image === `file:${f.id}`)?.disks.find((n) => !o.disks.some((d) => d.name === n));
+		return refuse({ image: gone && `this answer file is for ${gone}, which the machine does not have` });
+	}
+	const { server } = o.windows, kinds = [/[A-Z]/, /[a-z]/, /\d/, /[^A-Za-z\d]/].filter((k) => k.test(a.password)).length;
+	refuse({
+		image: !o.systems.some((s) => s.id === a.image) && 'pick a system',
+		disk: !o.disks.some((d) => d.name === a.disk) && 'pick a disk',
+		hostname: badWinHost(a.hostname),
+		user: !server && (badWinUser(a.user) || (a.user.toLowerCase() === a.hostname.toLowerCase() && 'the machine has this name, take another one')),
+		password: !a.password ? 'enter a password' : badPassword(a.password) || (server && kinds < 3 && 'Windows Server wants three of these in it: capital letters, small letters, digits, signs'),
+		timezone: !a.timezone && 'pick a time zone',
+		keymap: !a.keymap && 'pick a keyboard layout'
+	});
+}
+
 function checkAnswers(a, o) {
+	if (o.windows) return checkWindows(a, o);
 	const [address, bits] = a.address.split('/');
 	refuse({
 		image: !o.systems.some((s) => s.id === a.image) && 'pick a system',
@@ -373,6 +415,7 @@ const routes = {
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
 		const e = s.entry(id);
+		if (body.enabled) delete e.terms; // the page asks before
 		if ('args' in body) e.args = body.args.trim().split(/\s+/).join(' ');
 		for (const y of e.systems ?? []) {
 			const on = body.picked ? body.picked.includes(y.id) : y.id === body.add || (y.picked && y.id !== body.remove);
@@ -436,7 +479,7 @@ const routes = {
 	},
 	'GET /api/clients/{mac}/messages': (s, { mac }) => messages(s.machine(mac)),
 	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
-		const m = s.machine(mac), t = next ? s.target(next) : null;
+		const m = s.machine(mac), t = next ? s.target(next, m.arch) : null;
 		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
 		if (next !== undefined) (m.next = next), (m.plan = undefined);
 		if (next !== undefined && m.install?.state === 'auto') m.install.state = 'waiting';
@@ -454,7 +497,7 @@ const routes = {
 	'GET /api/clients/{mac}/shell': () => null,
 	'GET /api/clients/{mac}/file': () => null, // see Socket
 	'POST /api/v1/machines/{mac}/now': async (s, { mac }) => {
-		const m = s.machine(mac), t = s.target(m.next);
+		const m = s.machine(mac), t = s.target(m.next, m.arch);
 		if (!m.view?.menu) throw new Problem(409, 'Linux runs there now, reload the page');
 		await wait(300);
 		m.next = '';
@@ -467,29 +510,32 @@ const routes = {
 		s.machine(mac).wakeUp();
 	},
 	'GET /api/install/plans': (s) => ({
-		systems: s.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: `${y.name} (Quick install)`, keymaps: s.keymaps })),
-		last: '', zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
-		machines: Object.fromEntries(s.machines.map((m) => [m.mac, { at: ago(1440), disks: m.planDisks().map((d) => ({ key: d.serial, text: `${Math.round(d.size / 1e9)} GB ${d.model.replace(/ sata$/, '')} ${d.serial}`, has: d.has })) }]))
+		systems: s.planSystems(), last: '', zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
+		machines: Object.fromEntries(s.machines.map((m) => [m.mac, { at: m.known ? new Date(m.known).toISOString() : null, disks: m.pickable() }]))
 	}),
 	'POST /api/install/plans': (s, p, { confirm, next, image, machines, user, timezone, keymap, scripts }) => {
-		const names = machines.map((m) => m.hostname), errors = {};
+		const y = s.planSystems().find((y) => y.next === next && y.image === image), names = machines.map((m) => m.hostname.toLowerCase()), errors = {};
+		if (!y || y.bad) throw new Problem(422, y ? `this answer file can't be used here: ${y.bad}` : 'pick a system and a machine');
+		const { windows } = y, own = !!y.disk;
 		for (const [i, { mac, hostname, disk }] of machines.entries()) {
-			errors[`hostname ${mac}`] = !HOST.test(hostname) ? 'the name of the machine takes only letters, digits and -' : names.indexOf(hostname) < i && 'another machine gets this name';
-			errors[`disk ${mac}`] = !disk && 'pick a disk';
+			const m = s.machine(mac), t = s.target(next, m.arch);
+			errors[`machine ${mac}`] = t.problem ? `${t.entry?.name ?? next} ${t.problem}` : m.install && !['done', 'failed'].includes(m.install.state) && 'an installation runs there';
+			errors[`hostname ${mac}`] = !own && ((windows ? badWinHost(hostname) : !HOST.test(hostname) && 'the name of the machine takes only letters, digits and -') || (names.indexOf(hostname.toLowerCase()) < i && 'another machine gets this name'));
+			errors[`disk ${mac}`] = !m.known ? 'its disks are not known yet: start the Hardware scan there once' : !disk && 'pick a disk';
 		}
-		refuse({ user: badUser(user), ...errors });
+		refuse({ user: !own && !windows?.server && (windows ? badWinUser(user) : badUser(user)), ...errors });
 		if (!confirm) return;
 		for (const { mac, hostname, disk } of machines) {
-			const m = s.machine(mac), d = m.planDisks().find((d) => d.serial === disk);
+			const m = s.machine(mac), at = m.pickable().findIndex((d) => d.key === disk), d = m.planDisks(!!windows)[at];
 			m.next = next;
-			m.plan = { system: s.entry('quick-install').systems.find((y) => y.file === `${image}.qcow2`).name, hostname, disk: `${Math.round(d.size / 1e9)} GB ${d.model}`, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
-			m.news();
+			m.plan = { system: y.label, hostname, disk: m.pickable()[at].text, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
+			m.note('MENU', `May install ${y.label} without questions at its next boot`);
 		}
 	},
 	'GET /api/install/{mac}': (s, { mac }, body, query) => {
 		const i = s.machine(mac).install, a = i?.answers;
 		if (!i || i.state === 'starting') return { id: '', state: 'none', percent: 0, text: '', hostname: '', address: '' };
-		return { id: i.id, state: i.state, percent: i.percent, text: '', hostname: a?.hostname ?? '', address: a?.address ?? '', ...(i.state === 'done' && i.offer.password && { user: a.user, password: i.offer.password }), ...(query.has('offer') && { offer: i.offer }) };
+		return { id: i.id, state: i.state, percent: i.percent, text: '', planned: i.planned, hostname: a?.hostname ?? '', address: a?.address ?? '', ...(i.state === 'done' && i.offer.password && { user: a.user, password: i.offer.password }), ...(query.has('offer') && { offer: i.offer }) };
 	},
 	'PUT /api/install/{mac}': (s, { mac }, { id, confirm, ...answers }) => {
 		const m = s.machine(mac), i = m.install;
@@ -514,7 +560,7 @@ const routes = {
 	'PUT /api/install/scripts/{id}': (s, { id }, body) => saveScript(s, s.defaults, body, id),
 	'DELETE /api/install/scripts/{id}': (s, { id }) => void (s.defaults.scripts = s.defaults.scripts.filter((o) => o.id !== id)),
 	'PUT /api/install/windows-defaults': (s, p, { user, keymap, timezone }) => {
-		refuse({ user: user && !/^[\w -]{1,20}$/.test(user) && 'the user takes up to 20 letters, digits, spaces, _ and -' });
+		refuse({ user: user && badWinUser(user) });
 		s.defaults.windows = { user, keymap, timezone };
 	},
 	'POST /api/install/answer-files': (s, p, { name = '', text = '' }) => {
@@ -537,6 +583,8 @@ const routes = {
 	'POST /api/upgrade': (s) => {
 		if (!s.newer || s.newer.busy) throw new Problem(409, s.newer ? 'the upgrade runs already' : 'there is no newer release');
 		s.newer = { ...s.newer, busy: true };
+		const total = 31.4e6;
+		for (let n = 0; n <= 20; n++) setTimeout(() => s.send('progress', { id: 'pxechamp', phase: 'downloading', done: Math.round((total * n) / 20), total }), n * 200);
 		setTimeout(() => {
 			s.state.build.version = s.newer.version;
 			s.newer = null;

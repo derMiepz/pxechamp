@@ -1,6 +1,6 @@
 // A made-up machine: it boots, shows the menu, loads and runs something, and tells all of it as a real one does.
 import { GREY, WHITE, paint } from './shell.js';
-import { startSystem } from './systems.js';
+import { gb, startSystem } from './systems.js';
 
 const home = (i) => i.offer.systems[0]?.whole; // Home Assistant OS
 
@@ -23,6 +23,8 @@ export class Machine {
 	boots = []; // before the last one
 	logs = {}; // of those, by their key
 	installed = null;
+	drives = [{ size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }];
+	known = Date.now() - 86400_000; // when something has read the disks, 0: nothing yet
 	hardware = null;
 	hwtests = []; // before the last one
 	awaits = null;
@@ -48,7 +50,7 @@ export class Machine {
 		const t = this.next ? this.server.target(this.next) : null, i = this.install;
 		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, added: added || undefined, off: !this.view && !found && Date.now() - Date.parse(added ? this.answered : last_seen) > 5 * 60_000, needs_key: false,
 			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu, plan: this.plan && { ...this.plan, answers: undefined },
-			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
+			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, percent: i.percent, unattended: !!i.windows || undefined, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
 	}
 
 	// --- the screen ---
@@ -79,7 +81,8 @@ export class Machine {
 		this.do(async (sleep) => {
 			await sleep(first);
 			this.splash = any(this.server.state.splash.filter((p) => p.on)).name;
-			this.install = this.found = undefined;
+			if (this.install?.state !== 'finishing') this.install = undefined; // else Windows starts from the disk now
+			this.found = undefined;
 			this.added = false;
 			this.arch ||= 'efi';
 			this.keepLog();
@@ -93,11 +96,11 @@ export class Machine {
 			this.note('MENU', 'Menu loaded');
 			const wish = this.next;
 			this.next = '';
-			const t = wish ? this.server.target(wish) : null;
+			const t = wish ? this.server.target(wish, this.arch) : null;
 			if (t && !t.problem) return this.note('MENU', `Next boot: ${t.label}`), this.load(t);
 			if (t) (this.last = { label: t.label, at: now(), result: 'skipped', reason: `${t.entry?.name ?? t.label}${t.variant ? ' · ' + t.variant.label : ''} ${t.problem}` }), this.note('MENU', `Next boot skipped: ${t.label} ${t.problem}`, true);
 			if (!wish && waits) this.note('MENU', 'The menu waits');
-			this.menu(!wish && waits ? 600 : this.server.state.settings.menu_timeout);
+			this.menu(this.install ? 3 : !wish && waits ? 600 : this.server.state.settings.menu_timeout);
 		});
 	}
 	// as endLog in logs.go
@@ -115,8 +118,14 @@ export class Machine {
 	}
 	// what the hardware test, Quick install and hwinfo read
 	readHardware() {
-		const rows = { CPU: ['Demo CPU, 4 cores, 8 threads'], RAM: ['16 GB, 1 of 2 slots used'], 'RAM slots': ['DIMM 1: 16 GB DDR4 3200 MT/s', 'DIMM 2: empty'], Disks: this.disks.map((d) => `${d.name}: ${d.model}`), Graphics: ['Demo graphics'], Network: [`eno1: ${this.mac}`], Mainboard: [this.model], BIOS: ['1.0, 2026-01-15'], 'Secure Boot': ['off'], TPM: ['2.0'] };
+		const rows = { CPU: ['Demo CPU, 4 cores, 8 threads'], RAM: ['16 GB, 1 of 2 slots used'], 'RAM slots': ['DIMM 1: 16 GB DDR4 3200 MT/s', 'DIMM 2: empty'], Disks: this.planDisks().map((d) => `${d.name}: ${gb(d.size)} ${d.model.replace(/ \w+$/, '')}, ${d.serial}`), Graphics: ['Demo graphics'], Network: [`eno1: ${this.mac}`], Mainboard: [this.model], BIOS: ['1.0, 2026-01-15'], 'Secure Boot': ['off'], TPM: ['2.0'] };
+		this.known = Date.now();
 		this.hardware = { at: now(), rows: Object.entries(rows).flatMap(([label, values]) => values.map((value) => ({ label, value }))) };
+	}
+	turnOff() {
+		this.last_seen = now();
+		this.awaits = null;
+		this.see(null);
 	}
 	wakeUp() {
 		this.wake = { at: now(), came: '' };
@@ -128,6 +137,7 @@ export class Machine {
 		const linux = !this.view?.menu;
 		this.awaits = { since: now(), seen: true, here: false, restart: 'network' };
 		if (this.found) this.found = { state: 'reboots', systems: [] };
+		this.install = undefined;
 		this.see(null);
 		if (linux && web) this.note(this.found ? 'MENU' : 'LINUX', 'Rebooted in the web UI');
 		this.boot(4000, web);
@@ -139,27 +149,30 @@ export class Machine {
 		this.do(async (sleep) => {
 			const { entry, variant, label } = t, local = entry?.id === 'local';
 			this.remember();
-			this.install = undefined;
+			const windows = variant?.id.endsWith('/unattended') && entry;
+			if (!local || this.install?.state !== 'finishing') this.install = undefined;
 			this.last = { label: local ? entry.name : label, at: now(), result: '', reason: '' };
 			if (local || (!entry?.downloads && !entry?.iso)) {
 				this.awaits = null;
 				if (entry?.id === 'netinfo') return this.see(new Info(this));
 				if (entry?.id === 'start-system') this.found = { state: 'starting', systems: [] };
 				this.see(null);
+				if (this.install) return await sleep(6000), this.windowsIsThere();
 				if (this.found) await sleep(4000), this.asks(['Fedora Linux 44 (hd0,gpt3)', 'Windows (hd0,gpt1)']);
 				return;
 			}
 			this.last.result = 'loading';
 			const quick = entry.files === 'quick-install'; // or Home Assistant OS
 			if (quick && entry.id !== 'hwinfo') this.install = { state: 'starting', percent: 0, began: Date.now() };
-			if (entry.screen !== 'no') this.awaits = { since: now(), seen: false, here: false };
-			const files = /^debian-/.test(entry.id) ? [['linux', 11.6], ['initrd.gz', 39.8]] : quick ? [['linux', 11.8], ['initrd.img', 21.4], ['kernel-image.udeb', 2.1], ['ext4-modules.udeb', 0.4], ['nic-modules.udeb', 3.3], ['scsi-modules.udeb', 1.2]] : [['vmlinuz', 15.5], ['initrd.img', 78]];
+			if (windows) this.install = { state: 'starting', percent: 0, began: Date.now(), windows };
+			if (entry.screen !== 'no') this.awaits = { since: now(), seen: false, here: false, windows: isWindows(entry) || undefined };
+			const files = isWindows(entry) ? [['wimboot', 0.1], ['BCD', 0.1], ['boot.sdi', 3], ['boot.wim', 486]] : /^debian-/.test(entry.id) ? [['linux', 11.6], ['initrd.gz', 39.8]] : quick ? [['linux', 11.8], ['initrd.img', 21.4], ['kernel-image.udeb', 2.1], ['ext4-modules.udeb', 0.4], ['nic-modules.udeb', 3.3], ['scsi-modules.udeb', 1.2]] : [['vmlinuz', 15.5], ['initrd.img', 78]];
 			const view = new Loading(this);
 			this.see(view);
 			await sleep(700);
 			for (const [name, size] of files) {
 				view.lines.push(`${this.server.state.server.base}/files/${entry.files}/${name}... `);
-				for (let p = 0; p < 100; p += 220 / Math.max(size, 8)) {
+				for (let p = 0; p < 100; p += Math.max(3, 220 / Math.max(size, 8))) {
 					view.percent = Math.floor(p);
 					this.show();
 					await sleep(140);
@@ -181,9 +194,9 @@ export class Machine {
 	runs(entry, variant, test) {
 		const system = startSystem(this, entry, variant?.id.split('/')[1], this.show, test);
 		if (!system) return this.news();
-		this.awaits = { since: now(), seen: true, here: true };
+		this.awaits = system.windows ? { since: now(), seen: true, here: false, windows: true, setup: true } : { since: now(), seen: true, here: true };
 		this.see(system);
-		if (!test) this.note('LINUX', 'Its screen is here');
+		if (!test) this.note('LINUX', `Screen of ${system.windows ? 'Windows Setup' : 'Linux'} connected`);
 	}
 
 	// --- Start a broken system: its GRUB asks which one (startsystem.go) ---
@@ -201,10 +214,16 @@ export class Machine {
 	}
 
 	// --- Quick install ---
-	planDisks() {
-		return this.drives ?? [{ name: 'sda', size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }];
+	// as Linux or Windows names them
+	planDisks(windows) {
+		let sd = 0, nvme = 0;
+		return this.drives.map((d, i) => (windows ? { ...d, name: `Disk ${i}`, model: d.model.replace(/ \w+$/, '') } : { ...d, name: d.model.endsWith(' nvme') ? `nvme${nvme++}n1` : 'sd' + 'abc'[sd++] }));
 	}
+	// one of them as the page for zero touch gets it
+	pickable = () => (this.known ? this.drives : []).map((d) => ({ key: `${d.size}|${d.model}|${d.serial}`, text: `${gb(d.size)} ${d.model.replace(/ \w+$/, '')} ${d.serial}`, has: d.has }));
 	offerInstall() {
+		this.known = Date.now();
+		if (this.install?.windows) return this.offerWindows(this.install.windows);
 		const q = this.server.entry('quick-install'), d = this.server.defaults;
 		const own = this.last.label === 'Home Assistant OS' && { id: 'homeassistant', label: 'Home Assistant OS', whole: true };
 		const systems = own ? [own] : q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
@@ -212,6 +231,14 @@ export class Machine {
 		Object.assign((this.install ??= { began: Date.now() }), { id: password(), state: 'waiting', percent: 0, proposed: `${image.split('-')[0]}-${Math.random().toString(16).slice(2, 6)}` });
 		this.install.offer = { machine: this.model, mac: this.mac, image, address: this.ip + '/24', gateway: '192.0.2.1', dns: '192.0.2.1', systems, disks: this.planDisks(),
 			keymaps: this.server.keymaps, zones: Intl.supportedValuesOf('timeZone'), password: d.saved ? '' : password(), defaults: d };
+		this.asksNow();
+	}
+	offerWindows(entry) {
+		Object.assign(this.install, { id: password(), state: 'waiting', percent: 0 });
+		this.install.offer = { machine: this.model, mac: this.mac, address: '', gateway: '', dns: '', disks: this.planDisks(true), password: password(), ...this.server.windowsOffer(entry) };
+		this.asksNow();
+	}
+	asksNow() {
 		this.show();
 		this.news();
 		const { answers } = this.plan ?? {};
@@ -220,10 +247,12 @@ export class Machine {
 		this.install.state = 'auto';
 		this.do(async (sleep) => {
 			await sleep(10_000); // planSettles
-			if (this.install?.state === 'auto') this.doInstall({ ...answers, password: this.install.offer.password });
+			this.install.planned = true;
+			this.doInstall({ ...answers, password: this.install.offer.password });
 		});
 	}
 	doInstall(answers) {
+		if (this.install.windows) return this.doWindows(answers);
 		const i = this.install, { password: typed, ...rest } = answers;
 		i.answers = rest;
 		if (typed !== i.offer.password) i.offer.password = ''; // what somebody typed is kept nowhere
@@ -240,11 +269,14 @@ export class Machine {
 				}
 			i.took = Math.round((Date.now() - began) / 1000);
 			this.last.result = 'installed';
-			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now(), scripts: rest.scripts?.length ? { state: 'ok', failed: [] } : null };
+			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now(), scripts: rest.scripts?.length ? { state: 'waiting', failed: [] } : null };
+			const { installed } = this;
+			if (installed.scripts) setTimeout(() => ((installed.scripts.state = 'ok'), this.news()), 12_000);
 			for (i.left = home(i) ? 10 : 3; i.left; i.left--) {
 				to('done', 100);
 				await sleep(1000);
 			}
+			this.holds(rest, ['1 512M vfat', '2 499G ext4 root'].map((p) => rest.disk + (/\d$/.test(rest.disk) ? 'p' : '') + p));
 			this.hostname = rest.hostname;
 			this.remember();
 			this.last = { label: this.server.entry('local').name, at: now(), result: '', reason: '' };
@@ -253,7 +285,46 @@ export class Machine {
 			this.note('MENU', 'Menu choice: ' + this.last.label);
 		});
 	}
+	// about 20 seconds: Setup writes, the machine restarts, and the new Windows says that it is there (windowsIsThere)
+	doWindows(answers) {
+		const i = this.install, { password: typed, ...rest } = answers, own = i.offer.defaults.answer_files?.find((f) => rest.image === `file:${f.id}`);
+		i.answers = own ? { ...rest, hostname: own.name, user: '' } : rest;
+		if (own || typed !== i.offer.password) i.offer.password = '';
+		i.own = !!own;
+		this.do(async (sleep) => {
+			const to = (state, percent = 0) => (Object.assign(i, { state, percent }), this.show(), this.news());
+			to('answered');
+			await sleep(1000);
+			to('started');
+			await sleep(1000);
+			for (let p = 0; p <= 100; p += 2) {
+				to('writing', p);
+				await sleep(150);
+			}
+			this.holds(rest, ['105 MB EFI system partition', '17 MB Microsoft reserved partition', '499 GB Basic data partition']);
+			Object.assign(i, { state: 'finishing', percent: 0 });
+			this.awaits = { since: now(), seen: true, here: false, windows: true };
+			this.see(null);
+			this.boot(1500);
+		});
+	}
+	windowsIsThere() {
+		const i = this.install, { hostname, image } = i.answers;
+		if (i.own) return; // that one does not tell
+		i.state = 'done';
+		this.hostname = hostname;
+		this.installed = { system: i.offer.systems.find((s) => s.id === image).label, hostname, at: now(), scripts: null };
+		this.last_seen = now();
+		this.news();
+	}
+	// what is on the disk of an installation now
+	holds({ disk }, has) {
+		const at = this.planDisks(!!this.install.windows).findIndex((d) => d.name === disk);
+		if (at >= 0) this.drives[at] = { ...this.drives[at], has };
+	}
 }
+
+const isWindows = (e) => !!e.tags?.includes('windows');
 
 const page = (rows, x, y, picture) => ({ cols: MENU, rows: Array.from({ length: LINES }, (_, i) => rows[i] ?? ''), x, y, picture });
 

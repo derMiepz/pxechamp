@@ -127,7 +127,7 @@ globalThis.WebSocket = class {
 		const screen = view && view.show(), picture = !!screen?.linux?.graphics;
 		if (picture && !this.picture) this.seen = null; // a new canvas on the page
 		this.picture = picture;
-		if (screen?.linux) (screen.linux.login = this.login()), (screen.linux.files = !this.m.install);
+		if (screen?.linux && !screen.linux.windows) (screen.linux.login = this.login()), (screen.linux.files = !this.m.install);
 		const now = JSON.stringify(screen);
 		if (now !== this.said) this.say((this.said = now));
 		if (!picture || !this.free) return;
