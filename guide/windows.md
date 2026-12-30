@@ -16,6 +16,8 @@ and newer, for 64 bits.
 2. Open the page of the machine, pick the edition and the disk, and click **Install**. The disk is erased.
 3. Wait for the desktop, 20 to 45 minutes. Nobody has to touch the machine.
 
+It works the same with your own ISO.
+
 By installing it you accept the licence terms of Microsoft: Unattended does not show them.
 
 The password goes to the machine unencrypted.

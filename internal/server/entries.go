@@ -373,9 +373,6 @@ const afterScript = "imgfree\nchain --replace --autofree --timeout 10000 ${serve
 // with args appended to the kernel command line. A download without progress for a minute
 // fails, so that a dead connection ends in the menu and not in a client that waits forever.
 func (e *Entry) ipxe(url, args string) (string, error) {
-	if e.iso != nil {
-		url += "/" + e.iso.stamp()
-	}
 	text := strings.TrimSpace(e.Script) + "\n" + afterScript
 	if e.Boot != nil {
 		watch, end, net := " ", "", ""
@@ -557,8 +554,9 @@ func (e *Entry) choices(data string) (list []choice, def int) {
 	return list, def
 }
 
-// ours tells whether e is a Windows of ours: its setup runs with or without somebody at the machine.
-func (e *Entry) ours() bool { return e.Windows && e.iso == nil && !e.plugin }
+// ours tells whether e is a Windows that starts with our files, also from an ISO of the user: its setup runs with or
+// without somebody at the machine.
+func (e *Entry) ours() bool { return e.Windows && !e.plugin }
 
 // files is the ID of the entry whose files e boots: its own, or those it uses.
 func (e *Entry) files() string { return cmp.Or(e.Uses, e.ID) }
