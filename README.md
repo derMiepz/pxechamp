@@ -13,6 +13,7 @@
     <a href="#-install"><img src="https://img.shields.io/badge/rpm-dnf%20repo-51A2DA?logo=fedora" /></a>
     <a href="#-install"><img src="https://img.shields.io/badge/Raspberry%20Pi-ready-A22846?logo=raspberrypi&logoColor=white" /></a>
     <a target="_blank" href="https://github.com/wubbl0rz/pxechamp/blob/master/LICENSE"><img src="https://img.shields.io/github/license/wubbl0rz/pxechamp" /></a>
+    <p>English · <a href="README.de.md">Deutsch</a></p>
 </div>
 
 <p align="center">
