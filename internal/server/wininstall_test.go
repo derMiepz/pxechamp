@@ -185,7 +185,7 @@ func TestWindowsNoTPM(t *testing.T) {
 		t.Error("it is on")
 	}
 	ts.want(t, ts.loggedIn(t), "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`, 204, "")
-	if !strings.Contains(script(true), "\r\nfor %%i in (TPM SecureBoot CPU) do reg add HKLM\\SYSTEM\\Setup\\LabConfig /v Bypass%%iCheck /t REG_DWORD /d 1 /f >nul\r\n") || strings.Contains(script(false), "LabConfig") {
+	if !strings.Contains(script(true), "\r\nfor %%i in (TPM SecureBoot) do reg add HKLM\\SYSTEM\\Setup\\LabConfig /v Bypass%%iCheck /t REG_DWORD /d 1 /f >nul\r\n") || strings.Contains(script(false), "LabConfig") {
 		t.Errorf("pxechamp.cmd: %s", script(true))
 	}
 	if !ts.app.upd.entry("windows-11-pro").isWindows11() || ts.app.upd.entry(server2025).isWindows11() {

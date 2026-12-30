@@ -17,7 +17,7 @@
 	<Card.Header>
 		<Card.Title id="no-tpm">Windows 11 without TPM 2.0</Card.Title>
 		<Card.Description>
-			Windows Setup leaves out its checks for TPM, processor and Secure Boot. Microsoft does not support such a PC, and it may not get all updates.
+			Windows Setup leaves out its checks for TPM and Secure Boot. Microsoft does not support such a PC, and it may not get all updates.
 		</Card.Description>
 		<Card.Action><Switch aria-labelledby="no-tpm" disabled={busy} bind:checked={() => data.settings.windows_no_tpm, set} /></Card.Action>
 	</Card.Header>

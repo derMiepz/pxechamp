@@ -114,8 +114,8 @@ func (n *testnet) noTPM(t *testing.T) {
 	n.api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"windows_no_tpm":true}`)
 }
 
-// TestWindows11OldPC: without the switch, the setup stops on a PC without TPM 2.0 and Secure Boot and with an old CPU. That it
-// installs with it is win11-old-pc of TestWindowsUnattended.
+// TestWindows11OldPC: without the switch, the setup stops on a PC without TPM 2.0 and Secure Boot. The old CPU is fine for it.
+// That it installs with the switch is win11-old-pc of TestWindowsUnattended.
 func TestWindows11OldPC(t *testing.T) {
 	n, logs := newWindows(t, win11)
 	vm, _ := n.windowsSetup(t, logs, win11, true, append(n.sataDisk(t), "-cpu", oldCPU)...)
