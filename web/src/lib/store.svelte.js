@@ -15,7 +15,7 @@ export const data = $state({
 	clients: [], // the machines, from /v1/machines
 	entries: [], // the entries with their state, status and progress
 	isos: [], // the files in DATA/custom/isos: file, id (of the entry), name, size, total, state (loading, failed, copying, checking, ok, problem), text, same
-	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot, keep_logs, automatic_scan, scan_every
+	settings: null, // update_time, menu_timeout, interface, windows_port, secure_boot, keep_logs, automatic_scan, scan_every, zero_touch
 	upgrade: null, // a newer release of PXEChamp: version, url, by, command, busy, error
 	secureBootKey: '', // the fingerprint of our key, '' = Secure Boot is off
 	splash: [], // the splash pictures

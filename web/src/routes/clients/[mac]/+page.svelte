@@ -218,7 +218,7 @@
 				<EditText id="name {c.mac}" label="Name" value={c.name} empty={clientName({ ...c, name: '' })} max={64} save={(name) => put({ name })} class="text-xl leading-snug font-medium md:text-xl" />
 			</Card.Title>
 			<Card.Action class="flex items-center gap-1">
-				<Button variant="outline" size="sm" class="phone:h-11" onclick={() => (installing = true)}>Install</Button>
+				{#if data.settings?.zero_touch}<Button variant="outline" size="sm" class="phone:h-11" onclick={() => (installing = true)}>Install</Button>{/if}
 				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete {name}" title="Delete" onclick={() => (removing = true)}><TrashIcon /></Button>
 			</Card.Action>
 			{#if c.plan}

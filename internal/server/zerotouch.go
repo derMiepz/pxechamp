@@ -2,6 +2,7 @@ package server
 
 import (
 	"cmp"
+	"database/sql"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -23,7 +24,13 @@ import (
 // A plan is for one machine and one start of the installer. It is only in memory: after a restart of PXEChamp, or a
 // restored backup of its database, nothing erases itself.
 
-const planLives = 24 * time.Hour
+// zeroTouch is the setting for all of it, off until somebody turns it on.
+func zeroTouch(db *sql.DB) bool { return settingOr(db, "zero_touch", "false") == "true" }
+
+const (
+	planLives = 24 * time.Hour
+	planOff   = "Zero touch is off in the settings"
+)
 
 // the drivers of some disks need a moment: so long an installer has the same disks before it goes by itself
 var planSettles = 10 * time.Second
@@ -414,6 +421,24 @@ func (app *webApp) takeBackPlan(c *client) bool {
 	return true
 }
 
+// dropPlans takes all plans back, as somebody has turned zero touch off. What erases a disk already goes on.
+func (app *webApp) dropPlans() {
+	cs := app.clients
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	for mac, c := range cs.byMAC {
+		if c.plan == nil && c.taken == nil && c.stopped == "" {
+			continue
+		}
+		if c.plan != nil {
+			c.Next = "" // else its installer comes up and asks
+		}
+		if app.takeBackPlan(c) {
+			cs.changed(mac)
+		}
+	}
+}
+
 const tooLate = "too late, the installation has begun"
 
 // erases: an installation goes on there.
@@ -652,6 +677,10 @@ func (app *webApp) handlePlanOffer(w http.ResponseWriter, r *http.Request) {
 		Disks []planDisk `json:"disks"` // none: not known
 		At    *time.Time `json:"at"`
 	}
+	if !zeroTouch(app.db) {
+		problem(w, http.StatusConflict, planOff)
+		return
+	}
 	d, err := loadInstallDefaults(app.db)
 	systems, err2 := app.planSystems(d)
 	if err := cmp.Or(err, err2); err != nil {
@@ -697,6 +726,10 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 			Looked   *bool    `json:"looked"` // false: it has shown that nobody had looked
 		} `json:"machines"`
 	}
+	if !zeroTouch(app.db) {
+		problem(w, http.StatusConflict, planOff)
+		return
+	}
 	if !readJSON(w, r, &in) {
 		return
 	}
@@ -721,6 +754,10 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 	cs := app.clients
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
+	if !zeroTouch(app.db) { // once more, with mu: dropPlans comes after the setting, so it sees each plan from before
+		problem(w, http.StatusConflict, planOff)
+		return
+	}
 	for _, m := range in.Machines {
 		no := func(field, text string) { errs.add(field+" "+m.MAC, errors.New(text)) }
 		c := cs.find(parseMAC(m.MAC))

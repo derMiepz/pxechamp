@@ -22,6 +22,7 @@ func TestZeroTouch(t *testing.T) {
 func zeroTouch(t *testing.T, uefi, nvme bool) {
 	n := quickInstallNet(t)
 	logs, api := n.quickInstall(t)
+	api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"zero_touch":true}`)
 	api(t, "PUT", "/entries/quick-install", `{"picked":["debian-13"]}`)
 	api(t, "PUT", "/install/defaults", `{"user":"champ","password":"password1","keymap":"de"}`)
 	hw := []string{"-device", "ahci,id=ahci"}
@@ -143,6 +144,7 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 func TestZeroTouchTwo(t *testing.T) {
 	n := quickInstallNet(t)
 	logs, api := n.quickInstall(t)
+	api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"zero_touch":true}`)
 	api(t, "PUT", "/entries/quick-install", `{"picked":["debian-13"]}`)
 	api(t, "PUT", "/install/defaults", `{"user":"champ","password":"password1","keymap":"de"}`)
 	api(t, "PUT", "/entries/hwinfo", `{"enabled":true}`)

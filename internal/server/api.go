@@ -604,6 +604,7 @@ type settings struct {
 	KeepLogs    int    `json:"keep_logs"`         // days, 0 = for ever (logs.go)
 	Machines    bool   `json:"automatic_scan"`    // also while nobody has Add machine open (find.go)
 	ScanEvery   int    `json:"scan_every"`        // seconds
+	ZeroTouch   bool   `json:"zero_touch"`        // machines may be installed with nobody there (zerotouch.go)
 }
 
 func settingOr(db *sql.DB, key, def string) string {
@@ -618,7 +619,7 @@ func loadSettings(db *sql.DB) (settings, error) {
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
 	machines, every := automaticScan(db)
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds())}, errors.Join(err, err2, err3)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), zeroTouch(db)}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
@@ -638,7 +639,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, ZeroTouch: old.ZeroTouch}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -676,11 +677,17 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
 		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs),
-		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery)} {
-		if err := setSetting(app.db, k, v); err != nil {
-			internal(w, err)
-			return
+		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "zero_touch": strconv.FormatBool(s.ZeroTouch)} {
+		if err = setSetting(app.db, k, v); err != nil {
+			break
 		}
+	}
+	if !s.ZeroTouch { // also when something could not be saved
+		app.dropPlans()
+	}
+	if err != nil {
+		internal(w, err)
+		return
 	}
 	if s.KeepLogs != old.KeepLogs {
 		app.clients.mu.Lock()

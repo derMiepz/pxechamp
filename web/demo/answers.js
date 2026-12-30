@@ -41,7 +41,7 @@ class Server {
 		this.versions = versions;
 		Object.assign(state, { free: 61.4e9, total: 124e9, logs: 1.3e6, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
 		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
-		Object.assign(state.settings, { menu_timeout: 30 });
+		Object.assign(state.settings, { menu_timeout: 30, zero_touch: true });
 		state.build.version = '1.4.1';
 		this.newer = { version: '1.4.2', url: 'https://github.com/wubbl0rz/pxechamp/releases', by: 'web', command: '', busy: false, error: '' };
 		for (const e of state.images) {
@@ -485,6 +485,7 @@ const routes = {
 		const web = (body.web_address ?? '').trim();
 		refuse({ web_address: web && !/^(https?:\/\/)?[\w.-]+(:\d+)?\/?$/.test(web) && 'enter an address like https://pxe.example.org' });
 		Object.assign(s.state.settings, body, { web_address: web });
+		if (!s.state.settings.zero_touch) for (const m of s.machines.filter((m) => m.plan)) (m.next = ''), (m.plan = undefined), m.news();
 		const name = body.interface || 'eth0';
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);

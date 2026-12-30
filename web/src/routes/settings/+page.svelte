@@ -95,6 +95,7 @@
 				(form.automatic_scan && form.scan_every !== String(saved.scan_every)) ||
 				form.secure_boot !== saved.secure_boot ||
 				form.linux_screen !== saved.linux_screen ||
+				form.zero_touch !== saved.zero_touch ||
 				form.web_address.trim() !== saved.web_address ||
 				form.interface !== (saved.interface || 'auto'))
 	);
@@ -321,6 +322,9 @@
 {#snippet linuxScreenControl()}
 	<Switch id="linux-screen" bind:checked={form.linux_screen} />
 {/snippet}
+{#snippet zeroTouchControl()}
+	<Switch id="zero-touch" bind:checked={form.zero_touch} />
+{/snippet}
 {#snippet keepLogsControl()}
 	<Select.Root type="single" disabled={savingServer} bind:value={() => String(saved.keep_logs), (v) => saveNow({ keep_logs: Number(v) })}>
 		<Select.Trigger id="keep-logs" class="w-32">{keepTimes.find(([days]) => days === saved.keep_logs)?.[1]}</Select.Trigger>
@@ -384,6 +388,7 @@
 				</div>
 				{@render row('web-address', 'Address of the web UI', 'For the QR codes, when the web UI is behind a proxy.', webAddressControl, webError)}
 				{@render row('linux-screen', 'Screen of Linux and Windows Setup', 'See and control them in the browser.', linuxScreenControl)}
+				{@render row('zero-touch', 'Zero touch', 'Install machines from here with nobody in front of them.', zeroTouchControl)}
 				{@render row(
 					'secure-boot',
 					'Secure Boot',

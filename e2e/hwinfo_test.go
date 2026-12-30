@@ -20,6 +20,7 @@ func TestHardwareInfo(t *testing.T) {
 	n := quickInstallNet(t)
 	logs, api := n.quickInstall(t)
 	api(t, "PUT", "/entries/hwinfo", `{"enabled":true}`)
+	api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"zero_touch":true}`)
 	api(t, "PUT", "/entries/quick-install", `{"picked":[]}`)
 	for i, arch := range []string{"bios", "uefi", "secure"} {
 		t.Run(arch, func(t *testing.T) {

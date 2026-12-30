@@ -111,6 +111,11 @@ func planBody(confirm bool, machines ...[3]string) string {
 	return fmt.Sprintf(`{"confirm":%v,"next":"quick-install","image":"debian-13","user":"champ","timezone":"Europe/Berlin","keymap":"de","machines":[%s]}`, confirm, strings.Join(list, ","))
 }
 
+func (ts *testApp) setZeroTouch(t *testing.T, c *http.Client, on bool) {
+	t.Helper()
+	ts.want(t, c, "PUT", "/api/settings", fmt.Sprintf(`{"update_time":"04:00","menu_timeout":5,"zero_touch":%v}`, on), 204, "")
+}
+
 // newPlanApp has a machine with two known disks, and an installer that waits for nothing.
 func newPlanApp(t *testing.T) (*testApp, *http.Client) {
 	settles := planSettles
@@ -120,6 +125,7 @@ func newPlanApp(t *testing.T) (*testApp, *http.Client) {
 	current := filepath.Join(ts.app.about.Data, "entries/quick-install/current")
 	os.Rename(current, filepath.Join(filepath.Dir(current), "1"))
 	os.Symlink("1", current)
+	ts.setZeroTouch(t, c, true)
 	ts.get(t, "/client/next?platform=efi&mac="+mac1+firmware("PC1"))
 	ts.want(t, http.DefaultClient, "POST", "/client/hardware", "mac "+mac1+"\ncpu x\ndiskid sda|"+disk1+"\ndiskhas sda1 10G ext4 root\ndiskid sdb|"+disk2+"\n", 204, "")
 	return ts, c
@@ -431,6 +437,7 @@ func TestZeroTouchWindows(t *testing.T) {
 	os.WriteFile(filepath.Join(sources, "install.wim"), []byte(fakeWIM(winImage{"</NAME><WINDOWS><LANGUAGES><DEFAULT>it-IT</DEFAULT></LANGUAGES></WINDOWS><NAME>SERVERSTANDARD", "Server", 9, 26100, "Windows Server 2025 Standard"})), 0o644)
 	ts.app.syncShare()
 	c := ts.loggedIn(t)
+	ts.setZeroTouch(t, c, true)
 	next := "/client/next?platform=efi&mac=" + mac1 + firmware("PC1")
 	ts.get(t, next)
 	body := `{"confirm":true,"next":"` + server2025 + `/unattended","image":"SERVERSTANDARD","user":"Administrator","timezone":"Europe/Berlin","keymap":"de","password":"typed","machines":[{"mac":"` + mac1 + `","hostname":"box","disk":"64000000000|Samsung SSD 980 nvme|S649NX0T"}]}`
@@ -481,6 +488,12 @@ func TestPlanTakenBack(t *testing.T) {
 		"deleted": func(ts *testApp, c *http.Client, status int) {
 			ts.want(t, c, "DELETE", "/api/clients/"+mac1, "", status, "")
 		},
+		"turned off": func(ts *testApp, c *http.Client, status int) {
+			ts.setZeroTouch(t, c, false)
+			if status == 409 { // what erases goes on
+				ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"install":{"state":"loading"`)
+			}
+		},
 	} {
 		for _, late := range []bool{false, true} {
 			ts, c := newPlanApp(t)
@@ -511,6 +524,34 @@ func TestPlanTakenBack(t *testing.T) {
 				t.Errorf("%s: %.40q", what, got)
 			}
 		}
+	}
+}
+
+// Off, as it is until somebody turns it on, nothing can be allowed. Turning it off drops what waits.
+func TestZeroTouchOff(t *testing.T) {
+	ts, c := newInstallApp(t)
+	body := planBody(true, [3]string{mac1, "box", disk1})
+	refused := func() {
+		t.Helper()
+		ts.want(t, c, "GET", planPath, "", 409, planOff)
+		ts.want(t, c, "POST", planPath, body, 409, planOff)
+	}
+	refused()
+	ts, c = newPlanApp(t)
+	ts.want(t, c, "POST", planPath, body, 204, "")
+	ts.want(t, c, "PUT", "/api/settings", `{"update_time":"04:00","menu_timeout":9}`, 204, "") // says nothing about it
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"plan":{`)
+	ts.setZeroTouch(t, c, false)
+	refused()
+	if _, s := ts.call(t, c, "GET", "/api/v1/machines", ""); strings.Contains(s, `"plan"`) || strings.Contains(s, `"next":{`) {
+		t.Errorf("it still waits: %s", s)
+	}
+	ts.setZeroTouch(t, c, true) // does not bring it back
+	if ts.boots(t, mac1, "PC1") {
+		t.Error("it goes on to Quick install")
+	}
+	if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); strings.Contains(got, "auto") {
+		t.Errorf("it installs itself: %s", got)
 	}
 }
 

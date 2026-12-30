@@ -123,6 +123,7 @@ func zeroTouchNet(t *testing.T, windows string) (n *testnet, logs *logLines, api
 	logs, api = n.quickInstall(t)
 	logs.wait(t, "the share", 10*time.Second, func(l string) bool { return strings.Contains(l, "listen=10.99.0.2:445") })
 	api(t, "PUT", "/entries/hwinfo", `{"enabled":true}`)
+	api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"zero_touch":true}`)
 	return n, logs, api, id
 }
 

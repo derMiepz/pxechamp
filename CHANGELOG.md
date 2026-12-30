@@ -6,6 +6,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - **Install** on the page of a machine installs it without a question there, with Quick install or Windows Unattended. You answer
   beforehand and see which disk gets erased. It counts for 24 hours and for one start.
+  Turn it on in the settings first: **Zero touch**.
 - **Select** in the list of machines installs several at once, each with a name and a disk of its own. The list shows how far each is.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
 - Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.

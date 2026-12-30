@@ -25,7 +25,9 @@ Did it fail? **Last boot** tells you why.
 
 ## Install without questions
 
-**Install** installs a system without anybody at the machine. Pick the system and the disk, click **Next**, then
+Turn on **Zero touch** in the settings first.
+
+**Install** on the page of a machine installs a system without anybody there. Pick the system and the disk, click **Next**, then
 **Erase and install**. This erases the disk. The machine starts at once or at its next boot, within 24 hours, and only once.
 **Take back** stops it. Is it about to begin? Click **Stop**, or press any key at the machine.
 
