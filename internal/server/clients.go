@@ -62,6 +62,9 @@ type client struct {
 
 	answered time.Time // Added: when it was in the network last, zero = not since the start of PXEChamp (find.go)
 
+	asked  time.Time // when it was asked last whether it is there (wake.go)
+	silent int       // so many times in a row it did not answer that, and nothing else was heard of it
+
 	found *found // what "Start a broken system" shows (startsystem.go)
 	mute  bool   // its GRUB has not asked us since the last start of that
 	alone bool   // nor the time before: this time it shall not try
@@ -212,7 +215,7 @@ func (cs *clients) seen(mac, arch string) *client {
 	if c.Added { // from now on its IP is the one it had in the menu
 		c.Added, c.IP = false, ""
 	}
-	c.LastSeen = now
+	c.LastSeen, c.silent = now, 0
 	if arch != "" {
 		c.Arch = arch
 	}
@@ -280,6 +283,7 @@ func (cs *clients) sawDHCP(req *dhcpv4.DHCPv4, file string) {
 	if c == nil {
 		cs.heard(req)
 	} else {
+		c.silent = 0
 		cs.answers(c, time.Now())
 	}
 }

@@ -78,15 +78,24 @@ func TestReadNeighbours(t *testing.T) {
 		{Header: syscall.NlMsghdr{Type: unix.NLMSG_DONE}, Data: make([]byte, 4)},
 		{Header: syscall.NlMsghdr{Type: unix.RTM_NEWNEIGH}, Data: []byte{2}},
 	}
-	got, waits := readNeighbours(list, 2, now, now.Add(-5*time.Second))
-	if want := []neighbour{{mac: mac1, ip: "192.168.1.9", at: now}, {mac: mac2, ip: "192.168.1.100", at: now.Add(-time.Hour)}}; !slices.Equal(got, want) || waits {
-		t.Errorf("got %v, waits %v, want %v", got, waits, want)
+	got := present(readNeighbours(list, 2, now))
+	if want := []neighbour{{mac: mac1, ip: "192.168.1.9", at: now, state: unix.NUD_REACHABLE}, {mac: mac2, ip: "192.168.1.100", at: now.Add(-time.Hour), state: unix.NUD_STALE}}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	waits := func(m syscall.NetlinkMessage) bool {
+		n := readNeighbours([]syscall.NetlinkMessage{m}, 2, now)
+		return len(n) == 1 && n[0].waits(now.Add(-5*time.Second))
+	}
+	for _, m := range list[:5] {
+		if want := binary.NativeEndian.Uint16(m.Data[8:]) == unix.NUD_INCOMPLETE; waits(m) != want {
+			t.Errorf("% x: waits %v", m.Data, !want)
+		}
 	}
 	for _, state := range []uint16{unix.NUD_DELAY, unix.NUD_PROBE} {
-		if _, waits := readNeighbours(append(list, entry(2, state, "192.168.1.13", "52:54:00:99:00:05", 60)), 2, now, now.Add(-5*time.Second)); !waits {
+		if !waits(entry(2, state, "192.168.1.13", "52:54:00:99:00:05", 60)) {
 			t.Errorf("state %#x: does not wait for the answer", state)
 		}
-		if _, waits := readNeighbours(append(list, entry(2, state, "192.168.1.13", "52:54:00:99:00:05", 3)), 2, now, now.Add(-5*time.Second)); waits {
+		if waits(entry(2, state, "192.168.1.13", "52:54:00:99:00:05", 3)) {
 			t.Errorf("state %#x: waits for one that has answered", state)
 		}
 	}

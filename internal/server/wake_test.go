@@ -95,3 +95,119 @@ func TestWake(t *testing.T) {
 	ts.typedLinux(t, mac1, "nas")
 	ts.want(t, c, "POST", path+"/wake", "", 409, "is on")
 }
+
+// Turn on comes when a machine does not answer twice in a row, while somebody looks at its page.
+func TestAsk(t *testing.T) {
+	ts := newTestApp(t)
+	c, cs, path := ts.loggedIn(t), ts.app.clients, "/api/clients/"+mac1+"/ask"
+	var asked []string
+	got, fits, fails := "", true, error(nil)
+	ts.app.ask = func(ifname, addr string) (string, bool, error) {
+		asked = append(asked, ifname+" "+addr)
+		return got, fits, fails
+	}
+	change := func(f func(c *client)) {
+		cs.mu.Lock()
+		defer cs.mu.Unlock()
+		f(cs.byMAC[mac1])
+	}
+	ask := func(times int) {
+		t.Helper()
+		for range times {
+			change(func(c *client) { c.asked = time.Time{} })
+			ts.want(t, c, "POST", path, "", 204, "")
+		}
+	}
+	off := func(what string, want bool) {
+		t.Helper()
+		if _, body := ts.call(t, c, "GET", "/api/v1/machines", ""); strings.Contains(body, `"off":true`) != want {
+			t.Errorf("%s: off is not %v: %s", what, want, body)
+		}
+	}
+	ts.want(t, http.DefaultClient, "POST", path, "", 401, "")
+	ts.want(t, c, "POST", path, "", 404, "no machine")
+	ts.next(t, mac1, "efi")
+	change(func(c *client) { c.IP, c.addr = "10.0.0.9", "" })
+	ask(3) // a dev server sends nothing
+	ts.app.about.PXE = true
+	change(func(c *client) { c.IP = "" })
+	ask(3)
+	if off("nobody was asked", false); asked != nil {
+		t.Fatalf("asked %q", asked)
+	}
+
+	change(func(c *client) { c.IP, c.addr = "10.0.0.9", "10.0.0.10" }) // the one it uses now
+	ask(1)
+	ts.want(t, c, "POST", path, "", 204, "") // another tab, right after it
+	if off("silent once", false); !slices.Equal(asked, []string{"eth0 10.0.0.10"}) {
+		t.Errorf("asked %q", asked)
+	}
+	events := ts.listen(t, c)
+	ask(1)
+	off("silent twice", true)
+	waitEvent(t, events, "machine", mac1)
+	got = mac1
+	ask(1)
+	off("it answers", false)
+	got = mac2
+	ask(2)
+	off("another machine has its address", true)
+	change(func(c *client) { c.MACs = []string{mac2} })
+	ask(1)
+	off("its other network card", false)
+
+	got = ""
+	fits = false
+	ask(3)
+	off("its address is in another network", false)
+	fits, fails = true, errors.New("network is down")
+	change(func(c *client) { c.asked = time.Time{} })
+	ts.want(t, c, "POST", path, "", 502, "network is down")
+	fails = nil
+	ask(1)
+	hw, _ := net.ParseMAC(mac1)
+	req, _ := dhcpv4.NewDiscovery(hw)
+	cs.sawDHCP(req, "")
+	ask(1)
+	off("it asked for an address in between", false)
+
+	// not while nobody can answer yet
+	ago := time.Now().Add(-time.Minute)
+	linux := &pass{HostKey: "x"}
+	for _, s := range []struct {
+		what string
+		set  func(c *client)
+		off  bool
+	}{
+		{"it was turned on", func(c *client) { c.woken = ago }, false},
+		{"it starts something", func(c *client) { c.since = ago }, false},
+		{"a Linux whose screen has not come yet", func(c *client) { c.since, c.pass = ago, &pass{} }, false},
+		{"its Linux has gone", func(c *client) { c.since, c.pass = ago, linux }, true},
+		{"its Linux was rebooted", func(c *client) { c.since, c.pass, c.restart = ago, linux, "order" }, false},
+		{"it was installed", func(c *client) { c.since, c.pass, c.LastResult = ago, linux, "installed" }, false},
+		{"Windows Setup has gone", func(c *client) { c.since, c.pass = ago, &pass{HostKey: "x", Windows: true} }, false},
+		{"it is being installed", func(c *client) { c.installer = ago }, false},
+	} {
+		change(func(c *client) {
+			c.woken, c.since, c.installer, c.pass, c.restart, c.LastResult = time.Time{}, time.Time{}, time.Time{}, nil, "", ""
+			s.set(c)
+		})
+		ask(2)
+		off(s.what, s.off)
+	}
+
+	// an answer is no proof that it is on
+	got = mac1
+	change(func(c *client) { c.installer, c.LastSeen = time.Time{}, time.Now().Add(-2*quiet).Unix() })
+	ask(2)
+	off("a network card in standby", true)
+	change(func(c *client) { c.Added, c.answered = true, time.Now().Add(-2*quiet) })
+	ask(2)
+	off("the same of one that was added", true)
+	change(func(c *client) { c.answered = time.Now() })
+	ask(1)
+	off("added, answered just now", false)
+	got = ""
+	ask(2)
+	off("added, gone", true)
+}

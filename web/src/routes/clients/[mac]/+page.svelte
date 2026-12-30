@@ -35,6 +35,16 @@
 		return () => clearInterval(tick);
 	});
 
+	// is it still there? Only the server can ask, and only while somebody looks
+	const key = $derived(c?.mac);
+	$effect(() => {
+		if (!key) return;
+		const ask = () => document.hidden || api.post(`/clients/${key}/ask`).catch(() => {});
+		ask();
+		const timer = setInterval(ask, 10_000);
+		return () => clearInterval(timer);
+	});
+
 	// every client event reloads the clients: c is a new object then, and the log comes along
 	let log = $state([]);
 	let details = $state({ boots: [], installed: null, hwtests: [] });

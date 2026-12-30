@@ -63,6 +63,7 @@ var notPublic = map[string]string{
 	"GET /api/clients/find":                  "tells what else is in the network",
 	"POST /api/clients/find":                 "tells what else is in the network",
 	"DELETE /api/clients/{mac}":              "deletes the name and the history of a machine",
+	"POST /api/clients/{mac}/ask":            "the page of a machine asks whether it is there",
 	"GET /api/clients/{mac}/screen":          "whoever sees the screen sees passwords",
 	"GET /api/clients/{mac}/messages":        "belongs to the screen",
 	"POST /api/clients/{mac}/keys":           "keys are full control of the machine",

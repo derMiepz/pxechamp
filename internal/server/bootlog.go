@@ -43,7 +43,7 @@ func (cs *clients) note(c *client, source, text string, bad bool) *logLine {
 	if r := []rune(text); len(r) > 200 {
 		text = string(r[:200]) + "…"
 	}
-	c.logged, c.unsaved = time.Now(), true
+	c.logged, c.unsaved, c.silent = time.Now(), true, 0
 	cs.tell(c.MAC)
 	if n := len(c.log); n > 0 && c.log[n-1].Source == source && c.log[n-1].Text == text {
 		return c.log[n-1]
