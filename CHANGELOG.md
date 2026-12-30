@@ -9,7 +9,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
 - Images, Windows: the editor for your own answer file has colours, and Ctrl+S saves. Links lead to unattend.tools
   and schneegans.de, which make such files.
-- The editors open with their colours at once.
+- The editors open with their colours at once, also on a slow line.
 - The licence terms of Microsoft are asked for once, when you add a Windows.
 
 ## 0.1.0-beta.2 - 2026-12-29
