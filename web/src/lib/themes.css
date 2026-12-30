@@ -740,6 +740,16 @@
 	--chart-4: #ff8080;
 	--chart-5: #c6a2ec;
 }
+/* room for the cat (cats/), which comes later: the page does not jump then */
+:root[data-theme='cats'] {
+	--cat-u: 0.25px;
+	& main > header {
+		margin-bottom: calc(484 * var(--cat-u) - 1.5rem);
+	}
+	@media (width < 40rem) {
+		--cat-u: 0.18px;
+	}
+}
 
 /* --- Windows 98: gray windows with edges on a teal desktop / the same at night. The edges and title bars are in win98/ --- */
 :root[data-theme='win98'] {

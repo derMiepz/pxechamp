@@ -12,109 +12,76 @@
 	font-display: swap;
 }
 
+/* A picture has six layers of 800 x 600 points, --u is the size of a point: tail, iris, pupils, the rest of the cat with
+   holes for the eyes, closed eyes, and the cat curled up. Its belly is at 484, what hangs over the card is below that.
+   --cat-u and the room for it are in themes.css */
 .cat {
-	--fur: #e8893a;
-	--stripe: #b9591a;
-	--belly: #fff1dc;
-	--eye: #9cc95a;
-	--line: #4a2a18;
+	--u: var(--cat-u);
 	position: relative;
-	display: flex;
-	align-items: start;
-	gap: 0.25rem;
-	margin: -0.75rem 0 -0.5rem 1.25rem;
+	z-index: 1;
+	width: calc(800 * var(--u));
+	height: calc(484 * var(--u));
+	margin: 0 0 -1.5rem 8rem;
 	pointer-events: none;
+	transform-origin: bottom;
 }
-.dark .cat {
-	--fur: #474358;
-	--stripe: #35324a;
-	--belly: #6a657f;
-	--eye: #c6f06a;
-	--line: #14121c;
+header + .cat {
+	margin-top: calc(-484 * var(--cat-u));
+	margin-left: 30%;
 }
-/* it lies on a card: the gap of the layout is 1.5rem */
-.cat:has(+ [data-slot='card']) {
-	margin-bottom: -1.5rem;
+/* not on a card: smaller, on a cushion */
+.cat:not(:has(+ [data-slot='card'])) {
+	--u: calc(var(--cat-u) - 1.5rem / 484);
+	margin-bottom: 0;
+	&::before {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: 2%;
+		width: 88%;
+		height: 1.125rem;
+		border-radius: 0.75rem;
+		background: var(--accent);
+		box-shadow: inset 0 0 0 1px var(--border);
+	}
 }
-/* elsewhere on a cushion */
-.cat:not(:has(+ [data-slot='card']))::before {
-	content: '';
+.cat i {
 	position: absolute;
-	bottom: -0.5rem;
-	left: 0.5rem;
-	width: 9.5rem;
-	height: 1.125rem;
-	border-radius: 0.75rem;
-	background: var(--accent);
-	box-shadow: inset 0 0 0 1px var(--border);
-}
-.cat svg {
-	position: relative;
-	flex: none;
-	overflow: visible;
-	pointer-events: auto;
-}
-.cat .fur {
-	fill: var(--fur);
-}
-.cat .ears {
-	stroke: var(--fur);
-	stroke-width: 4;
-	stroke-linejoin: round;
-}
-.cat .paw {
-	stroke: var(--stripe);
-}
-.cat .belly {
-	fill: var(--belly);
-}
-.cat .pink {
-	fill: #f7b3a8;
-}
-.cat .nose {
-	fill: #e0766c;
-}
-.cat .eye {
-	fill: var(--eye);
-}
-.cat .pupil {
-	fill: #1c120c;
-}
-.cat :is(.stripes, .lines, .tail) {
-	fill: none;
-	stroke: var(--stripe);
-	stroke-width: 5;
-	stroke-linecap: round;
-}
-.cat .lines {
-	stroke: var(--line);
-	stroke-width: 2;
-}
-.cat .thin {
-	stroke-width: 1;
+	inset: 0 auto auto 0;
+	width: 100%;
+	height: calc(600 * var(--u));
+	background: var(--cat) 0 calc(var(--i) * -600 * var(--u)) / 100% auto no-repeat;
 }
 .cat .tail {
-	stroke: var(--fur);
-	stroke-width: 11;
-	transform-origin: 138px 78px;
+	transform-origin: calc(var(--tail-x) * var(--u)) calc(var(--tail-y) * var(--u));
+}
+.cat .pupils {
+	transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u)));
+}
+.cat:not(.petted) .lids,
+.cat:not(.asleep) .curled,
+.cat.asleep i:not(.curled) {
+	opacity: 0;
+}
+/* what one can click, nothing of the card */
+.cat b {
+	position: absolute;
+	inset: 0 12% 0 3%;
+	pointer-events: auto;
+	user-select: none;
 }
 .cat span {
-	margin-top: 0.5rem;
+	position: absolute;
+	left: 101%;
 	color: var(--muted-foreground);
 	font-family: 'Fredoka', var(--font-sans);
 	font-size: 0.875rem;
 	font-weight: 600;
+	white-space: nowrap;
 }
 @media (width < 40rem) {
-	.cat {
+	main .cat {
 		margin-left: 0.5rem;
-	}
-	.cat:not(:has(+ [data-slot='card']))::before {
-		width: 7.25rem;
-	}
-	.cat svg {
-		width: 129px;
-		height: 66px;
 	}
 }
 
@@ -139,9 +106,9 @@
 	}
 	/* in place of the icon of an empty list */
 	& [data-slot='empty-icon'] {
-		width: 120px;
-		height: 72px;
-		background: url(./curled.svg) center no-repeat;
+		width: 160px;
+		height: 100px;
+		background: var(--cat) 0 -600px / 100% auto no-repeat; /* curled up */
 		& svg {
 			display: none;
 		}
@@ -149,38 +116,40 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+	.cat {
+		animation: cat-breath 3.2s ease-in-out infinite alternate;
+	}
 	.cat .tail {
-		animation: cat-tail 3.5s ease-in-out infinite alternate;
+		animation: cat-tail 1.9s ease-in-out infinite alternate;
 	}
-	.cat .eyes {
-		transform-origin: 47px 46px;
-		animation: cat-blink 5s infinite;
+	.cat.petted .tail {
+		animation-duration: 4s;
 	}
-	.cat.closed .tail {
-		animation-duration: 7s;
+	.cat:not(.petted, .asleep) .lids {
+		animation: cat-blink 5.5s infinite;
 	}
-	.cat span {
-		animation: cat-breath 2s ease-in-out infinite alternate;
+	.cat .pupils {
+		transition: transform 0.12s ease-out;
+	}
+}
+@keyframes cat-breath {
+	to {
+		transform: scaleY(1.012);
 	}
 }
 @keyframes cat-tail {
 	from {
-		transform: rotate(-7deg);
+		transform: rotate(-8deg);
 	}
 	to {
 		transform: rotate(9deg);
 	}
 }
 @keyframes cat-blink {
-	0%, 94%, 100% {
-		transform: scaleY(1);
+	0%, 96%, 99.2%, 100% {
+		opacity: 0;
 	}
-	97% {
-		transform: scaleY(0.08);
-	}
-}
-@keyframes cat-breath {
-	to {
-		opacity: 0.4;
+	96.6%, 98.6% {
+		opacity: 1;
 	}
 }
