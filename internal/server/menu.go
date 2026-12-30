@@ -171,6 +171,9 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 			}
 		}
 		url := base + "/files/" + e.ID
+		if e.iso != nil {
+			url += "/" + e.iso.stamp()
+		}
 		if b, err := os.ReadFile(filepath.Join(data, "entries", e.files(), "current", cmdlineFile)); err == nil {
 			st.Args = strings.TrimSpace(string(b) + " " + st.Args)
 		}

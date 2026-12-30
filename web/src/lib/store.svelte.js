@@ -21,7 +21,8 @@ export const data = $state({
 	splash: [], // the splash pictures
 	themes: [], // the CSS files in DATA/custom/themes: name, version
 	plugins: [], // the images of your own that have a fault: id, problem
-	loaded: false
+	loaded: false,
+	adding: null // the image whose dialog asks for its language, before it is added
 });
 
 export const needsSetup = () => !!data.auth?.setup;
@@ -203,8 +204,9 @@ function listen() {
 	});
 }
 
-// puts an image into the boot menu; at once here, the reload brings the rest
-export function addImage(e) {
+// puts an image into the boot menu; at once here, the reload brings the rest. One with a choice asks first (AddWindows.svelte)
+export function addImage(e, answers) {
+	if (!answers && e.languages) return void (data.adding = e);
 	Object.assign(e, { enabled: true, status: e.downloads ? 'queued' : 'ok' });
-	run(() => api.put(`/entries/${e.id}`, { enabled: true }), `${e.name} added`);
+	run(() => api.put(`/entries/${e.id}`, { enabled: true, ...answers }), `${e.name} added`);
 }

@@ -436,6 +436,8 @@ components:
         download_size: {type: integer, description: "Bytes, about, of a big download", example: 0}
         note: {type: string, example: ""}
         login: {type: string, description: User and password of the image, example: ""}
+        languages: {type: array, description: "Those of a Windows, to pick one of", items: {type: string}, example: []}
+        language: {type: string, description: The picked one, example: ""}
         problem: {type: string, description: Why it is not in the menu, example: ""}
         warning: {type: string, example: ""}
         secure_boot: {type: boolean, description: It starts with Secure Boot on, example: true}

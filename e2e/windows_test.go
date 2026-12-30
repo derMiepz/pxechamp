@@ -473,10 +473,8 @@ func (n *testnet) windowsSetup(t *testing.T, logs *logLines, version string, uef
 	} else {
 		items := menuItems(get(t, "/boot.ipxe"), "pcbios")
 		n.sendkeys(t, vm, append(slices.Repeat([]string{"down"}, slices.Index(items, id)-slices.Index(items, "local")), "ret")...)
-		if !strings.HasPrefix(id, "iso-") { // Setup is marked in the submenu
-			time.Sleep(time.Second)
-			n.sendkeys(t, vm, "ret")
-		}
+		time.Sleep(time.Second)
+		n.sendkeys(t, vm, "ret") // Setup is marked in the submenu
 	}
 	logs.wait(t, "boot.wim", 300*time.Second, func(l string) bool { // that of an ISO has another folder in between
 		return field(l, "ip") == ip && strings.HasPrefix(field(l, "path"), "/files/"+id+"/") && strings.HasSuffix(l, "/sources/boot.wim status=200 bytes="+field(l, "bytes"))

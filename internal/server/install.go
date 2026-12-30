@@ -798,7 +798,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
 	case state == "password" && i.secret != "":
-		io.WriteString(w, passwordScript(i.offer.Windows.url, token, s.User, i.secret))
+		io.WriteString(w, passwordScript(i.offer.Windows.url, token, i.secret))
 		return
 	case (slices.Contains([]string{"started", "loading", "writing", "finishing"}, s.State) || i.offer.Windows != nil && s.State == "failed") && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))

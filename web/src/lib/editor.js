@@ -1,22 +1,23 @@
-// CodeMirror with what the post-install scripts need. Large, so only CodeEditor.svelte loads it, when it shows.
+// CodeMirror with what the post-install scripts and the answer files need. Large, so only CodeEditor.svelte loads it, when it shows.
 import { Compartment, EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
 import { shell } from '@codemirror/legacy-modes/mode/shell';
+import { xml } from '@codemirror/legacy-modes/mode/xml';
 import { yaml } from '@codemirror/legacy-modes/mode/yaml';
 import { tags as t } from '@lezer/highlight';
 import { YAML11_SCHEMA, load } from 'js-yaml';
 
-const languages = { shell: StreamLanguage.define(shell), yaml: StreamLanguage.define(yaml), plain: [] };
+const languages = { shell: StreamLanguage.define(shell), yaml: StreamLanguage.define(yaml), xml: StreamLanguage.define(xml), plain: [] };
 
 // the colors are in layout.css
 const colors = HighlightStyle.define([
 	{ tag: [t.comment, t.meta], color: 'var(--code-comment)' },
 	{ tag: [t.string, t.special(t.string), t.quote], color: 'var(--code-string)' },
 	{ tag: t.keyword, color: 'var(--code-keyword)' },
-	{ tag: [t.atom, t.standard(t.variableName)], color: 'var(--code-name)' },
-	{ tag: [t.number, t.variableName, t.definition(t.variableName)], color: 'var(--code-value)' }
+	{ tag: [t.atom, t.standard(t.variableName), t.tagName], color: 'var(--code-name)' },
+	{ tag: [t.number, t.attributeName, t.variableName, t.definition(t.variableName)], color: 'var(--code-value)' }
 ]);
 
 const theme = EditorView.theme({
