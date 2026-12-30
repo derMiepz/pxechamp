@@ -71,7 +71,7 @@
 			<ImageTable {groups} {now} />
 			<p class="text-muted-foreground mt-4 text-xs">
 				Image plugins: <code class="font-mono break-all">{data.about.server.data}/custom/image-plugins/</code><br />
-				ISOs, instead of an upload: <code class="font-mono break-all">{data.about.server.data}/custom/isos/</code>
+				ISOs: drop them on this page, <button type="button" class="phone:py-2 cursor-pointer underline underline-offset-4" onclick={() => (adding = true)}>upload</button> them, or copy them to <code class="font-mono break-all">{data.about.server.data}/custom/isos/</code>
 			</p>
 			<BuiltIn />
 		</Card.Content>

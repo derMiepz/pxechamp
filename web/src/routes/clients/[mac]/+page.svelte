@@ -1,10 +1,11 @@
 <script>
 	// One client: the machine, how its last boot went in plain words, and its next boot.
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
-	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate } from '#lib/format.js';
+	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate, scriptsText } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
@@ -19,6 +20,7 @@
 	import { testResult } from '#lib/HardwareTest.svelte';
 	import LogLines from '#lib/LogLines.svelte';
 	import MachineCard from '#lib/MachineCard.svelte';
+	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
@@ -36,7 +38,7 @@
 	});
 
 	// every client event reloads the clients: c is a new object then, and the log comes along
-	let log = $state([]);
+	let log = $state(null);
 	let details = $state({ boots: [], installed: null, hwtests: [] });
 	$effect(() => {
 		if (!c) return;
@@ -53,22 +55,46 @@
 	const newTest = $derived(!!c?.hwtest && Date.now() - Date.parse(c.hwtest.at) < 86400_000);
 	const testDay = $derived(newTest && new Date(c.hwtest.at).getDate() === new Date().getDate() ? 'today' : 'yesterday');
 	const failed = $derived(['broken', 'skipped'].includes(c?.last?.result));
-	const error = $derived(failed && log.findLast((l) => l.source === 'iPXE' && l.bad)?.text);
+	const error = $derived(failed && log?.findLast((l) => l.source === 'iPXE' && l.bad)?.text);
 
 	const FEW = 8;
 	let allBoots = $state(false);
-	// how the post-install scripts of Quick install went (scriptsJSON in report.go)
-	const scriptsState = $derived.by(() => {
-		const s = details.installed?.scripts;
-		return s && { waiting: 'Not finished yet', ok: 'All ran', failed: `Failed: ${s.failed.join(', ')}`, restarted: 'The machine restarted while they ran', silent: 'No report came' }[s.state];
-	});
+	let scriptsOpen = $state(false); // their output, in the history
 	const scriptsFailed = $derived(details.installed?.scripts?.state === 'failed' && Date.now() - Date.parse(details.installed.at) < 86400_000);
 
 	// open by itself when something went wrong, until somebody opens or closes it
 	let logOpen = $state(null);
 	const boot = $derived(c?.last?.at);
 	let logOf = $derived((boot, 'pxechamp')); // another boot has other messages
-	const showLog = $derived(logOpen ?? (failed || (!!c && !c.last && !c.ip)));
+
+	// the post-install scripts belong to the last boot while that is the installation. When the firmware starts the network first,
+	// the new system starts from here: for a day, as the server does not list the same start twice
+	const scriptsHere = $derived.by(() => {
+		const i = details.installed;
+		if (!i?.scripts || !c?.last) return false;
+		const since = (b) => Date.parse(b.at) - Date.parse(i.at);
+		return since(c.last) <= 0 || (since(c.last) < 86400_000 && c.last.label === data.entries.find((e) => e.id === 'local')?.name && !details.boots.some((b) => b.result !== 'scripts' && since(b) > 0));
+	});
+	let scriptsPicked = $state(false);
+	// what the system has said stays readable when its machine goes
+	const logs = $derived([
+		{ id: 'pxechamp', label: 'PXEChamp', there: !!log?.length, none: 'Nothing about the last boot' },
+		{ id: 'system', label: 'System', there: !!c?.awaits?.here || (logOf === 'system' && !scriptsPicked), none: 'Only while a Linux from PXEChamp runs' },
+		{ id: 'scripts', label: 'Scripts', there: scriptsHere, none: details.installed?.scripts ? 'Those of the last installation are in the history' : 'No scripts ran in the last installation' }
+	]);
+	const logShown = $derived((logs.find((l) => l.there && l.id === (scriptsPicked ? 'scripts' : logOf)) ?? logs.find((l) => l.there))?.id ?? '');
+	const showLog = $derived(logOpen ?? (!!logShown && (failed || (!!c && !c.last && !c.ip))));
+	function pickLog(v) {
+		scriptsPicked = v === 'scripts';
+		if (!scriptsPicked) logOf = v;
+	}
+	async function showScripts(ev) {
+		ev?.preventDefault();
+		if (scriptsHere) scriptsPicked = logOpen = true;
+		else scriptsOpen = true;
+		await tick();
+		document.getElementById(scriptsHere ? 'log' : 'history')?.scrollIntoView({ behavior: 'smooth' });
+	}
 
 	// a start that was asked for on this page may scroll it
 	let acted = 0;
@@ -91,6 +117,7 @@
 	// how the last boot went: [result, what that means, color]
 	const outcome = $derived.by(() => {
 		if (!c) return [];
+		if (c.added) return ['Not booted yet', `Turn on network boot in its BIOS setup and put the network first in the boot order. Then wake it up or restart it.`];
 		if (!c.last && c.ip) return ['Menu shown'];
 		if (!c.last)
 			return [
@@ -155,20 +182,24 @@
 				{#if image?.login}{@render row('Login', image.login)}{/if}
 				{#if image?.note}{@render row('Note', image.note[0].toUpperCase() + image.note.slice(1))}{/if}
 			</dl>
-			{#if log.length}
-				<Fold title="Log" description={count(log.length, 'line')} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
+			<div id="log" class="scroll-mt-4">
+				<!-- not known yet: only its room -->
+				<Fold title="Log" description={!log ? '\u00a0' : logShown ? count(log.length, 'line') : 'No logs'} open={showLog} onchange={(open) => (logOpen = open)} class="border-t" triggerClass="py-2.5" titleClass="text-sm">
 					<!-- a click on the selected one would clear it -->
-					<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="pt-1 pb-3" bind:value={() => logOf, (v) => v && (logOf = v)}>
-						<ToggleGroup.Item value="pxechamp" class="phone:h-11 px-3 text-xs">PXEChamp</ToggleGroup.Item>
-						<ToggleGroup.Item value="system" class="phone:h-11 px-3 text-xs" disabled={!c.awaits?.here && logOf !== 'system'}>System</ToggleGroup.Item>
+					<ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="Log of" class="cursor-default pt-1 pb-3" bind:value={() => logShown, (v) => v && pickLog(v)}>
+						{#each logs as { id, label, there, none } (id)}
+							<ToggleGroup.Item value={id} class="phone:h-11 px-3 text-xs disabled:pointer-events-auto disabled:hover:bg-transparent" disabled={!there} title={there ? undefined : none}>{label}</ToggleGroup.Item>
+						{/each}
 					</ToggleGroup.Root>
-					{#if logOf === 'system'}
+					{#if logShown === 'scripts'}
+						<div class="text-sm"><ScriptsResult mac={c.mac} {details} always /></div>
+					{:else if logShown === 'system'}
 						<SystemLog url="/api/clients/{c.mac}/messages" {name} here={!!c.awaits?.here} />
-					{:else}
+					{:else if logShown}
 						<LogLines lines={log} />
 					{/if}
 				</Fold>
-			{/if}
+			</div>
 		</Card.Content>
 	</Card.Root>
 {/snippet}
@@ -189,7 +220,7 @@
 			</Card.Action>
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
-			{#if scriptsFailed}<Card.Description><a href="#history" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsState}</a></Card.Description>{/if}
+			{#if scriptsFailed}<Card.Description><a href={scriptsHere ? '#log' : '#history'} onclick={showScripts} class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsText(details.installed.scripts)}</a></Card.Description>{/if}
 			{#if newTest}
 				{@const [result, color] = testResult(c.hwtest)}
 				<Card.Description><a href="#hardware-tests" class="{color} phone:py-2 inline-block break-words underline underline-offset-4">Hardware test: {result}{result.startsWith('Running') ? '' : ` · ${testDay} ${formatTime(new Date(c.hwtest.at))}`}</a></Card.Description>
@@ -210,12 +241,12 @@
 				{@render row('MAC', `${c.mac} · ${c.maker || 'Unknown'}`)}
 				{#if c.macs.length}{@render row('Other MACs', c.macs.join(', '))}{/if}
 				{@render row('Firmware', archs[c.arch] ?? 'Unknown')}
-				{@render row('Last seen', `${dateTime(c.last_seen)} · ${ago(c.last_seen)}`)}
+				{@render row(c.added ? 'Added' : 'Last seen', `${dateTime(c.last_seen)} · ${ago(c.last_seen)}`)}
 			</dl>
 		</Card.Content>
 	</Card.Root>
 
-	{#key c.mac}<MachineCard {c} {follow} onpress={act} />{/key}
+	{#key c.mac}<MachineCard {c} {details} onscripts={showScripts} {follow} onpress={act} />{/key}
 
 	{@render lastBoot()}
 
@@ -230,7 +261,12 @@
 					{#if details.installed}
 						{@const i = details.installed}
 						<dl>{@render row(i.system === 'Home Assistant OS' ? 'Installed' : i.system.startsWith('Windows') ? 'Unattended' : 'Quick install', `${i.system} · ${i.hostname}`, dateTime(i.at))}
-							{#if i.scripts}{@render row('Post-install scripts', scriptsState, '', i.scripts.state === 'failed' ? 'text-destructive' : '')}{/if}</dl>
+							{#if i.scripts}
+								<div class="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[9rem_1fr]">
+									<dt class="text-muted-foreground">Post-install scripts</dt>
+									<dd class="min-w-0 break-words"><ScriptsResult mac={c.mac} {details} bind:open={scriptsOpen} /></dd>
+								</div>
+							{/if}</dl>
 					{/if}
 					{#each allBoots ? details.boots : details.boots.slice(0, FEW) as b (c.mac + (b.log ?? b.at))}
 						<BootRow mac={c.mac} boot={b} />

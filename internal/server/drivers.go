@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -24,7 +25,7 @@ import (
 type driverPack struct {
 	Name    string       `json:"name"`    // the folder or the archive, "" = files that are in no folder
 	Size    int64        `json:"size"`    // of all files
-	Loads   int64        `json:"loads"`   // what of it every machine loads before the setup
+	Loads   int64        `json:"loads"`   // what of it a machine loads before the setup, with the Windows that takes the most
 	Own     bool         `json:"own"`     // PXEChamp downloads it
 	Archive bool         `json:"archive"` // not unpacked yet
 	Found   int          `json:"found"`   // drivers in the archive
@@ -121,7 +122,48 @@ func (app *webApp) driverPacks() ([]driverPack, error) {
 		}
 		packs = append(packs, pack)
 	}
+	app.setLoads(packs)
 	return packs, nil
+}
+
+func (app *webApp) setLoads(packs []driverPack) {
+	builds := map[int]bool{}
+	for _, e := range app.upd.list() {
+		if e.Windows && (e.iso != nil || installed(app.about.Data, e.ID) != "") {
+			builds[app.windowsBuild(e)] = true
+		}
+	}
+	if len(builds) == 0 {
+		builds[0] = true // there is none yet: the newest
+	}
+	var most int64
+	var loads map[string]int64
+	for _, build := range slices.Sorted(maps.Keys(builds)) {
+		var sum int64
+		by := map[string]int64{} // by the folder of the pack
+		dirs, files := loadedDrivers(app.about.Data, build)
+		for _, dir := range dirs {
+			rel, _ := filepath.Rel(app.driversDir(), dir)
+			parts := strings.Split(filepath.ToSlash(rel), "/")
+			pack := parts[0]
+			if pack == filepath.Base(catalogDir(app.about.Data)) && len(parts) > 1 {
+				pack = "microsoft/" + parts[1]
+			}
+			for _, f := range files[dir] {
+				if st, err := os.Stat(filepath.Join(dir, f)); err == nil {
+					by[pack] += st.Size()
+					sum += st.Size()
+				}
+			}
+		}
+		if loads == nil || sum > most {
+			most, loads = sum, by
+		}
+	}
+	for i := range packs {
+		p := &packs[i]
+		p.Loads = loads[map[bool]string{true: "microsoft/"}[p.Own]+cmp.Or(p.Name, ".")]
+	}
 }
 
 func isINF(name string) bool { return strings.EqualFold(filepath.Ext(name), ".inf") }
@@ -143,18 +185,11 @@ func readPack(dir string) driverPack {
 		return nil
 	})
 	slices.SortStableFunc(pack.Drivers, func(a, b driverJSON) int { return cmp.Compare(min(len(a.Problem), 1), min(len(b.Problem), 1)) })
-	for _, d := range driverFolders(dir) {
-		for _, f := range driverFiles(d) {
-			if st, err := os.Stat(filepath.Join(d, f)); err == nil {
-				pack.Loads += st.Size()
-			}
-		}
-	}
 	return pack
 }
 
 func readDriver(dir, file string, files map[string]bool) driverJSON {
-	i := readINF(filepath.Join(dir, file))
+	i := readINF(filepath.Dir(dir), filepath.Join(filepath.Base(dir), file)) // the folder itself can name a Windows
 	d := driverJSON{File: filepath.ToSlash(file), Name: file, Devices: len(i.devices), Class: i.class, Provider: i.provider, Version: i.version, Date: i.date,
 		Windows: i.windows(), Problem: i.problem(files)}
 	if len(i.devices) > 0 {

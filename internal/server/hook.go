@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -137,6 +138,7 @@ type File struct {
 	Name    string `json:"name"`
 	SHA256  string `json:"sha256"`
 	SHA512  string `json:"sha512"`
+	SHA1    string `json:"sha1"` // only where the maker has no better one: nobody can make another file for a given SHA-1
 	SumsURL string `json:"sumsUrl"`
 	SigURL  string `json:"sigUrl"` // the signature of SumsURL (the same address when it is inside), without one of the file
 	// NarSHA256 is the checksum of the archive of Nix in it, which is what NixOS signs (nix.go).
@@ -187,7 +189,7 @@ func resolve(ctx context.Context, e *Entry, logf func(string)) (_ *Resolved, err
 			files = append(files, o.File)
 		}
 	}
-	v, err := fn(goja.Undefined(), vm.ToValue(files), vm.ToValue(e.installed))
+	v, err := fn(goja.Undefined(), vm.ToValue(files), vm.ToValue(e.installed), vm.ToValue(cmp.Or(e.language, "en-us")))
 	if err != nil {
 		return nil, hookError(err)
 	}
@@ -245,7 +247,7 @@ func (r *Resolved) check() error {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 			return fmt.Errorf("resolve.js: resolve() returned the url %q, want http(s)", f.URL)
 		}
-		if f.SigURL != "" && f.SumsURL != "" && f.SHA256+f.SHA512 != "" {
+		if f.SigURL != "" && f.SumsURL != "" && f.SHA256+f.SHA512+f.SHA1 != "" {
 			return fmt.Errorf("resolve.js: resolve() returned both a checksum and a signed list for %s", f.URL)
 		}
 		if f.Name == "" {

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -129,8 +130,16 @@ type entryState struct {
 	CheckedAt   int64  `json:"-"`
 	Error       string `json:"error"`
 	Args        string `json:"args"` // extra kernel arguments
-	Picked      string `json:"-"`    // IDs of the systems to download, see Entry.picked
+	Picked      string `json:"-"`    // IDs of the systems to download, see Entry.picked; of a Windows its language
 	Name        string `json:"-"`    // of an ISO, when somebody gave it another one
+}
+
+// language is that of the files of e, "" = it has none to pick.
+func (st entryState) language(e *Entry) string {
+	if len(e.Languages) == 0 {
+		return ""
+	}
+	return cmp.Or(st.Picked, "en-us")
 }
 
 // syncEntries adds rows for new entries and makes the versions match the files on disk

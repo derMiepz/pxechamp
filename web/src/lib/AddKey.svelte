@@ -8,7 +8,6 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { isPrivate, noKeyText, privateText, readKey, splitKey } from '#lib/sshkey.js';
-	import FileIcon from '@lucide/svelte/icons/file-key';
 
 	let { open = $bindable(false), onadd } = $props();
 	let key = $state('');
@@ -70,7 +69,7 @@
 				<Textarea id="key" bind:value={key} oninput={changed} placeholder="ssh-ed25519 AAAA…" class="max-h-48 min-h-24 font-mono break-all" aria-invalid={!!errors.key} {...plain} />
 				{#if errors.key}<Field.Error>{errors.key}</Field.Error>{/if}
 				<input type="file" accept=".pub,text/plain" hidden bind:this={fileInput} onchange={pick} />
-				<Button variant="outline" size="sm" class="text-foreground w-fit!" onclick={() => fileInput.click()}><FileIcon /> Pick a .pub file</Button>
+				<Button variant="link" size="sm" class="phone:h-11 w-fit! px-0 underline" onclick={() => fileInput.click()}>Pick a .pub file</Button>
 			</Field.Field>
 			<Field.Field data-invalid={!!errors.name}>
 				<Field.Label for="key-name">Name</Field.Label>

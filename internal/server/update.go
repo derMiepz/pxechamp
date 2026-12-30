@@ -2,7 +2,9 @@ package server
 
 import (
 	"bufio"
+	"cmp"
 	"context"
+	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
@@ -789,7 +791,7 @@ func (t *transfer) Write(b []byte) (int, error) {
 func expectedSum(ctx context.Context, f File) (string, hash.Hash, error) {
 	sum := strings.ToLower(f.SHA512)
 	if sum == "" {
-		sum = strings.ToLower(f.SHA256)
+		sum = strings.ToLower(cmp.Or(f.SHA256, f.SHA1))
 	}
 	if sum == "" && f.SumsURL != "" {
 		h := hostAPI{ctx: ctx, keys: f.keys}
@@ -810,12 +812,14 @@ func expectedSum(ctx context.Context, f File) (string, hash.Hash, error) {
 	switch len(sum) {
 	case 0:
 		return "", nil, nil
+	case 40:
+		return sum, sha1.New(), nil
 	case 64:
 		return sum, sha256.New(), nil
 	case 128:
 		return sum, sha512.New(), nil
 	}
-	return "", nil, fmt.Errorf("checksum %q for %s is neither SHA-256 nor SHA-512", sum, f.Name)
+	return "", nil, fmt.Errorf("checksum %q for %s is no SHA-256, SHA-512 or SHA-1", sum, f.Name)
 }
 
 // findSum finds the checksum of name in lines "HASH  NAME", "HASH *NAME" or "SHA256 (NAME) = HASH". NAME may

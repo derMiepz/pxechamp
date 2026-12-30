@@ -55,10 +55,12 @@ type client struct {
 	since     time.Time  // when that began, was loaded, or its screen was lost: the page waits for it
 	restart   string     // it restarts, asked for in the web UI: what decides what it boots from (restart.go)
 	restarted *logLine   // of that, for the log of the next boot
-	rebooted  time.Time  // when somebody asked for that in the browser, or turned it on there: the menu waits for them
+	rebooted  time.Time  // when somebody asked for that in the browser, or woke it up there: the menu waits for them
 
-	woken time.Time // when it was turned on in the web UI, zero = it was not, or is in the menu since (wake.go)
+	woken time.Time // when it was woken in the web UI, zero = it was not, or is in the menu since (wake.go)
 	came  string    // see wakeJSON
+
+	answered time.Time // Added: when it was in the network last, zero = not since the start of PXEChamp (find.go)
 
 	found *found // what "Start a broken system" shows (startsystem.go)
 	mute  bool   // its GRUB has not asked us since the last start of that
@@ -84,6 +86,8 @@ type clients struct {
 	dirty map[string]bool // the MACs whose rows are not in the database yet
 	told  map[string]bool // see tell
 
+	devices map[string]*device // by MAC, what else is in the network (find.go)
+
 	logs   []startLog // not in the database yet
 	pruned time.Time  // when the old ones were last deleted
 
@@ -91,7 +95,7 @@ type clients struct {
 }
 
 func newClients(db *sql.DB, ev *events) (*clients, error) {
-	cs := &clients{db: db, ev: ev, byMAC: map[string]*client{}, dirty: map[string]bool{}, told: map[string]bool{}, consoles: &consoles{byMAC: map[string]*console{}}}
+	cs := &clients{db: db, ev: ev, byMAC: map[string]*client{}, dirty: map[string]bool{}, told: map[string]bool{}, devices: map[string]*device{}, consoles: &consoles{byMAC: map[string]*console{}}}
 	rows, err := db.Query(`SELECT mac, hostname, ip, arch, model, serial, last_seen, next, last_entry, last_at, last_result, last_reason, hwtest, pass, profile FROM clients`)
 	if err != nil {
 		return nil, err
@@ -205,6 +209,9 @@ func (cs *clients) seen(mac, arch string) *client {
 		c = &client{MAC: mac}
 		cs.byMAC[mac] = c
 	}
+	if c.Added { // from now on its IP is the one it had in the menu
+		c.Added, c.IP = false, ""
+	}
 	c.LastSeen = now
 	if arch != "" {
 		c.Arch = arch
@@ -213,7 +220,7 @@ func (cs *clients) seen(mac, arch string) *client {
 	return c
 }
 
-// evict drops a machine to make room, never one with a name or a wish: first those that never got to the menu,
+// evict drops a machine to make room, never one with a name or a wish, or that somebody added: first those that never got to the menu,
 // then the one not seen for the longest time.
 func (cs *clients) evict() bool {
 	age := func(c *client) int64 {
@@ -224,7 +231,7 @@ func (cs *clients) evict() bool {
 	}
 	var old *client
 	for _, c := range cs.byMAC {
-		if c.Next == "" && c.Name == "" && (old == nil || age(c) < age(old)) {
+		if c.Next == "" && c.Name == "" && !c.Added && (old == nil || age(c) < age(old)) {
 			old = c
 		}
 	}
@@ -270,6 +277,11 @@ func (cs *clients) sawDHCP(req *dhcpv4.DHCPv4, file string) {
 		c.Hostname = h
 		cs.changed(c.MAC)
 	}
+	if c == nil {
+		cs.heard(req)
+	} else {
+		cs.answers(c, time.Now())
+	}
 }
 
 // served notes how a GET of the file ID/PATH by ip ended, when it is the kernel or an initrd
@@ -305,6 +317,7 @@ func (cs *clients) served(ip, file string, sent, size int64) {
 func (cs *clients) starts(c *client, t target) {
 	c.remember(t.label)
 	c.LastEntry, c.LastAt, c.LastResult, c.LastReason = t.label, time.Now().Unix(), "", ""
+	c.Unattended = t.unattended
 	c.loading, c.failed, c.installer, c.since = slices.Clone(t.files), false, time.Time{}, time.Now()
 	c.restart, c.found, c.started = "", nil, true
 	if t.label == startSystem {
@@ -328,21 +341,18 @@ func (cs *clients) loads(mac string) bool {
 	return c != nil && len(c.loading) > 0
 }
 
-// loaded: the machine has all files of its image, and the program that shows its screen when it gets one.
+// loaded: the machine has all files of its image, and the program that shows its screen when it gets one. Not in the
+// menu after that boot.
 func (cs *clients) loaded(mac string) bool {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	c := cs.byMAC[mac]
-	return c != nil && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
+	return c != nil && c.started && c.LastResult == "loaded" && (c.pass == nil || c.pass.Sent)
 }
 
 // quickInstall: it booted Quick install, a system of it that is an image of its own, or Windows Unattended.
 func (c *client) quickInstall() bool {
-	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS" || c.unattended()
-}
-
-func (c *client) unattended() bool {
-	return strings.HasPrefix(c.LastEntry, "Windows ") && strings.HasSuffix(c.LastEntry, " · Unattended")
+	return strings.HasPrefix(c.LastEntry, "Quick install") || c.LastEntry == "Home Assistant OS" || c.Unattended
 }
 
 // installerCame notes that Quick install has come up on a machine.
@@ -392,6 +402,8 @@ type target struct {
 	label   string   // both, with the version
 	files   []string // ID/PATH of its kernel and initrds
 	problem string   // why it cannot boot, "" = it can
+
+	unattended bool // it is Windows Unattended
 }
 
 // image is its name without the version.
@@ -404,7 +416,7 @@ func (t target) image() string {
 
 // startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
 func (app *webApp) startID(id string) string {
-	if e := app.upd.entry(id); e != nil && e.ours() {
+	if e := app.upd.entry(id); e != nil && e.unattends() {
 		return id + "/setup"
 	}
 	return id
@@ -415,7 +427,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 	e, variant := app.upd.entry(id), ""
 	// ID/CHOICE is a variant or an option
 	if base, v, _ := strings.Cut(id, "/"); v != "" {
-		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.ours()) {
+		if b := app.upd.entry(base); b != nil && (b.Variants != "" || len(b.Options) > 0 || b.unattends()) {
 			e, id, variant = b, base, v
 		}
 	}
@@ -451,6 +463,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 			return t, false
 		}
 		t.variant = choices[i].name
+		t.unattended = e.unattends() && variant == unattended
 		t.label += " · " + t.variant
 		dir += choices[i].dir
 	}
@@ -644,8 +657,9 @@ type clientJSON struct {
 	Found    *found      `json:"found,omitempty"`
 	Name     string      `json:"name"` // its own one, from here
 	Notes    string      `json:"notes"`
-	MACs     []string    `json:"macs"` // of its other network cards
-	Off      bool        `json:"off"`  // most likely
+	MACs     []string    `json:"macs"`            // of its other network cards
+	Added    bool        `json:"added,omitempty"` // by hand, and it has not booted from here yet (find.go)
+	Off      bool        `json:"off"`             // most likely
 	Wake     *wakeJSON   `json:"wake,omitempty"`
 }
 
@@ -686,7 +700,7 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 	cs.findMakers()
 	list := []clientJSON{}
 	for _, c := range cs.byMAC {
-		j := clientJSON{c.MAC, c.Hostname, c.IP, c.Arch, *c.maker, c.Model, c.Serial, unixTime(c.LastSeen), nil, nil, app.consoles.menu(c.MAC), c.needsKey, app.installs.now(c.MAC), c.hwTest.shown(), nil, c.found, c.Name, c.Notes, append([]string{}, c.MACs...), false, nil}
+		j := clientJSON{c.MAC, c.Hostname, c.IP, c.Arch, *c.maker, c.Model, c.Serial, unixTime(c.LastSeen), nil, nil, app.consoles.menu(c.MAC), c.needsKey, app.installs.now(c.MAC), c.hwTest.shown(), nil, c.found, c.Name, c.Notes, append([]string{}, c.MACs...), c.Added, false, nil}
 		if p := c.pass; p != nil && !c.failed && (p.Sent || c.LastResult == "loading") {
 			since := c.since.Unix()
 			if c.since.IsZero() { // PXEChamp was restarted
@@ -701,7 +715,7 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 			j.Next = &nextJSON{id, t.name, t.variant, t.problem}
 		}
 		if ago := time.Since(c.installer); ago < time.Hour && !c.failed {
-			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds()), Unattended: c.unattended()}
+			j.Install = &installNow{State: "starting", Seconds: int(ago.Seconds()), Unattended: c.Unattended}
 		}
 		j.Off = c.off(app.consoles.get(c.MAC), j.Install)
 		if time.Since(c.woken) < wakeCounts {
@@ -829,7 +843,8 @@ func (cs *clients) takeBackIf(why func(id string) string) {
 	}
 }
 
-// handleRemoveClient forgets a machine. When it boots from the network again, it is a new one.
+// handleRemoveClient forgets a machine, also what it said of its installation. When it boots from the network again, it is a
+// new one. Not while it is installed: the new Windows gets its password from us.
 func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	cs := app.clients
 	cs.mu.Lock()
@@ -837,6 +852,10 @@ func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	c := cs.find(parseMAC(r.PathValue("mac")))
 	if c == nil {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
+		return
+	}
+	if !app.installs.forget(append([]string{c.MAC}, c.MACs...)) {
+		problem(w, http.StatusConflict, "an installation runs on this machine, delete it after that")
 		return
 	}
 	cs.consoles.close(c.MAC)

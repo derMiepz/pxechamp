@@ -113,8 +113,8 @@ paths:
     post:
       tags: [Machines]
       operationId: turnOnMachine
-      summary: Turn on a machine
-      description: Sends Wake-on-LAN packets. The machine starts its next boot, or shows the boot menu. `wake.came` in the list of machines tells whether it came. Needs a control token.
+      summary: Wake up a machine
+      description: Sends Wake-on-LAN packets, unless the machine is connected to PXEChamp. A machine that is off starts its next boot, or shows the boot menu. `wake.came` in the list of machines tells whether it came. Needs a control token.
       parameters: [{$ref: "#/components/parameters/mac"}]
       responses:
         "204": {description: Sent}
@@ -204,7 +204,7 @@ paths:
         |---|---|---|
         | `machine` | a machine did something: get the machines again | `mac`, or null |
         | `images` | an image may have changed: get the images again | null |
-        | `progress` | an image is being downloaded | as `progress` of the image |
+        | `progress` | an image is being downloaded, or with the id `pxechamp` its own upgrade | as `progress` of the image |
         | `run` | an update ended | `id`, `name`, `result` (installed, updated, current, failed), `old`, `new`, `error` |
         | `ping` | every 10 seconds | |
       responses:
@@ -304,10 +304,11 @@ components:
         name: {type: string, description: The one you gave it, example: Living room}
         notes: {type: string, example: Battery is dead}
         macs: {type: array, description: Of its other network cards, items: {type: string}, example: ["52:54:00:12:34:57"]}
+        added: {type: boolean, description: "Somebody added it, and it has not booted from PXEChamp yet. `last_seen` is when it was added", example: false}
         off: {type: boolean, description: "It is most likely off. An installed system that runs looks the same", example: false}
         wake:
           type: object
-          description: "It was turned on here, until it is in the boot menu, for an hour at most"
+          description: "It was woken here, until it is in the boot menu, for an hour at most"
           properties:
             at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
             came: {type: string, description: "network: it asked for the network, disk: it started from its disk. Empty: not yet", example: network}
@@ -435,6 +436,8 @@ components:
         download_size: {type: integer, description: "Bytes, about, of a big download", example: 0}
         note: {type: string, example: ""}
         login: {type: string, description: User and password of the image, example: ""}
+        languages: {type: array, description: "Those of a Windows, to pick one of", items: {type: string}, example: []}
+        language: {type: string, description: The picked one, example: ""}
         problem: {type: string, description: Why it is not in the menu, example: ""}
         warning: {type: string, example: ""}
         secure_boot: {type: boolean, description: It starts with Secure Boot on, example: true}

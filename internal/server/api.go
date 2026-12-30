@@ -86,7 +86,15 @@ type webApp struct {
 	startPXE  func(name string, ip net.IP, base string) (func(), error)
 	stopPXE   func()
 
-	sendWake func(ifname string, macs ...string) error // tests replace it
+	// tests replace them
+	sendWake func(ifname string, macs ...string) error
+	search   func(ifname string, quiet bool) ([]neighbour, *net.IPNet, error)
+	findMu   sync.Mutex // one search at a time
+	findAt   time.Time  // when the last one began
+	findEnd  time.Time  // and ended
+	findOn   string     // on which interface
+	findSaid string     // what the log has about it
+	large    string     // the network that warnLarge has warned of (pxeMu)
 }
 
 // newWebApp opens the database in the data directory and logs the setup code when needed.
@@ -117,6 +125,7 @@ func newWebApp(ab about, entries []*Entry, password string) (*webApp, error) {
 		screenKey: sshKeyFile(ab.Data, screenKeyFile, "the screen of Linux can not be shown"),
 		sshHost:   sshKeyFile(ab.Data, sshHostFile, "nobody can log in from a terminal"),
 		sendWake:  sendWake,
+		search:    search,
 		key: sync.OnceValue(func() *ownKey {
 			k, err := loadKey(ab.Data)
 			if err != nil {
@@ -147,10 +156,11 @@ func (app *webApp) applyInterface() error {
 		}
 		n.Source = "route"
 	}
-	ip, err := interfaceIP(n.Interface)
+	own, err := interfaceNet(n.Interface)
 	if err != nil {
 		return err
 	}
+	ip := own.IP
 	n.IP, n.base = ip.String(), "http://"+ip.String()
 	if app.port != "80" {
 		n.base += ":" + app.port
@@ -166,6 +176,7 @@ func (app *webApp) applyInterface() error {
 	}
 	app.net.Store(n)
 	slog.Info("pxe", "interface", n.Interface, "ip", n.IP, "from", n.Source, "on", app.about.PXE)
+	app.warnLarge(n.Interface, own)
 	return nil
 }
 
@@ -208,6 +219,9 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/log", a.protect(handleServerLog))
 	api.HandleFunc("GET /api/clients/{mac}/messages", a.protect(app.handleMessages))
 	api.HandleFunc("PUT /api/v1/machines/{mac}", a.protect(app.handleClient))
+	api.HandleFunc("POST /api/clients", a.protect(app.handleAddClient))
+	api.HandleFunc("GET /api/clients/find", a.protect(app.handleFind))
+	api.HandleFunc("POST /api/clients/find", a.protect(app.handleFind))
 	api.HandleFunc("DELETE /api/clients/{mac}", a.protect(app.handleRemoveClient))
 	api.HandleFunc("GET /api/clients/{mac}/screen", a.protect(app.handleScreen))
 	api.HandleFunc("POST /api/clients/{mac}/keys", a.protect(app.handleKeys))
@@ -280,10 +294,12 @@ type entryJSON struct {
 	DownloadSize int64          `json:"download_size,omitempty"` // bytes of a big download, about
 	Note         string         `json:"note,omitempty"`          // to know before turning it on
 	Login        string         `json:"login,omitempty"`
-	Problem      string         `json:"problem,omitempty"` // on and downloaded, but not in the menu
-	Warning      string         `json:"warning,omitempty"` // in the menu, but not right for every machine
-	SecureBoot   bool           `json:"secure_boot"`       // starts with Secure Boot on
-	Screen       string         `json:"screen"`            // yes, graphical or no: the web UI can show its screen
+	Languages    []string       `json:"languages,omitempty"` // to pick one of
+	Language     string         `json:"language,omitempty"`  // the picked one
+	Problem      string         `json:"problem,omitempty"`   // on and downloaded, but not in the menu
+	Warning      string         `json:"warning,omitempty"`   // in the menu, but not right for every machine
+	SecureBoot   bool           `json:"secure_boot"`         // starts with Secure Boot on
+	Screen       string         `json:"screen"`              // yes, graphical or no: the web UI can show its screen
 }
 
 type systemJSON struct {
@@ -333,6 +349,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		st.Enabled, st.Args = states[e.ID].Enabled, states[e.ID].Args
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
+		j.Languages, j.Language = e.Languages, states[e.ID].language(e)
 		if !st.Enabled && e.system == nil && installed(app.about.Data, e.files()) != "" { // another image has loaded them
 			j.DownloadSize = 0
 		}
@@ -341,7 +358,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 			j.Problem = err.Error()
 		}
 		if e.plugin {
-			j.Own = "plugin"
+			j.Own, j.Warning = "plugin", e.warning
 		}
 		if e.iso != nil {
 			j.Own = "iso"
@@ -351,7 +368,7 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if winThere && len(missingDrivers(app.about.Data)) > 0 {
-			j.Warning = "The driver for Realtek 10 GbE cards (RTL8127) could not be downloaded. Machines with such a card can't start the setup. The next update tries again."
+			j.Warning = "Drivers from Microsoft could not be downloaded, for Realtek 10 GbE cards (RTL8127) or virtual machines (VirtIO). Without its driver a machine can't start the setup. The next update tries again."
 		}
 		picked := e.picked(states[e.ID].Picked)
 		for _, o := range e.Options {
@@ -497,9 +514,25 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 		Picked  []string `json:"picked"` // the systems to download, all of them
 		Add     string   `json:"add"`    // or one more, or one less: two clicks at once lose none
 		Remove  string   `json:"remove"`
+
+		Language string `json:"language"` // of a Windows
 	}
 	if e == nil || !readJSON(w, r, &req) {
 		return
+	}
+	if req.Language != "" {
+		if !slices.Contains(e.Languages, req.Language) {
+			problem(w, http.StatusBadRequest, e.Name+" is not there in the language "+req.Language)
+			return
+		}
+		states, err := loadStates(app.db)
+		if err == nil && states[e.ID].language(e) != req.Language {
+			err = app.upd.speak(e, req.Language)
+		}
+		if err != nil {
+			internal(w, err)
+			return
+		}
 	}
 	if req.Args != nil {
 		if !e.takesArgs() {
@@ -586,6 +619,9 @@ type settings struct {
 	WebAddress  string `json:"web_address"`       // for the QR codes, "" = the address the machines use (webURL)
 	Releases    bool   `json:"look_for_releases"` // of PXEChamp, once a day (upgrade.go)
 	KeepLogs    int    `json:"keep_logs"`         // days, 0 = for ever (logs.go)
+	Machines    bool   `json:"automatic_scan"`    // also while nobody has Add machine open (find.go)
+	ScanEvery   int    `json:"scan_every"`        // seconds
+	NoTPM       bool   `json:"windows_no_tpm"`    // Windows 11 leaves out checks of the PC (windowsFS)
 }
 
 func settingOr(db *sql.DB, key, def string) string {
@@ -599,11 +635,15 @@ func loadSettings(db *sql.DB) (settings, error) {
 	t, err := strconv.Atoi(settingOr(db, "menu_timeout", "5"))
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k}, errors.Join(err, err2, err3)
+	machines, every := automaticScan(db)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), noTPM(db)}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
 func secureBoot(db *sql.DB) bool { return settingOr(db, "secure_boot", "true") == "true" }
+
+// noTPM is the setting Windows 11 on a PC without TPM 2.0, off until somebody turns it on.
+func noTPM(db *sql.DB) bool { return settingOr(db, "windows_no_tpm", "false") == "true" }
 
 // uefiFile is the boot file of UEFI machines.
 func uefiFile(db *sql.DB) string {
@@ -619,7 +659,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, NoTPM: old.NoTPM}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -635,6 +675,9 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	case !slices.Contains([]int{0, 7, 30, 90}, s.KeepLogs):
 		problem(w, http.StatusBadRequest, "logs are kept for 7, 30 or 90 days, or 0: for ever")
+		return
+	case s.ScanEvery < 30 || s.ScanEvery > 86400:
+		problem(w, http.StatusBadRequest, "PXEChamp looks for machines every 30 to 86400 seconds")
 		return
 	case s.Interface != old.Interface && app.flagIface != "":
 		problem(w, http.StatusConflict, "the interface is set with --interface, so it can't be changed here")
@@ -653,7 +696,8 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
-		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs)} {
+		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs),
+		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "windows_no_tpm": strconv.FormatBool(s.NoTPM)} {
 		if err := setSetting(app.db, k, v); err != nil {
 			internal(w, err)
 			return
