@@ -135,7 +135,8 @@
 				{#if errors.text}<Field.Error>{errors.text}</Field.Error>{/if}
 				<Field.Description>
 					It goes to the machine unencrypted, with the passwords in it. No file yet? Make one at
-					<a href="https://unattend.tools/" target="_blank" rel="noreferrer">unattend.tools</a>, a site of others.
+					<a href="https://unattend.tools/" target="_blank" rel="noreferrer">unattend.tools</a> or
+					<a href="https://schneegans.de/windows/unattend-generator/" target="_blank" rel="noreferrer">schneegans.de</a>. Set the passwords here afterwards.
 				</Field.Description>
 				<input type="file" accept=".xml,text/xml" hidden bind:this={picker} onchange={(e) => (take(e.target.files[0]), (e.target.value = ''))} />
 				<Button variant="link" size="sm" class="phone:h-11 w-fit! px-0 underline" onclick={() => picker.click()}>Pick a file</Button>
