@@ -29,7 +29,7 @@ Options:
   --listen ADDR       serve HTTP on ADDR (default :7930)
   --interface NAME    answer machines on NAME
                       (default: the interface of the default route)
-  --daemon            the same as pxechamp start
+  --daemon            run in the background, with the log in DATA/pxechamp.log
   -h, --help          show this help
 
 Downloads the images that you have added, and updates them daily (04:00,
@@ -37,36 +37,14 @@ set in the web UI).
 
 Examples:
   sudo pxechamp serve
+  sudo pxechamp serve --daemon
   sudo pxechamp serve --interface eth1 --listen 192.168.1.10:8080
 `
 
-const startUsage = `Usage: pxechamp start [options]
-
-Run the server in the background until pxechamp stop. The log is in
-DATA/pxechamp.log.
-
-Options:
-  --data DIR          keep data in DIR (default /var/lib/pxechamp)
-  --listen ADDR       serve HTTP on ADDR (default :7930)
-  --interface NAME    answer machines on NAME
-                      (default: the interface of the default route)
-  -h, --help          show this help
-
-Examples:
-  sudo pxechamp start
-  sudo pxechamp start --interface eth1 --listen 192.168.1.10:8080
-`
-
-func serve(args []string) error { return serveAs("serve", serveUsage, args) }
-
-func start(args []string) error {
-	return serveAs("start", startUsage, append([]string{"--daemon"}, args...))
-}
-
-func serveAs(cmd, usage string, args []string) error {
+func serve(args []string) error {
 	var data, listen, ifname, dir *string
 	var daemon *bool
-	rest, err := parseFlags(os.Stdout, cmd, usage, args, func(fs *flag.FlagSet) {
+	rest, err := parseFlags(os.Stdout, "serve", serveUsage, args, func(fs *flag.FlagSet) {
 		data = fs.String("data", "", "")
 		listen = fs.String("listen", defaultListen, "")
 		ifname = fs.String("interface", "", "")
@@ -77,7 +55,7 @@ func serveAs(cmd, usage string, args []string) error {
 		return err
 	}
 	if len(rest) > 0 {
-		return usageError{cmd, cmd + " takes no arguments, not " + rest[0]}
+		return usageError{"serve", "serve takes no arguments, not " + rest[0]}
 	}
 	if !*daemon { // the one in the background does
 		logBuild()

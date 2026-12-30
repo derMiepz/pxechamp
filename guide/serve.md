@@ -13,7 +13,7 @@ Options:
   --listen ADDR       serve HTTP on ADDR (default :7930)
   --interface NAME    answer machines on NAME
                       (default: the interface of the default route)
-  --daemon            the same as pxechamp start
+  --daemon            run in the background, with the log in DATA/pxechamp.log
   -h, --help          show this help
 
 Downloads the images that you have added, and updates them daily (04:00,
@@ -21,10 +21,12 @@ set in the web UI).
 
 Examples:
   sudo pxechamp serve
+  sudo pxechamp serve --daemon
   sudo pxechamp serve --interface eth1 --listen 192.168.1.10:8080
 ```
 
-To run it in the background: [pxechamp start](start.md).
+With `--daemon` it runs in the background until you [stop](stop.md) it. After a reboot, start it again.
+To have it start by itself, install the package.
 
 The first time, open the link from the log to set the password of the [web UI](web.md).
 

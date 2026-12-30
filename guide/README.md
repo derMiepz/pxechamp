@@ -14,7 +14,6 @@
 ## Commands
 
 - [serve](serve.md): serve the machines and the web UI
-- [start](start.md): run the server in the background
 - [stop](stop.md): stop the server
 - [update](update.md): update images once
 - [check](check.md): look for new versions, and for faults in image plugins

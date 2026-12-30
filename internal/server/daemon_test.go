@@ -79,17 +79,3 @@ func TestLimitLog(t *testing.T) {
 		}
 	}
 }
-
-// start and serve --daemon are the same command: both refuse in a service, and name themselves in an error.
-func TestStart(t *testing.T) {
-	t.Setenv("NOTIFY_SOCKET", "@test")
-	data := t.TempDir()
-	for _, err := range []error{start([]string{"--data", data}), serve([]string{"--daemon", "--data", data})} {
-		if err == nil || !strings.Contains(err.Error(), "systemd and containers run pxechamp serve") {
-			t.Errorf("not in the background: %v", err)
-		}
-	}
-	if err := start([]string{"now"}); err == nil || err.Error() != "start takes no arguments, not now\n  pxechamp start --help" {
-		t.Error(err)
-	}
-}

@@ -148,7 +148,7 @@ func managed() bool {
 // error it ended with. hint: see dataHint.
 func daemonize(data string, args []string, hint string) error {
 	if managed() {
-		return errors.New("systemd and containers run pxechamp serve: without --daemon, and not pxechamp start")
+		return errors.New("systemd and containers run pxechamp serve without --daemon")
 	}
 	exe, err := os.Executable()
 	if err != nil {
