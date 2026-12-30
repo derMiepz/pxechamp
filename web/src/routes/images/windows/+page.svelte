@@ -23,10 +23,10 @@
 		<ol class="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
 			<li>Start a Windows with <b class="text-foreground font-medium">Unattended</b>, from the boot menu or as next boot.</li>
 			<li>Open the machine under <a href="/" class="text-foreground underline underline-offset-4">Machines</a> and answer the questions.</li>
-			<li>Your own answer file? Pick it there as <b class="text-foreground font-medium">System</b>.</li>
+			<li>Your own answer file? Pick it there as <b class="text-foreground font-medium">Answer file</b>.</li>
 		</ol>
 	</div>
-	<WindowsDefaults saved={defaults.windows} {reload} />
+	<WindowsDefaults saved={defaults.windows} zones={defaults.zones} {reload} />
 	<WindowsDrivers />
 	<AnswerFiles files={defaults.answer_files} {reload} />
 {/if}

@@ -85,18 +85,23 @@ func TestSelfUpgrade(t *testing.T) {
 		}
 	}
 	files["/download/v1.2.0/"+name] = "something else"
-	if err := replaceProgram(exe, v, url, sum); err == nil {
+	var done, total int64
+	report := func(d, t int64) { done, total = d, t }
+	if err := replaceProgram(exe, v, url, sum, report); err == nil {
 		t.Error("a wrong checksum is taken")
 	}
 	broken := "#!/bin/sh\nexit 1\n"
 	files["/download/v1.2.0/"+name] = broken
-	if err := replaceProgram(exe, v, url, fmt.Sprintf("%x", sha256.Sum256([]byte(broken)))); err == nil {
+	if err := replaceProgram(exe, v, url, fmt.Sprintf("%x", sha256.Sum256([]byte(broken))), report); err == nil {
 		t.Error("a program that does not run is taken")
 	}
 	is(exe, "old")
 	files["/download/v1.2.0/"+name] = program
-	if err := replaceProgram(exe, v, url, sum); err != nil {
+	if err := replaceProgram(exe, v, url, sum, report); err != nil {
 		t.Fatal(err)
+	}
+	if n := int64(len(program)); done != n || total != n {
+		t.Errorf("reported %d of %d", done, total)
 	}
 	is(exe, program)
 	is(exe+".old", "old")

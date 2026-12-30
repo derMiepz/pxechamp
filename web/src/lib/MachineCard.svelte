@@ -18,8 +18,8 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize-2';
 
-	// follow(): whether somebody has just started something from this page
-	let { c, follow, onpress } = $props();
+	// details: GET /v1/machines/MAC. onscripts: shows the output of the post-install scripts, below the box. follow(): whether somebody has just started something from this page
+	let { c, details, onscripts, follow, onpress } = $props();
 	let step = $state(''), name = $state(''), there = $state(false);
 	let card = $state(null), screen = $state(), terminal = $state(), button = $state(null);
 	const asked = untrack(() => page.url.searchParams.get('tab'));
@@ -97,6 +97,13 @@
 		const { top, bottom } = card.getBoundingClientRect();
 		if (top < 0 || bottom > innerHeight) card.scrollIntoView({ behavior: 'smooth' });
 	}
+	async function scripts() {
+		if (large) {
+			large = false;
+			await new Promise((done) => setTimeout(done, 100)); // the page behind it can scroll again
+		}
+		onscripts();
+	}
 	// in the large box the keyboard is at the machine again after a look at the bar
 	function back() {
 		if (!room || tab === 'install') return false;
@@ -157,7 +164,7 @@
 				class={['scroll-mt-4', (room || tab !== 'install') && 'pb-(--card-spacing)!', room && 'side:gap-1! phone:gap-1 h-full gap-3 overflow-visible rounded-none bg-transparent p-0! ring-0']}
 			>
 				<Card.Header class={['side:gap-x-3 flex flex-wrap items-center gap-x-1 gap-y-2 md:gap-x-3', room && 'side:pr-10 px-0 md:pr-10']}>
-					<Tabs.List class={['order-1 shrink-0', !flat && 'phone:h-11!']} aria-label="What the machine does">
+					<Tabs.List class={['order-1 shrink-0 cursor-default', !flat && 'phone:h-11!']} aria-label="What the machine does">
 						{@render trigger('screen', 'Screen', !there && !seen)}
 						{@render trigger('console', 'Console', !shell)}
 						{#if !noQuick(c)}{@render trigger('install', name || 'Quick install', !ready)}{/if}
@@ -188,7 +195,7 @@
 					</Card.Content>
 				</Tabs.Content>
 				<Tabs.Content value="install" class={['outline-none', room && 'mx-auto w-full max-w-4xl min-h-0 flex-1 overflow-y-auto']}>
-					<QuickInstall bind:step bind:name {c} />
+					<QuickInstall bind:step bind:name {c} {details} onscripts={scripts} />
 				</Tabs.Content>
 			</Card.Root>
 		</Tabs.Root>
