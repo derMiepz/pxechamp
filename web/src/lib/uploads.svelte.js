@@ -2,6 +2,7 @@
 import { toast } from 'svelte-sonner';
 import { api } from '#lib/api.js';
 import { bytes } from '#lib/format.js';
+import { forget, measure } from '#lib/speed.svelte.js';
 import { data, load } from '#lib/store.svelte.js';
 
 // path: of the API, the name of the file comes behind it. refuse(file): why not, as in "x.iso is not an ISO", '' = take it
@@ -35,11 +36,12 @@ export function uploader({ path, refuse, done }) {
 			const u = list[0];
 			abort = new AbortController();
 			try {
-				await api.send(`${path}/${encodeURIComponent(u.name)}`, u.file, (n) => (u.done = n), abort.signal);
+				await api.send(`${path}/${encodeURIComponent(u.name)}`, u.file, (n) => ((u.done = n), measure(`upload ${u.name}`, n)), abort.signal);
 				await done(u.name);
 			} catch (e) {
 				if (e.name !== 'AbortError' && e.status !== 401) toast.error(`${u.name} was not added`, { description: e.message });
 			}
+			forget(`upload ${u.name}`);
 			await load().catch(() => {});
 			list.shift();
 		}

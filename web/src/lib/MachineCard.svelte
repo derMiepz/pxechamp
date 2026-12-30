@@ -1,8 +1,10 @@
 <script>
-	// What a machine does now, in one box that is always there: its screen, a console and Quick install or Windows Unattended, a tab each. When a step of
-	// Quick install begins, the page picks the tab; until the next one somebody else may. All of it can fill the window.
+	// What a machine does now, in one box that is always there: its screen, a console and Quick install or Windows Unattended, a tab each. When there is
+	// something to do or to read in Quick install its tab lights up. The page itself only goes from there to the screen. The tab is in the address:
+	// ?tab=install, ?tab=console, nothing for the screen. All of it can fill the window.
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { atScreen, clientName, noQuick } from '#lib/format.js';
 	import { freeSpace } from '#lib/freespace.svelte.js';
@@ -16,29 +18,38 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import MaximizeIcon from '@lucide/svelte/icons/maximize-2';
 
-	// follow(): whether somebody has just started something from this page
-	let { c, follow, onpress } = $props();
-	let step = $state(''), name = $state(''), there = $state(false), tab = $state('screen');
+	// details: GET /v1/machines/MAC. onscripts: shows the output of the post-install scripts, below the box. follow(): whether somebody has just started something from this page
+	let { c, details, onscripts, follow, onpress } = $props();
+	let step = $state(''), name = $state(''), there = $state(false);
 	let card = $state(null), screen = $state(), terminal = $state(), button = $state(null);
-	let shell = $state(null), opened = $state(false); // the first look at the console opens it
+	const asked = untrack(() => page.url.searchParams.get('tab'));
+	let tab = $state(untrack(() => ((asked === 'install' && c.install && !noQuick(c)) || (asked === 'console' && c.awaits?.here) ? asked : 'screen')));
+	let shell = $state(null), opened = $state(untrack(() => tab === 'console')); // the first look at the console opens it
+	$effect(() => {
+		const url = new URL(location.href);
+		if (tab === 'screen') url.searchParams.delete('tab');
+		else url.searchParams.set('tab', tab);
+		if (url.href !== location.href) replaceState(url, page.state);
+	});
 	const seen = $derived(!!c.screen || !!c.awaits); // it shows its screen, or will
 
 	const ready = $derived(!!step && step !== 'starting'); // Quick install has something to show
 
 	// the tab of a step, none: as it is
 	const read = ['overview', 'done', 'failed', 'conflict', 'end'];
+	let first = true; // until the first step
 	function wanted() {
 		if (read.includes(step)) return 'install';
 		if (tab === 'console') return ''; // only for what one has to read
-		if (!step) return 'screen';
+		if (!step) return tab === 'install' && first && c.install ? '' : 'screen'; // it is about to say its step
 		if (step === 'starting') return 'screen'; // there is nothing to do yet
-		if (step === 'run') return seen ? 'screen' : 'install';
+		if (step === 'run') return !seen ? 'install' : tab === 'install' && first ? '' : 'screen'; // a reload keeps the tab
 		return !there || (step === 'late' && !c.screen && !c.awaits?.here) ? 'install' : '';
 	}
 	let typed = 0; // when somebody typed last, or used the screen
 	const used = () => (typed = Date.now());
 	const busy = () => Date.now() - typed < 5000 || [...document.querySelectorAll('[role=dialog], [role=alertdialog]')].some((d) => d !== popup?.parentElement);
-	let wish = $state(''), first = true, timer; // wish: the tab that the page wants, it lights up until nobody is busy
+	let wish = $state(false), timer; // wish: Quick install lights up
 
 	// Large: the box moves into a popup without edges as it is, with the connection, the picture and what was typed
 	let large = $state(false), home = $state(null), popup = $state(null), box = $state(null);
@@ -57,32 +68,41 @@
 		if (!large) home.style.minHeight = ''; // not room: there is none yet while the popup opens
 		document.documentElement.style.scrollbarGutter = room ? 'auto' : ''; // the page behind it is not seen
 	});
+	const none = $derived(!step && !c.install);
 	$effect(() => {
-		step;
+		step, none;
 		untrack(() => {
-			const w = wanted();
-			wish = w === tab ? '' : w;
-			pick(w);
+			const to = wanted();
+			wish = to === 'install' && tab !== 'install';
+			if (to === 'screen') toScreen();
+			else if (tab === 'install' && step) look(first ? asked === 'install' : read.includes(step) || follow());
+			if (step) first = false;
 		});
 		return () => clearTimeout(timer);
 	});
-	async function pick(to) {
-		clearTimeout(timer);
-		if (!to) return;
-		if (busy() && !(tab === 'install' && !ready)) return (timer = setTimeout(() => pick(to), 1000));
-		const inside = tab !== to && card.contains(document.activeElement);
+	async function toScreen() {
+		if (busy() && tab === 'install' && ready) return (timer = setTimeout(toScreen, 1000));
+		const inside = tab === 'install' && card.contains(document.activeElement);
 		const before = card.getBoundingClientRect();
 		const watched = before.height && before.top < innerHeight && before.bottom > 0;
-		tab = to;
-		wish = '';
+		tab = 'screen';
 		await tick();
 		if (inside && step) card.querySelector('[role=tab][data-state=active]')?.focus({ preventScroll: true });
-		if (large) return void (step && (first = false));
-		// all of it in sight, for who looks at it, waits for it or came for it
+		if (step) look(watched || follow());
+	}
+	// all of it in sight, for who looks at it, waits for it or came for it
+	async function look(wants) {
+		await tick();
+		if (!wants || large || !card) return;
 		const { top, bottom } = card.getBoundingClientRect();
-		const look = first ? page.url.hash === '#quick-install' : step && (watched || read.includes(step) || follow());
-		if (step) first = false;
-		if (look && (top < 0 || bottom > innerHeight)) card.scrollIntoView({ behavior: 'smooth' });
+		if (top < 0 || bottom > innerHeight) card.scrollIntoView({ behavior: 'smooth' });
+	}
+	async function scripts() {
+		if (large) {
+			large = false;
+			await new Promise((done) => setTimeout(done, 100)); // the page behind it can scroll again
+		}
+		onscripts();
 	}
 	// in the large box the keyboard is at the machine again after a look at the bar
 	function back() {
@@ -92,7 +112,7 @@
 	function choose(value) {
 		clearTimeout(timer);
 		tab = value;
-		wish = '';
+		if (value === 'install') wish = false;
 		if (value !== 'console') return;
 		opened = true;
 		tick().then(() => terminal?.focus());
@@ -107,7 +127,7 @@
 {#snippet trigger(value, label, disabled)}
 	<Tabs.Trigger {value} {disabled} class="px-3 max-sm:px-1.5">
 		{label}
-		{#if wish === value}<span class="bg-primary absolute top-0.5 right-0.5 size-2 animate-pulse rounded-full"><span class="sr-only">new</span></span>{/if}
+		{#if wish && value === 'install'}<span class="bg-primary absolute top-0.5 right-0.5 size-2 animate-pulse rounded-full"><span class="sr-only">new</span></span>{/if}
 	</Tabs.Trigger>
 {/snippet}
 
@@ -141,11 +161,10 @@
 			<!-- the footer of the other tab makes no room -->
 			<Card.Root
 				bind:ref={card}
-				id="quick-install"
 				class={['scroll-mt-4', (room || tab !== 'install') && 'pb-(--card-spacing)!', room && 'side:gap-1! phone:gap-1 h-full gap-3 overflow-visible rounded-none bg-transparent p-0! ring-0']}
 			>
 				<Card.Header class={['side:gap-x-3 flex flex-wrap items-center gap-x-1 gap-y-2 md:gap-x-3', room && 'side:pr-10 px-0 md:pr-10']}>
-					<Tabs.List class={['order-1 shrink-0', !flat && 'phone:h-11!']} aria-label="What the machine does">
+					<Tabs.List class={['order-1 shrink-0 cursor-default', !flat && 'phone:h-11!']} aria-label="What the machine does">
 						{@render trigger('screen', 'Screen', !there && !seen)}
 						{@render trigger('console', 'Console', !shell)}
 						{#if !noQuick(c)}{@render trigger('install', name || 'Quick install', !ready)}{/if}
@@ -176,7 +195,7 @@
 					</Card.Content>
 				</Tabs.Content>
 				<Tabs.Content value="install" class={['outline-none', room && 'mx-auto w-full max-w-4xl min-h-0 flex-1 overflow-y-auto']}>
-					<QuickInstall bind:step bind:name {c} />
+					<QuickInstall bind:step bind:name {c} {details} onscripts={scripts} />
 				</Tabs.Content>
 			</Card.Root>
 		</Tabs.Root>

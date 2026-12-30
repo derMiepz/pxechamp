@@ -20,7 +20,7 @@ By installing it you accept the licence terms of Microsoft: Unattended does not 
 
 The password goes to the machine unencrypted.
 
-Your own `autounattend.xml`: add it on the page **Images**, **Windows**, then pick it as **System** on the page of the machine.
+Your own `autounattend.xml`: add it on the page **Images**, **Windows**, then pick it as **Answer file** on the page of the machine.
 
 ## Drivers
 

@@ -244,3 +244,45 @@ func TestLoadedAll(t *testing.T) {
 	set("loaded", nil) // an image that shows no screen
 	says("x... ok\r\n", false)
 }
+
+// TestMenuAfterLoaded: a menu after a boot that has loaded all is a menu, however long it says nothing.
+func TestMenuAfterLoaded(t *testing.T) {
+	ts := withTool(t)
+	c := ts.loggedIn(t)
+	ts.next(t, mac1, "efi")
+	ts.pick(t, "tool")
+	for _, f := range []string{"boot/vmlinuz", "boot/initrd.img"} {
+		ts.want(t, http.DefaultClient, "GET", "/files/tool/"+f, "", 200, "")
+	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"result":"loaded"`)
+
+	ts.next(t, mac1, "efi") // it was reset
+	conn := ts.remote(t, mac1)
+	for start := time.Now(); !ts.app.consoles.menu(mac1); time.Sleep(10 * time.Millisecond) { // a busy computer takes its time
+		if time.Since(start) > 5*time.Second {
+			t.Fatal("no menu")
+		}
+	}
+	stays := func(text string) {
+		t.Helper()
+		io.WriteString(conn, text)
+		for range 8 {
+			time.Sleep(50 * time.Millisecond)
+			if !ts.app.consoles.menu(mac1) {
+				t.Errorf("after %q the menu is gone", text)
+				return
+			}
+		}
+	}
+	stays("http://10.0.0.1/client/next... ok\r\n")
+	stays("\x1b[2J\x1b[1;1HPXEChamp\x1b[2;1HTool")
+	stays("\x1b[2;8H(578)\x1b[2;1H") // the countdown
+	stays("\x1b[2;8H     \x1b[2;1H") // a key ends it
+
+	ts.pick(t, "tool") // the next image: the old one was loaded, this one is not
+	stays("k... ok\r\n")
+	for _, f := range []string{"boot/vmlinuz", "boot/initrd.img"} {
+		ts.want(t, http.DefaultClient, "GET", "/files/tool/"+f, "", 200, "")
+	}
+	stays("i... ok\r\n\x1b[2J\x1b[1;1Han error page")
+}
