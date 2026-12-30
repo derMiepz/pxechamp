@@ -282,6 +282,7 @@ components:
             system: {type: string, example: Debian 13}
             text: {type: string, description: Why it failed, example: ""}
             unattended: {type: boolean, description: It is Windows Unattended, example: false}
+            stops: {type: boolean, description: It installs itself and has erased nothing yet. An empty `next` stops it.}
         hwtest: {$ref: "#/components/schemas/HardwareTest", description: The last hardware test}
         awaits:
           type: object
