@@ -81,7 +81,7 @@ done
 now=$IPV4ADDR/$prefix gateway=${IPV4GATEWAY#0.0.0.0} dns=${IPV4DNS0#0.0.0.0} address=
 mac=$(cat "/sys/class/net/$DEVICE/address") # the card that the machine booted from
 
-# disks: a line each, name|bytes|model|serial number
+# disks: a line each, name|bytes|model|serial number|what Windows tells in its place for many NVMe disks
 bytes() { echo $(($(cat "/sys/block/$1/size") * 512)); }
 gb() { awk "BEGIN {printf \"%.0f GB\", $1 / 1e9}"; }
 clean() { tr '\n|' '  ' | tr -cd '\040-\176' | tr -s ' ' | sed 's/^ //; s/ $//'; }
@@ -95,7 +95,8 @@ disks() {
 			cat "/sys/block/$d/serial" 2>/dev/null # VirtIO
 			tail -c +5 "/sys/block/$d/device/vpd_pg80" 2>/dev/null # of SATA and SAS, lsblk has that of NVMe
 		} | tr -cd '\n\040-\176' | awk 'NF {print; exit}' | clean) # with udev lsblk has it, too
-		echo "$d|$(bytes "$d")|$(lsblk -dno MODEL,TRAN "/dev/$d" | clean)|$serial"
+		ids=$(cat "/sys/block/$d/nguid" "/sys/block/$d/eui" 2>/dev/null | tr -cd '0-9a-fA-F\n' | grep '[1-9a-fA-F]' | clean)
+		echo "$d|$(bytes "$d")|$(lsblk -dno MODEL,TRAN "/dev/$d" | clean)|$serial|$ids"
 	done
 }
 # has DISK: what is on it, a line for each partition or file system. Nothing at all only when it is

@@ -74,6 +74,7 @@ type client struct {
 	needsKey bool // Secure Boot is on there and our key is not enrolled
 
 	plan    *plan     // it may install itself, once (zerotouch.go)
+	taken   *plan     // the installer has it
 	stopped string    // why it did not
 	said    machineID // what its firmware told the menu last
 	menuAt  time.Time // when that was
@@ -527,6 +528,9 @@ func (cs *clients) sawMachine(mac, smbios string) {
 	c.said, c.menuAt = machineID{model, serial, id}, time.Now()
 	if model != "" || serial != "" {
 		cs.identify(c, id)
+		if c.Model != model || c.Serial != serial { // its network adapter is in another machine
+			c.Disks = nil
+		}
 		c.Model, c.Serial = model, serial
 	}
 }
@@ -550,6 +554,10 @@ func (app *webApp) takeNext(mac, arch, ip string, now, needsKey bool) string {
 	if !now {
 		c.installer, c.woken, c.found = time.Time{}, time.Time{}, nil
 		cs.menuAsked(c)
+		if p := c.taken; p != nil && p.stopped() == "" && p.stop("") {
+			cs.stopPlan(c, "the machine restarted before the installation began")
+		}
+		c.taken = nil
 		if l := c.restarted; l != nil && !slices.Contains(c.log, l) {
 			c.log = slices.Insert(c.log, 0, l)
 		}
@@ -783,9 +791,13 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if req.Next != nil && !app.takeBackPlan(c) {
+		problem(w, http.StatusConflict, tooLate)
+		return
+	}
 	old := *c
 	if req.Next != nil {
-		c.Next, c.plan, c.stopped = *req.Next, nil, ""
+		c.Next = *req.Next
 	}
 	if req.Name != nil {
 		c.Name = plainText(*req.Name, 64)
@@ -871,6 +883,10 @@ func (app *webApp) handleRemoveClient(w http.ResponseWriter, r *http.Request) {
 	c := cs.find(parseMAC(r.PathValue("mac")))
 	if c == nil {
 		problem(w, http.StatusNotFound, "no machine "+r.PathValue("mac"))
+		return
+	}
+	if !app.takeBackPlan(c) {
+		problem(w, http.StatusConflict, tooLate)
 		return
 	}
 	cs.consoles.close(c.MAC)

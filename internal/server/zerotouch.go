@@ -2,8 +2,10 @@ package server
 
 import (
 	"cmp"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -11,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -37,6 +40,34 @@ type plan struct {
 	disks    []installDisk
 	disk     installDisk // that gets erased
 	boot     int64       // the start of the machine that uses it, 0 = it waits
+
+	mu      sync.Mutex // for both, which the machine and its installer share
+	over    string     // why it does not count any more
+	started bool       // the installer has its answers: it is too late
+}
+
+// stop ends it also in an installer that has it already; false: that one erases the disk.
+func (p *plan) stop(why string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.started {
+		p.over = cmp.Or(p.over, why)
+	}
+	return !p.started
+}
+
+func (p *plan) stopped() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.over
+}
+
+// start: from now on nothing stops it. Else why it is over.
+func (p *plan) start() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.started = p.over == ""
+	return p.over
 }
 
 type planJSON struct {
@@ -64,6 +95,20 @@ type knownDisks struct {
 	List []installDisk
 }
 
+// readDisk reads name|bytes|model|serial number, and from Linux the other numbers of an NVMe disk.
+func readDisk(line string) (d installDisk, ok bool) {
+	f := strings.Split(line, "|")
+	if len(f) != 4 && len(f) != 5 {
+		return d, false
+	}
+	size, _ := strconv.ParseInt(f[1], 10, 64)
+	d = installDisk{Name: f[0], Size: size, Model: strings.TrimSpace(f[2]), Serial: strings.TrimSpace(f[3])}
+	if len(f) == 5 {
+		d.IDs = strings.Fields(strings.ToUpper(f[4]))
+	}
+	return d, true
+}
+
 // readDiskIDs reads the disks in a report of the hardware, nil = it does not tell.
 func readDiskIDs(body string) (disks []installDisk) {
 	for line := range strings.Lines(body) {
@@ -71,9 +116,8 @@ func readDiskIDs(body string) (disks []installDisk) {
 			d := &disks[len(disks)-1]
 			d.Has = append(d.Has, v)
 		} else if v, ok := strings.CutPrefix(strings.TrimSpace(line), "diskid "); ok {
-			if f := strings.Split(plainText(v, 200), "|"); len(f) == 4 && len(disks) < 32 {
-				size, _ := strconv.ParseInt(f[1], 10, 64)
-				disks = append(disks, installDisk{Name: f[0], Size: size, Model: strings.TrimSpace(f[2]), Serial: strings.TrimSpace(f[3])})
+			if d, ok := readDisk(plainText(v, 300)); ok && len(disks) < 32 {
+				disks = append(disks, d)
 			}
 		}
 	}
@@ -87,13 +131,18 @@ func (cs *clients) setDisks(c *client, disks []installDisk) {
 	}
 	list := []installDisk{}
 	for _, d := range disks[:min(len(disks), 32)] {
-		d = installDisk{plainText(d.Name, 16), d.Size, plainText(d.Model, 80), plainText(d.Serial, 80), slices.Clone(d.Has[:min(len(d.Has), 20)])}
+		d = installDisk{plainText(d.Name, 16), d.Size, plainText(d.Model, 80), plainText(d.Serial, 80), slices.Clone(d.Has[:min(len(d.Has), 20)]), slices.Clone(d.IDs[:min(len(d.IDs), 4)])}
 		for i := range d.Has {
 			d.Has[i] = plainText(d.Has[i], 80)
 		}
+		for i := range d.IDs {
+			d.IDs[i] = plainText(d.IDs[i], 40)
+		}
 		list = append(list, d)
 	}
-	same := func(a, b installDisk) bool { return a.key() == b.key() && slices.Equal(a.Has, b.Has) }
+	same := func(a, b installDisk) bool {
+		return a.key() == b.key() && slices.Equal(a.Has, b.Has) && slices.Equal(a.IDs, b.IDs)
+	}
 	if now := time.Now().Unix(); c.Disks == nil || !slices.EqualFunc(c.Disks.List, list, same) || now-c.Disks.At > 3600 { // spares an SD card
 		c.Disks = &knownDisks{now, list}
 		cs.changed(c.MAC)
@@ -113,7 +162,7 @@ func (d installDisk) key() string { return fmt.Sprintf("%d|%s|%s", d.Size, d.Mod
 
 var (
 	diskBus = regexp.MustCompile(`(?i)^(ata|nvme|scsi|usb) | ?\b(ata|sata|sas|nvme|usb|mmc|scsi|spi|virtio)$`)
-	// for many NVMe disks Windows tells this instead of the serial number: 0025_3856_01B4_1C2D.
+	// for many NVMe disks Windows tells this instead of the serial number: 0025_3856_01B4_1C2D. Linux tells it beside that
 	windowsSerial = regexp.MustCompile(`^[0-9A-F]{4}(_[0-9A-F]{4})+\.?$`)
 )
 
@@ -131,11 +180,20 @@ func diskSerial(d installDisk) string {
 	return s
 }
 
-// alike: they could be the same disk. Linux cuts off a long model.
-func alike(a, b installDisk) bool {
-	if s, t := diskSerial(a), diskSerial(b); s != t && s != "" && t != "" && windowsSerial.MatchString(s) == windowsSerial.MatchString(t) {
-		return false
+// sameNumber: both tell the same one, or both tell none.
+func sameNumber(a, b installDisk) bool {
+	s, t := diskSerial(a), diskSerial(b)
+	is := func(windows string, d installDisk) bool {
+		return windowsSerial.MatchString(windows) && slices.Contains(d.IDs, strings.NewReplacer("_", "", ".", "").Replace(windows))
 	}
+	return s == t || is(t, a) || is(s, b)
+}
+
+// alike: they are the same disk, as far as they tell.
+func alike(a, b installDisk) bool { return sameNumber(a, b) && looksLike(a, b) }
+
+// looksLike: the size and the model. Linux cuts off a long one.
+func looksLike(a, b installDisk) bool {
 	m, n := strings.ToLower(diskModel(a)), strings.ToLower(diskModel(b))
 	return a.Size == b.Size && (strings.HasPrefix(m, n) || strings.HasPrefix(n, m)) && (m == "") == (n == "")
 }
@@ -157,8 +215,10 @@ func count(disks []installDisk, is func(installDisk) bool) (n int, last installD
 func (p *plan) find(now []installDisk) (string, error) {
 	now = internalDisks(now)
 	n, d := count(now, func(d installDisk) bool { return alike(p.disk, d) })
-	twins, twin := count(now, func(d installDisk) bool { return diskSerial(d) != "" && diskSerial(d) == diskSerial(p.disk) })
-	switch {
+	twins, twin := count(now, func(d installDisk) bool { return diskSerial(d) != "" && sameNumber(p.disk, d) })
+	switch other, _ := count(now, func(d installDisk) bool { return looksLike(p.disk, d) }); {
+	case n == 0 && other > 0:
+		return "", errors.New("the disk has another serial number now, or tells none: " + p.disk.about())
 	case n == 0:
 		return "", errors.New("the disk is not there: " + p.disk.about())
 	case n > 1 || twins > 1 || twins == 1 && twin.Name != d.Name:
@@ -174,6 +234,36 @@ func (p *plan) find(now []installDisk) (string, error) {
 		}
 	}
 	return d.Name, nil
+}
+
+// otherContents: there is something else on the disk than somebody has agreed to erase. Nil at first: they knew that nobody
+// had looked. Windows names what it finds in its own way, so there only an empty disk counts.
+func otherContents(then, now installDisk, windows bool) bool {
+	parts := func(d installDisk) (list []string) {
+		for _, has := range d.Has {
+			has = strings.Map(func(r rune) rune {
+				if r > '~' || r == '|' {
+					return ' '
+				}
+				return r
+			}, plainText(has, 80))
+			// the name of a disk can change; the rest is no partition: "Data that Linux does not know"
+			if has, ok := strings.CutPrefix(has, d.Name); ok {
+				list = append(list, strings.Join(strings.Fields(has), " "))
+			}
+		}
+		return list
+	}
+	switch before := parts(then); {
+	case then.Has == nil:
+		return false
+	case len(then.Has) == 0:
+		return len(now.Has) > 0
+	case windows:
+		return len(before) == 0 && slices.ContainsFunc(now.Has, func(s string) bool { return s != "unknown data" })
+	default:
+		return !slices.Equal(before, parts(now))
+	}
 }
 
 // refuses tells why the plan is not for the machine that has just asked for its next boot. c.said: what its firmware said.
@@ -209,6 +299,9 @@ func (cs *clients) expirePlan(c *client) {
 func (cs *clients) stopPlan(c *client, why string) {
 	if c.plan != nil {
 		c.Next = "" // what else is picked takes the plan back
+	}
+	if c.taken != nil && c.taken.stop(why) {
+		c.taken = nil
 	}
 	c.plan, c.stopped = nil, why
 	slog.Warn("zero touch: not installed", "mac", c.MAC, "why", why)
@@ -250,14 +343,34 @@ func (cs *clients) takePlan(mac string, boot int64, isNew bool) *plan {
 		return nil
 	}
 	p := c.plan
-	c.plan = nil
+	c.plan, c.taken = nil, p
 	return p
+}
+
+// takeBackPlan ends the plan of c, also in the installer that has just come up there. False: it erases the disk already.
+// The caller holds the mu of the clients.
+func (app *webApp) takeBackPlan(c *client) bool {
+	if c.taken != nil && !c.taken.stop("somebody took it back") && app.installs.erases(c.MAC) {
+		return false
+	}
+	c.plan, c.taken, c.stopped = nil, nil, ""
+	return true
+}
+
+const tooLate = "too late, the installation has begun"
+
+// erases: an installation goes on there.
+func (l *installs) erases(mac string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	run, _ := l.find(mac)
+	return run != nil && slices.Contains([]string{"answered", "started", "loading", "writing", "finishing"}, run.status.State)
 }
 
 // shown is the status for the web UI.
 func (i *installRun) shown() installStatus {
 	s := i.status
-	if s.State == "waiting" && i.plan != nil {
+	if s.State == "waiting" && i.plan != nil && i.plan.stopped() == "" {
 		s.State = "auto"
 	}
 	return s
@@ -297,6 +410,9 @@ func (app *webApp) startPlan(i *installRun) error {
 	if err != nil {
 		return err
 	}
+	if otherContents(p.disk, i.offer.disk(name), i.offer.Windows != nil) {
+		return errors.New("there is something else on the disk now")
+	}
 	a := p.answers
 	if own := p.defaults.answerFile(a.Image); own != nil && a.Disk != name {
 		return fmt.Errorf("the answer file erases %s, and the picked disk is %s", a.Disk, name)
@@ -312,6 +428,9 @@ func (app *webApp) startPlan(i *installRun) error {
 	}
 	if errs := check(i.offer); len(errs) > 0 {
 		return errors.New(errs[0].Detail)
+	}
+	if why := p.start(); why != "" {
+		return errors.New(why)
 	}
 	i.password = a.Password
 	if err := i.give(a); err != nil {
@@ -382,25 +501,43 @@ func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error)
 	return list, nil
 }
 
-var installTo = regexp.MustCompile(`(?s)<InstallTo>.*?<DiskID>\s*(\d+)\s*</DiskID>.*?</InstallTo>`)
-
-// onlyDisk returns the disk that the file erases, or why nobody can say that it is only that one.
+// onlyDisk returns the disk that the file erases, or why nobody can say that it is only that one. It reads as read does:
+// names without their prefix, and no comments.
 func (f answerFile) onlyDisk() (disk, bad string) {
+	const one = "it has to name one disk"
 	if len(f.Disks) != 1 {
-		return "", "it has to name one disk"
+		return "", one
 	}
-	for _, m := range installTo.FindAllStringSubmatch(f.Text, -1) {
-		if "Disk "+m[1] != f.Disks[0] {
-			return "", "it has to name one disk"
+	var path []string
+	winPE := false
+	for d := xml.NewDecoder(strings.NewReader(f.Text)); ; {
+		t, err := d.Token()
+		if err == io.EOF {
+			return f.Disks[0], ""
+		}
+		if err != nil {
+			return "", "it is no complete XML file"
+		}
+		switch t := t.(type) {
+		case xml.StartElement:
+			name := strings.ToLower(t.Name.Local)
+			path = append(path, name)
+			if name == "settings" {
+				winPE = !slices.ContainsFunc(t.Attr, func(a xml.Attr) bool {
+					return strings.EqualFold(a.Name.Local, "pass") && !strings.EqualFold(strings.TrimSpace(a.Value), "windowsPE")
+				})
+			}
+			if winPE && strings.Contains(name, "synchronouscommand") {
+				return "", "it runs commands in the setup, which could erase other disks"
+			}
+		case xml.EndElement:
+			path = path[:len(path)-1]
+		case xml.CharData:
+			if n := strings.TrimSpace(string(t)); n != "" && path != nil && path[len(path)-1] == "diskid" && "Disk "+n != f.Disks[0] {
+				return "", one
+			}
 		}
 	}
-	for _, part := range strings.Split(f.Text, "<settings")[1:] {
-		tag, _, _ := strings.Cut(part, ">")
-		if strings.Contains(tag, "windowsPE") && strings.Contains(strings.ToLower(part), "synchronouscommand") {
-			return "", "it runs commands in the setup, which could erase other disks"
-		}
-	}
-	return f.Disks[0], ""
 }
 
 // planZones are the time zones that Linux and Windows know.
@@ -483,9 +620,10 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 		installAnswers
 		Next     string `json:"next"`
 		Machines []struct {
-			MAC      string `json:"mac"`
-			Hostname string `json:"hostname"`
-			Disk     string `json:"disk"` // its key
+			MAC      string   `json:"mac"`
+			Hostname string   `json:"hostname"`
+			Disk     string   `json:"disk"` // its key
+			Has      []string `json:"has"`  // what the web UI has shown of it, nil = nothing
 		} `json:"machines"`
 	}
 	if !readJSON(w, r, &in) {
@@ -542,6 +680,8 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 			no("disk", "the machine has other disks now, pick again")
 		case disks[i].Bad != "":
 			no("disk", disks[i].Bad)
+		case m.Has != nil && !slices.Equal(m.Has, disks[i].Has):
+			no("disk", "there is something else on it now, look again")
 		default:
 			p.disks, p.disk = c.Disks.List, c.Disks.List[i]
 		}
@@ -583,7 +723,7 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 	if in.Confirm {
 		for mac, p := range plans {
 			c := cs.byMAC[mac]
-			c.Next, c.plan, c.stopped = in.Next, p, ""
+			c.Next, c.plan, c.taken, c.stopped = in.Next, p, nil, ""
 			slog.Info("zero touch: may install itself", "mac", mac, "system", p.system, "hostname", p.answers.Hostname, "disk", p.shown().Disk)
 			cs.note(c, "MENU", "May install "+p.system+" without questions at its next boot", false)
 			cs.changed(mac)

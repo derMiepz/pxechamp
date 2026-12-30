@@ -18,7 +18,7 @@
 	import { focusError, plain, submit } from '#lib/form.js';
 	import { freeSpace } from '#lib/freespace.svelte.js';
 	import { isPrivate, noKeyText, privateText, readKey, splitKey } from '#lib/sshkey.js';
-	import { data } from '#lib/store.svelte.js';
+	import { data, run, setNextBoot } from '#lib/store.svelte.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
 	import { browserZone } from '#lib/zones.js';
@@ -418,10 +418,15 @@
 	{/if}
 {:else if status.state !== 'waiting' && installStates[status.state]}
 	<Card.Header>
-		<Card.Title class="text-xl">Installing {status.hostname}</Card.Title>
-		<Card.Description>{installStates[status.state]}{status.percent ? ` · ${status.percent} %` : ''}</Card.Description>
+		<Card.Title class="text-xl">{status.state === 'auto' ? installStates.auto : `Installing ${status.hostname}`}</Card.Title>
+		<Card.Description>{status.state === 'auto' ? 'This erases the disk.' : installStates[status.state]}{status.percent ? ` · ${status.percent} %` : ''}</Card.Description>
 	</Card.Header>
-	<Card.Content><Progress value={status.percent} aria-label={installStates[status.state]} /></Card.Content>
+	<Card.Content class="grid gap-4">
+		<Progress value={status.percent} aria-label={installStates[status.state]} />
+		{#if status.state === 'auto'}
+			<Button variant="destructive" class="justify-self-start max-sm:h-12 max-sm:w-full" onclick={() => run(() => setNextBoot(mac, null), 'Stopped. Nothing was erased.')}>Stop</Button>
+		{/if}
+	</Card.Content>
 {:else if status.state === 'done'}
 	<Card.Header>
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>

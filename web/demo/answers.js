@@ -382,6 +382,7 @@ const routes = {
 		const m = s.machine(mac), t = next ? s.target(next) : null;
 		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
 		if (next !== undefined) (m.next = next), (m.plan = undefined);
+		if (next !== undefined && m.install?.state === 'auto') m.install.state = 'waiting';
 		if (name !== undefined) m.name = name.trim().slice(0, 64);
 		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
 		m.news();

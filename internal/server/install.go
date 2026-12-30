@@ -149,7 +149,8 @@ type installDisk struct {
 	Size   int64    `json:"size"`
 	Model  string   `json:"model"`
 	Serial string   `json:"serial"`
-	Has    []string `json:"has"` // the partitions and file systems on it, none: it is empty for sure
+	Has    []string `json:"has"`           // the partitions and file systems on it, none: it is empty for sure
+	IDs    []string `json:"ids,omitempty"` // the EUI-64 and the NGUID of an NVMe disk, which Windows tells as its serial number
 }
 
 type installAnswers struct {
@@ -773,6 +774,9 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	case s.State == "answered":
 		start()
 	case s.State == "waiting" && r.PostFormValue("keyboard") != "":
+		if i.plan != nil {
+			i.plan.stop("somebody pressed a key at the machine")
+		}
 		s.State, i.until, i.password, i.plan = "keyboard", time.Now().Add(installKept), "", nil
 	case s.State == "keyboard" && r.PostFormValue("start") != "":
 		i.image, i.until = r.PostFormValue("start"), time.Now().Add(installKept)
@@ -801,6 +805,8 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			if i.plan != nil {
 				i.plan, i.note, stopped = nil, "two installers say that they are this machine", i
 			}
+		} else if i.plan != nil && i.plan.stopped() != "" { // the machine knows it already
+			i.note, i.plan = i.plan.stopped(), nil
 		} else if i.plan != nil && time.Since(i.still) < planSettles {
 			state = "auto"
 		} else if i.plan != nil {
@@ -902,9 +908,9 @@ func readDisks(r *http.Request) []installDisk {
 			if n := len(disks); n > 0 {
 				disks[n-1].Has = append(disks[n-1].Has, has)
 			}
-		} else if f := strings.Split(line, "|"); len(f) == 4 {
-			size, _ := strconv.ParseInt(f[1], 10, 64)
-			disks = append(disks, installDisk{f[0], size, f[2], f[3], []string{}})
+		} else if d, ok := readDisk(line); ok {
+			d.Has = []string{}
+			disks = append(disks, d)
 		}
 	}
 	return disks
@@ -1022,7 +1028,10 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if a.Confirm {
-		i.plan = nil // somebody was faster
+		if i.plan != nil { // somebody was faster
+			i.plan.start()
+			i.plan = nil
+		}
 		if err := i.give(a); err != nil {
 			internal(w, err)
 			return

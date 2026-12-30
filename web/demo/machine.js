@@ -216,7 +216,7 @@ export class Machine {
 		this.install.state = 'auto';
 		this.do(async (sleep) => {
 			await sleep(3000);
-			this.doInstall({ ...answers, password: this.install.offer.password });
+			if (this.install?.state === 'auto') this.doInstall({ ...answers, password: this.install.offer.password });
 		});
 	}
 	doInstall(answers) {

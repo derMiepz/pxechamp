@@ -15,14 +15,14 @@ import (
 
 // The disk of a plan: found again for sure, or nothing gets erased.
 func TestPlanDisk(t *testing.T) {
-	ssd := installDisk{"sda", 500e9, "Samsung SSD 860 sata", "S3Z1", nil}
-	big := installDisk{"sdb", 4000e9, "WDC WD40EFRX sata", "WD-1", nil}
-	stick := installDisk{"sdc", 32e9, "SanDisk Ultra usb", "4C53", nil}
+	ssd := installDisk{"sda", 500e9, "Samsung SSD 860 sata", "S3Z1", nil, []string{"0025385601B41C2D"}}
+	big := installDisk{"sdb", 4000e9, "WDC WD40EFRX sata", "WD-1", nil, nil}
+	stick := installDisk{"sdc", 32e9, "SanDisk Ultra usb", "4C53", nil, nil}
 	with := func(d installDisk, f func(*installDisk)) installDisk { f(&d); return d }
 	name := func(d installDisk, n string) installDisk { return with(d, func(d *installDisk) { d.Name = n }) }
 	blank := func(d installDisk) installDisk { return with(d, func(d *installDisk) { d.Serial = "" }) }
-	windows := installDisk{"Disk 1", 500e9, "ATA Samsung SSD 860 EVO 500GB", "0025_3856_01B4_1C2D.", nil}
-	vda, vdb := installDisk{"vda", 10e9, "virtio", "", nil}, installDisk{"vdb", 20e9, "virtio", "", nil}
+	windows := installDisk{"Disk 1", 500e9, "ATA Samsung SSD 860 EVO 500GB", "0025_3856_01B4_1C2D.", nil, nil}
+	vda, vdb := installDisk{"vda", 10e9, "virtio", "", nil, nil}, installDisk{"vdb", 20e9, "virtio", "", nil, nil}
 	for i, c := range []struct {
 		known []installDisk // the first one is picked
 		now   []installDisk
@@ -31,22 +31,25 @@ func TestPlanDisk(t *testing.T) {
 		{[]installDisk{ssd, big}, []installDisk{name(big, "sda"), name(ssd, "sdb")}, "sdb"},
 		{[]installDisk{ssd}, []installDisk{ssd, big, stick}, "sda"},
 		{[]installDisk{ssd}, []installDisk{big}, "is not there"},
-		{[]installDisk{ssd}, []installDisk{with(ssd, func(d *installDisk) { d.Serial = "S999" })}, "is not there"}, // a new one of the same kind
+		{[]installDisk{ssd}, []installDisk{with(ssd, func(d *installDisk) { d.Serial = "S999" })}, "another serial number"}, // a new one of the same kind
 		{[]installDisk{ssd}, []installDisk{with(ssd, func(d *installDisk) { d.Size++ })}, "is not there"},
 		{[]installDisk{ssd}, []installDisk{with(ssd, func(d *installDisk) { d.Model = "Seagate sata" })}, "is not there"},
-		{[]installDisk{with(ssd, func(d *installDisk) { d.Serial = windows.Serial })}, []installDisk{with(windows, func(d *installDisk) { d.Serial = "0025_3856_01B4_FFFF." })}, "is not there"},
+		{[]installDisk{with(ssd, func(d *installDisk) { d.Serial = windows.Serial })}, []installDisk{with(windows, func(d *installDisk) { d.Serial = "0025_3856_01B4_FFFF." })}, "another serial number"},
 		{[]installDisk{ssd}, []installDisk{ssd, name(ssd, "sdb")}, "two disks look"},
 		{[]installDisk{ssd}, []installDisk{with(ssd, func(d *installDisk) { d.Model = "Samsung SSD 860 usb" })}, "is not there"},
 		{[]installDisk{ssd, big}, []installDisk{windows, name(big, "Disk 0")}, "Disk 1"},
 		{[]installDisk{ssd, big, stick}, []installDisk{windows, name(big, "Disk 0")}, "Disk 1"}, // Windows shows no USB disks
-		{[]installDisk{ssd}, []installDisk{windows, big}, "other disks now"},
+		{[]installDisk{ssd}, []installDisk{windows, big}, "Disk 1"},                             // one that was added
 		{[]installDisk{ssd}, []installDisk{windows, name(windows, "Disk 2")}, "two disks look"},
 		{[]installDisk{vda, vdb}, []installDisk{name(vdb, "vda"), name(vda, "vdb")}, "vdb"},
 		{[]installDisk{vda, vdb}, []installDisk{vda}, "other disks now"},
 		{[]installDisk{vda}, []installDisk{vdb}, "is not there"},
-		{[]installDisk{blank(ssd)}, []installDisk{ssd}, "sda"},
+		{[]installDisk{blank(ssd)}, []installDisk{ssd}, "another serial number"},
 		{[]installDisk{ssd}, nil, "is not there"},
-		{[]installDisk{ssd}, []installDisk{blank(ssd), with(big, func(d *installDisk) { d.Serial = ssd.Serial })}, "two disks look"}, // the number is on another disk
+		{[]installDisk{ssd}, []installDisk{blank(ssd), with(big, func(d *installDisk) { d.Serial = ssd.Serial })}, "another serial number"}, // the number is on another disk
+		{[]installDisk{ssd}, []installDisk{blank(ssd)}, "another serial number"},
+		{[]installDisk{ssd, big}, []installDisk{with(windows, func(d *installDisk) { d.Serial = "0025_3856_01B4_FFFF." }), name(big, "Disk 0")}, "another serial number"}, // Windows, another SSD of this model
+		{[]installDisk{with(ssd, func(d *installDisk) { d.IDs = nil }), big}, []installDisk{windows, name(big, "Disk 0")}, "another serial number"},                       // nobody can say that it is this one
 	} {
 		p := &plan{disks: c.known, disk: c.known[0]}
 		got, err := p.find(c.now)
@@ -123,6 +126,11 @@ func (ts *testApp) boots(t *testing.T, mac, serial string) bool {
 // comesUp is Quick install that has come up there, with these disks; it returns the answer to its first question.
 func (ts *testApp) comesUp(t *testing.T, token, mac string, disks ...string) string {
 	t.Helper()
+	for i, d := range disks { // with what the scan has seen there
+		if name, about, _ := strings.Cut(d, "|"); about == disk1 && (i+1 == len(disks) || disks[i+1][0] != '\t') {
+			disks[i] += "\n\t" + name + "1 10G ext4 root"
+		}
+	}
 	ts.machine(t, token, url.Values{"new": {"1"}, "mac": {mac}, "keymaps": {"us\nde"}, "zones": {"Etc/UTC\nEurope/Berlin"}, "disks": {hex.EncodeToString([]byte(strings.Join(disks, "\n") + "\n"))}})
 	return ts.machine(t, token, url.Values{})
 }
@@ -228,10 +236,14 @@ func TestZeroTouchRefused(t *testing.T) {
 	}
 	allow()
 	menu("another machine with this network adapter", "PC2", "another machine")
-	ts.boots(t, mac1, "PC1")
-	ts.app.clients.knowsDisks(mac1, []installDisk{{"sda", 20e9, "Samsung sata", "S1AA", nil}, {"sdb", 40e9, "WDC sata", "WD22", nil}})
+	known := func() { // the disks of the other machine are not those of this one
+		ts.boots(t, mac1, "PC1")
+		ts.app.clients.knowsDisks(mac1, []installDisk{{"sda", 20e9, "Samsung sata", "S1AA", nil, nil}, {"sdb", 40e9, "WDC sata", "WD22", nil, nil}})
+	}
+	known()
 	allow()
 	menu("a machine that says nothing", "", "another machine")
+	known()
 	allow()
 	cl().plan.until = time.Now()
 	menu("a day later", "PC1", "24 hours")
@@ -299,7 +311,7 @@ func TestZeroTouchRefused(t *testing.T) {
 			t.Errorf("it goes by itself later: %s", got)
 		}
 		delete(ts.app.installs.runs, token)
-		ts.app.clients.knowsDisks(mac1, []installDisk{{"sda", 20e9, "Samsung sata", "S1AA", nil}})
+		ts.app.clients.knowsDisks(mac1, []installDisk{{"sda", 20e9, "Samsung sata", "S1AA", nil, nil}})
 	}
 
 	// the disks have to stay the same for a while, somebody at the keyboard and a second installer stop it
@@ -343,7 +355,7 @@ func TestZeroTouchRefused(t *testing.T) {
 func TestZeroTouchSeveral(t *testing.T) {
 	ts, c := newPlanApp(t)
 	ts.boots(t, mac2, "PC2")
-	ts.app.clients.knowsDisks(mac2, []installDisk{{"sda", 20e9, "Samsung sata", "S1AA", nil}})
+	ts.app.clients.knowsDisks(mac2, []installDisk{{"sda", 20e9, "Samsung sata", "S1AA", nil, nil}})
 	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "pc-1", disk1}, [3]string{mac2, "PC-1", disk1}), 422, `"field":"hostname `+mac2+`","detail":"another machine`)
 	if ts.app.clients.byMAC[mac1].plan != nil {
 		t.Error("one of two may install itself")
@@ -371,8 +383,11 @@ func TestPlanAnswerFile(t *testing.T) {
 		disk + `<InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo>`: "",
 		disk + `<InstallTo><DiskID>1</DiskID></InstallTo>`:                             "one disk",
 		``: "one disk",
-		disk + `</settings><settings pass="windowsPE"><RunSynchronousCommand>x</RunSynchronousCommand>`:  "commands",
-		disk + `</settings><settings pass="specialize"><RunSynchronousCommand>x</RunSynchronousCommand>`: "",
+		disk + `</settings><settings pass="windowsPE"><RunSynchronousCommand>x</RunSynchronousCommand>`:                "commands",
+		`<InstallTo><!-- <DiskID>0</DiskID> --><DiskID>1</DiskID></InstallTo>` + disk:                                  "one disk",
+		disk + `<x:RunAsynchronousCommand xmlns:x="y"/>`:                                                               "commands",
+		disk + `</settings><u:settings xmlns:u="y" pass="WindowsPE"><u:RunSynchronousCommand/></u:settings><settings>`: "commands",
+		disk + `</settings><settings pass="specialize"><RunSynchronousCommand>x</RunSynchronousCommand>`:               "",
 	} {
 		f := answerFile{Text: `<unattend><settings pass="windowsPE">` + text + `</settings></unattend>`}
 		if err := f.read(); err != nil {
@@ -381,6 +396,17 @@ func TestPlanAnswerFile(t *testing.T) {
 		if got, why := f.onlyDisk(); (why == "") != (bad == "") || !strings.Contains(why, bad) || bad == "" && got != "Disk 0" {
 			t.Errorf("%s: %q %q", text, got, why)
 		}
+	}
+}
+
+// The names in a file can have a prefix.
+func TestPlanAnswerFilePrefix(t *testing.T) {
+	f := answerFile{Text: `<u:unattend xmlns:u="urn:schemas-microsoft-com:unattend"><u:settings pass="windowsPE"><u:RunSynchronousCommand/><u:DiskConfiguration><u:Disk><u:DiskID>0</u:DiskID></u:Disk></u:DiskConfiguration></u:settings></u:unattend>`}
+	if err := f.read(); err != nil {
+		t.Fatal(err)
+	}
+	if disk, bad := f.onlyDisk(); !strings.Contains(bad, "commands") {
+		t.Errorf("%q %q", disk, bad)
 	}
 }
 
@@ -400,7 +426,7 @@ func TestZeroTouchWindows(t *testing.T) {
 	body := `{"confirm":true,"next":"` + server2025 + `/unattended","image":"SERVERSTANDARD","user":"Administrator","timezone":"Europe/Berlin","keymap":"de","password":"typed","machines":[{"mac":"` + mac1 + `","hostname":"box","disk":"64000000000|Samsung SSD 980 nvme|S649NX0T"}]}`
 	allow := func() string {
 		t.Helper()
-		ts.want(t, http.DefaultClient, "POST", "/client/hardware", "mac "+mac1+"\ncpu x\ndiskid nvme0n1|64000000000|Samsung SSD 980 nvme|S649NX0T\ndiskid sda|7|WDC sata|WD22\n", 204, "")
+		ts.want(t, http.DefaultClient, "POST", "/client/hardware", "mac "+mac1+"\ncpu x\ndiskid nvme0n1|64000000000|Samsung SSD 980 nvme|S649NX0T|0025385601b41c2d \ndiskid sda|7|WDC sata|WD22\n", 204, "")
 		ts.want(t, c, "POST", planPath, body, 204, "")
 		if got := ts.get(t, next); !strings.Contains(got, "set target "+server2025+"/unattended\n") {
 			t.Fatalf("next boot: %s", got)
@@ -427,7 +453,96 @@ func TestZeroTouchWindows(t *testing.T) {
 	}
 	run.status.State = "done"
 	b := strings.Repeat("b", 22)
-	if got := setup(b, allow(), nvme); !strings.HasPrefix(got, "state=waiting\nnote=") { // a disk is gone, and this one tells no serial number
+	other := strings.Replace(nvme, "1C2D", "FFFF", 1)
+	if got := setup(b, allow(), "Disk 0|7|WDC|WD22\n"+other); !strings.HasPrefix(got, "state=waiting\nnote=") { // another SSD of the same model
 		t.Errorf("other disks: %s", got)
 	}
+}
+
+// Take back, another next boot and deleting the machine reach an installer that has the plan already, until it begins.
+func TestPlanTakenBack(t *testing.T) {
+	next := func(id string) func(ts *testApp, c *http.Client, status int) {
+		return func(ts *testApp, c *http.Client, status int) {
+			ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"next":"`+id+`"}`, status, "")
+		}
+	}
+	for what, stop := range map[string]func(ts *testApp, c *http.Client, status int){
+		"taken back": next(""), "another boot": next("quick-install"),
+		"deleted": func(ts *testApp, c *http.Client, status int) {
+			ts.want(t, c, "DELETE", "/api/clients/"+mac1, "", status, "")
+		},
+	} {
+		for _, late := range []bool{false, true} {
+			ts, c := newPlanApp(t)
+			ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
+			ts.boots(t, mac1, "PC1")
+			planSettles = time.Hour
+			if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); got != "state=auto\n" {
+				t.Fatal(got)
+			}
+			planSettles = 0
+			if late {
+				if got := ts.machine(t, testToken, url.Values{}); !strings.HasPrefix(got, "state=start\n") {
+					t.Fatal(got)
+				}
+				stop(ts, c, 409)
+				ts.want(t, c, "PUT", "/api/v1/machines/"+mac1, `{"name":"x"}`, 204, "")
+				ts.machine(t, testToken, url.Values{"state": {"done"}, "percent": {"100"}})
+				stop(ts, c, 204)
+				continue
+			}
+			stop(ts, c, 204)
+			if got := ts.machine(t, testToken, url.Values{}); !strings.HasPrefix(got, "state=waiting\nnote=") {
+				t.Errorf("%s: %.40q", what, got)
+			}
+		}
+	}
+}
+
+// What is on the disk is what somebody has agreed to erase.
+func TestPlanContents(t *testing.T) {
+	d := func(name string, has ...string) installDisk {
+		return installDisk{Name: name, Has: append([]string{}, has...)}
+	}
+	for _, c := range []struct {
+		then, now installDisk
+		windows   bool
+		other     bool
+	}{
+		{d("sda", "sda1 10G ext4 root"), d("sda", "sda1 10G ext4 root"), false, false},
+		{d("sda", "sda1 10G ext4  Büro"), d("sdb", "sdb1 10G ext4 B ro"), false, false}, // another name, and the installer leaves out what is not ASCII
+		{d("nvme0n1", "nvme0n1p1 1G vfat", "mapper/vg-root 9G ext4"), d("nvme0n1", "nvme0n1p1 1G vfat"), false, false},
+		{d("sda", "sda1 10G ext4 root"), d("sda", "sda1 1G vfat", "sda2 9G ntfs Photos"), false, true},
+		{d("sda", "nothing that Linux knows"), d("sda", "sda1 10G ext4 root"), false, true},
+		{d("sda", "nothing that Linux knows"), d("sda", "Data that Linux does not know"), false, false},
+		{d("sda"), d("sda", "Data that Linux does not know"), false, true},
+		{d("sda"), d("sda"), false, false},
+		{installDisk{Name: "sda"}, d("sda", "sda1 10G ext4 root"), false, false}, // the page said that nobody has looked
+		{d("sda", "sda1 10G ext4 root"), d("Disk 0", "10 GB Linux"), true, false},
+		{d("sda"), d("Disk 0", "10 GB NTFS"), true, true},
+		{d("sda", "nothing that Linux knows"), d("Disk 0", "10 GB NTFS"), true, true},
+		{d("sda", "nothing that Linux knows"), d("Disk 0", "unknown data"), true, false},
+		{d("sda"), d("Disk 0"), true, false},
+	} {
+		if got := otherContents(c.then, c.now, c.windows); got != c.other {
+			t.Errorf("%q, now %q, Windows %v: %v", c.then.Has, c.now.Has, c.windows, got)
+		}
+	}
+	ts, c := newPlanApp(t)
+	body := planBody(true, [3]string{mac1, "box", disk1})
+	seen := func(has string) string { return strings.Replace(body, `"disk":`, `"has":["`+has+`"],"disk":`, 1) }
+	ts.want(t, c, "POST", planPath, seen("sda1 10G ntfs"), 422, "something else on it now")
+	ts.want(t, c, "POST", planPath, seen("sda1 10G ext4 root"), 204, "")
+	ts.boots(t, mac1, "PC1")
+	if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "\tsda1 1G vfat", "\tsda2 9G ntfs Photos", "sdb|"+disk2); !strings.HasPrefix(got, "state=waiting\nnote=") || !strings.Contains(got, "something else") {
+		t.Errorf("other contents: %.60q", got)
+	}
+}
+
+// Firmware without a UUID: the network adapter moves to another machine, whose disks nobody knows.
+func TestPlanOtherMachine(t *testing.T) {
+	ts, c := newPlanApp(t)
+	ts.boots(t, mac1, "PC2")
+	ts.want(t, c, "GET", planPath, "", 200, `"`+mac1+`":{"disks":[]`)
+	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 422, "not known yet")
 }

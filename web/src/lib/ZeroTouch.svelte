@@ -114,14 +114,24 @@
 				keymap,
 				keys: windows ? '' : offer.defaults.keys,
 				scripts: scripts.filter((s) => form.scripts[s.id] ?? s.always).map((s) => s.id),
-				machines: rows.map(({ mac, hostname, disk }) => ({ mac, hostname, disk }))
+				machines: rows.map((r) => ({ mac: r.mac, hostname: r.hostname, disk: r.disk, has: diskOf(r)?.has })) // has: as it is shown here
 			})
 		);
+	}
+	// a disk was refused: perhaps the machine has said something new about it
+	async function again(refused) {
+		if (!Object.keys(refused).some((f) => f.startsWith('disk '))) return;
+		const { machines } = await api.get('/install/plans').catch(() => ({ machines: {} }));
+		for (const r of rows) {
+			Object.assign(r, machines[r.mac]);
+			if (!diskOf(r)) r.disk = '';
+		}
 	}
 	async function check(ev) {
 		ev.preventDefault();
 		busy = true;
 		const refused = await send(false);
+		if (refused) await again(refused);
 		busy = false;
 		errors = refused ?? {};
 		if (refused) return focusError(element);
@@ -136,6 +146,7 @@
 		busy = true;
 		const refused = await send(true);
 		if (refused) {
+			await again(refused);
 			busy = review = false;
 			errors = refused;
 			return focusError(element);

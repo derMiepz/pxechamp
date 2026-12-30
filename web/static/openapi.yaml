@@ -76,6 +76,7 @@ paths:
       responses:
         "204": {description: Set}
         "400": {$ref: "#/components/responses/Refused"}
+        "409": {description: Too late for `next`. The machine installs itself and erases its disk already.}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}

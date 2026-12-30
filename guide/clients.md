@@ -16,11 +16,11 @@ Did it fail? **Last boot** tells you why.
 
 **Install** installs a system without anybody at the machine. Pick the system and the disk, click **Next**, then
 **Erase and install**. This erases the disk. The machine starts at once or at its next boot, within 24 hours, and only once.
-**Take back** stops it, and so does any key at the machine in the first seconds.
+**Take back** stops it. Is it about to begin? Click **Stop**, or press any key at the machine.
 
 Several machines: click **Select** in the list. **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
 
-PXEChamp must know the disks: start **Hardware scan** there once. If anything has changed since, the machine asks as usual.
+PXEChamp must know the disks: start **Hardware scan** there once. If the disk or what is on it has changed since, the machine asks as usual.
 
 ## Turn on
 
