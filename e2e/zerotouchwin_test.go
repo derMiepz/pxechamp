@@ -51,6 +51,13 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string) {
 		key = regexp.MustCompile(`"key":("[^"]*\|pxechamp")`).FindStringSubmatch(plans)
 	}
 	t.Logf("Linux: %s", regexp.MustCompile(`"machines":.*`).FindString(plans))
+	if eui64 != "" { // Linux trusts no identifier of a disk of QEMU (NVME_QUIRK_BOGUS_NID), so this says what it tells of a real one
+		body := "mac " + mac + "\ncpu x\ndiskid nvme0n1|68719476736|QEMU NVMe Ctrl nvme|pxechamp|" + strings.TrimPrefix(eui64, "0x") +
+			"\ndiskhas nothing that Linux knows\ndiskid sda|2147483648|QEMU HARDDISK sata|E2EKEEP1|\n"
+		if out, err := exec.Command("sudo", "ip", "netns", "exec", ns+"-server", "curl", "-sS", "--fail-with-body", "--data-binary", body, "http://10.99.0.2:7930/client/hardware").CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
 	system := regexp.MustCompile(`"next":"` + id + `/unattended","image":("[^"]*"),"label":"` + label + `"`).FindStringSubmatch(plans)
 	if system == nil {
 		t.Fatalf("no %s: %.600s", label, plans)

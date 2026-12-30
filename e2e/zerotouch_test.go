@@ -114,7 +114,7 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 	if !strings.Contains(got, "root=yes") {
 		t.Error(got)
 	}
-	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /"); err != nil || !strings.HasPrefix(out, "zero\n") {
+	if out, err := n.ssh(ip, login{"champ", "password1"}, "hostname; lsblk -nro SERIAL,MOUNTPOINT,PKNAME,NAME; findmnt -no SOURCE /; tail -n +1 /sys/block/nvme*/{wwid,eui,nguid} 2>&1"); err != nil || !strings.HasPrefix(out, "zero\n") {
 		t.Errorf("%v %s", err, out)
 	} else {
 		t.Log(out)
