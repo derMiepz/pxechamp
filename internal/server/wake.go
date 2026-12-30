@@ -184,7 +184,7 @@ func (c *client) gone() bool {
 		starts = time.Time{} // since is when that was
 	}
 	return c.silent >= enough && time.Since(starts) > quiet && time.Since(c.woken) > quiet &&
-		time.Since(time.Unix(c.LastSeen, 0)) > linkUp
+		time.Since(c.logged) > linkUp // not LastSeen: an open menu keeps that new, also of a machine that was turned off in it
 }
 
 // off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too. One that

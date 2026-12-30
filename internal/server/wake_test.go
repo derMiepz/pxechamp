@@ -116,7 +116,10 @@ func TestAsk(t *testing.T) {
 		t.Helper()
 		for range times {
 			change(func(c *client) {
-				c.asked, c.LastSeen = time.Time{}, min(c.LastSeen, time.Now().Add(-2*time.Minute).Unix())
+				c.asked = time.Time{}
+				if old := time.Now().Add(-2 * linkUp); c.logged.After(old) {
+					c.logged, c.LastSeen = old, min(c.LastSeen, old.Unix())
+				}
 			})
 			ts.want(t, c, "POST", path, "", 204, "")
 		}
@@ -253,8 +256,9 @@ func TestAskInMenu(t *testing.T) {
 	ask := func() {
 		cs.mu.Lock()
 		o := cs.byMAC[mac1]
-		o.asked, o.IP, o.addr, o.LastSeen = time.Time{}, "10.0.0.9", "", time.Now().Add(-2*time.Minute).Unix()
+		o.asked, o.IP, o.addr, o.logged = time.Time{}, "10.0.0.9", "", time.Now().Add(-2*linkUp)
 		cs.mu.Unlock()
+		cs.save() // twice a minute: an open menu is no sign of life
 		ts.want(t, c, "POST", "/api/clients/"+mac1+"/ask", "", 204, "")
 	}
 	open := func() bool {
@@ -275,6 +279,7 @@ func TestAskInMenu(t *testing.T) {
 	if open() {
 		t.Error("nobody answers, and the menu is still open")
 	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"off":true`)
 }
 
 // Not for a machine that has just asked for the network, and when that is long enough ago the page learns it at once.
@@ -296,7 +301,7 @@ func TestAskStarting(t *testing.T) {
 	ask()
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"off":false`)
 	cs.mu.Lock()
-	cs.byMAC[mac1].LastSeen = time.Now().Add(-2 * linkUp).Unix() // the time runs out between two questions
+	cs.byMAC[mac1].logged = time.Now().Add(-2 * linkUp) // the time runs out between two questions
 	cs.mu.Unlock()
 	time.Sleep(1200 * time.Millisecond) // the event of the DHCP request is through
 	events := ts.listen(t, c)
