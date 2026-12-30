@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
@@ -638,5 +639,44 @@ func TestRegexTimeout(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Error("the regular expression runs on")
+	}
+}
+
+// resolve.js goes on with another address when the first one fails, and what it says about that is in the log of the server.
+func TestResolveFallback(t *testing.T) {
+	ts := newTestApp(t)
+	var log safeBuffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(old)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/first/") {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, "7")
+	}))
+	defer s.Close()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close() // nobody answers there
+	writePlugin(t, ts.app.about.Data, "mine", map[string]string{"entry.yaml": jsYAML, "resolve.js": `function version() {
+  for (const from of ["` + s.URL + `/first/v", "` + gone.URL + `/v", "` + s.URL + `/v"]) {
+    try {
+      return http.get(from);
+    } catch (e) {
+      log("not from there:", e);
+    }
+  }
+}
+function resolve() { return {version: version(), url: "` + s.URL + `/k"} }`})
+	ts.app.plugins.scan()
+	ts.app.upd.update(&job{ctx: context.Background()}, ts.app.upd.entry("mine"))
+	if v := installed(ts.app.about.Data, "mine"); v != "7" {
+		t.Errorf("installed is %q", v)
+	}
+	for _, want := range []string{`msg=update image=mine log="not from there: GoError: GET ` + s.URL + `/first/v: 404 Not Found`, "connection refused"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("no %s in\n%s", want, log.String())
+		}
 	}
 }

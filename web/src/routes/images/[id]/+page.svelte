@@ -4,11 +4,12 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
-	import { addImage, asked, data, run, updateNow } from '#lib/store.svelte.js';
+	import { addImage, asked, data, load, run, updateNow } from '#lib/store.svelte.js';
 	import { ago, bytes, dateTime, languageItems } from '#lib/format.js';
 	import { isBusy, percent, progressText } from '#lib/image.js';
 	import BackLink from '#lib/BackLink.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+	import EditText from '#lib/EditText.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import OwnBadge from '#lib/OwnBadge.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
@@ -62,20 +63,13 @@
 		saving = false;
 	}
 
-	// an ISO of somebody's own: what PXEChamp says of it, and its name
+	// an ISO of somebody's own: what PXEChamp says of it
 	const iso = $derived(e?.iso && data.isos.find((i) => i.file === e.iso));
 	const isoPath = $derived(`/isos/${encodeURIComponent(e?.iso)}`);
 	const same = $derived(iso && data.entries.find((o) => o.id === iso.same));
-	let name = $state('');
-	let naming = $state(false);
-	$effect(() => {
-		if (id) name = untrack(() => e.name);
-	});
-	async function rename(ev) {
-		ev.preventDefault();
-		naming = true;
-		if (await run(() => api.put(isoPath, { name }), 'Saved')) name = e?.name ?? '';
-		naming = false;
+	async function rename(name) {
+		await api.put(isoPath, { name });
+		await load().catch(() => {}); // it is saved
 	}
 
 	// a Windows: the picked one shows until the reload brings it
@@ -112,7 +106,13 @@
 
 {#snippet heading(e)}
 	<Card.Title class="flex min-w-0 items-center gap-2 text-xl">
-		<EntryIcon {e} class="text-muted-foreground size-6 shrink-0" /> <span class="min-w-0 break-words">{e.name} <OwnBadge {e} /></span>
+		<EntryIcon {e} class="text-muted-foreground size-6 shrink-0" />
+		{#if iso}
+			<div class="ml-1 min-w-0"><EditText id="iso {e.iso}" label="Name" value={e.name} max={60} save={rename} class="text-xl leading-snug font-medium md:text-xl" /></div>
+			<OwnBadge {e} />
+		{:else}
+			<span class="min-w-0 break-words">{e.name} <OwnBadge {e} /></span>
+		{/if}
 	</Card.Title>
 	<Card.Description>
 		{#if e.category}<span class="capitalize">{e.category}</span>{/if}{e.category && e.tags?.length ? ' · ' : ''}{(e.tags ?? []).join(' · ')}
@@ -173,18 +173,6 @@
 			</dl>
 		</Card.Content>
 	</Card.Root>
-
-	{#if iso}
-		<Card.Root>
-			<Card.Header><Card.Title>Name</Card.Title></Card.Header>
-			<Card.Content>
-				<form class="flex gap-2" onsubmit={rename}>
-					<Input bind:value={name} maxlength={60} autocomplete="off" aria-label="Name" />
-					<Button type="submit" variant="outline" loading={naming} disabled={name.trim() === e.name}>Save</Button>
-				</form>
-			</Card.Content>
-		</Card.Root>
-	{/if}
 
 	{#if e.languages}
 		<Card.Root>

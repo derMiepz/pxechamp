@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -141,18 +140,6 @@ func (st entryState) language(e *Entry) string {
 		return ""
 	}
 	return cmp.Or(st.Picked, "en-us")
-}
-
-// accepted tells whether somebody has accepted the licence terms of e, if it has any.
-func accepted(db *sql.DB, e *Entry) bool {
-	return !e.Terms || slices.Contains(strings.Fields(settingOr(db, "terms", "")), e.ID)
-}
-
-func accept(db *sql.DB, e *Entry) error {
-	if accepted(db, e) {
-		return nil
-	}
-	return setSetting(db, "terms", strings.TrimSpace(settingOr(db, "terms", "")+" "+e.ID))
 }
 
 // syncEntries adds rows for new entries and makes the versions match the files on disk

@@ -10,9 +10,9 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { toast } from 'svelte-sonner';
 
-	// saved: windows of GET /install/defaults, reload gets it anew
-	let { saved = { user: '', keymap: '' }, reload } = $props();
-	const fresh = () => ({ user: saved.user, keymap: saved.keymap });
+	// saved: windows of GET /install/defaults, zones: its time zones, reload gets it anew
+	let { saved = { user: '', keymap: '', timezone: '' }, zones, reload } = $props();
+	const fresh = () => ({ user: saved.user, keymap: saved.keymap, timezone: saved.timezone });
 	let form = $state(fresh());
 	let errors = $state({});
 	let busy = $state(false);
@@ -41,8 +41,8 @@
 		<Card.Title>Defaults</Card.Title>
 		<Card.Description>Filled in for every Windows. You set the password on the page of each machine.</Card.Description>
 	</Card.Header>
-	<Card.Content>
-		<form novalidate onsubmit={save} bind:this={element}>
+	<form class="contents" novalidate onsubmit={save} bind:this={element}>
+		<Card.Content>
 			<Field.Group>
 				<Field.Field data-invalid={!!errors.user}>
 					<Field.Label for="w-user">User</Field.Label>
@@ -55,11 +55,25 @@
 					<SearchSelect items={keymapItems(windowsKeymaps)} value={form.keymap || guessKeymap()} onpick={(k) => (form.keymap = k)} aria-label="Keyboard layout" aria-invalid={!!errors.keymap} />
 					{#if errors.keymap}<Field.Error>{errors.keymap}</Field.Error>{/if}
 				</Field.Field>
-				<div class="flex flex-wrap items-center gap-2">
-					<Button type="submit" variant="outline" loading={busy} disabled={!dirty}>Save</Button>
-					{#if dirty}<Button variant="ghost" onclick={discard}>Discard changes</Button>{/if}
-				</div>
+				<Field.Field data-invalid={!!errors.timezone}>
+					<Field.Title>Time zone</Field.Title>
+					<SearchSelect
+						items={zones.map((z) => ({ value: z, label: z }))}
+						value={form.timezone}
+						onpick={(z) => (form.timezone = z)}
+						onclear={form.timezone ? () => (form.timezone = '') : undefined}
+						clearLabel="Take that of the browser"
+						placeholder="That of the browser"
+						aria-label="Time zone"
+						aria-invalid={!!errors.timezone}
+					/>
+					{#if errors.timezone}<Field.Error>{errors.timezone}</Field.Error>{/if}
+				</Field.Field>
 			</Field.Group>
-		</form>
-	</Card.Content>
+		</Card.Content>
+		<Card.Footer class="justify-end gap-2">
+			{#if dirty}<Button variant="ghost" disabled={busy} onclick={discard}>Discard changes</Button>{/if}
+			<Button type="submit" loading={busy} disabled={!dirty}>Save</Button>
+		</Card.Footer>
+	</form>
 </Card.Root>

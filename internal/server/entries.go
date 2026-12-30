@@ -71,7 +71,6 @@ type Entry struct {
 	ForbiddenArgs []string `yaml:"forbidden_args"`
 	Size          int64    `yaml:"size"`      // of a big download in bytes, about; shown before it is turned on
 	Note          string   `yaml:"note"`      // shown before it is turned on
-	Terms         bool     `yaml:"terms"`     // licence terms of its maker have to be accepted before it is turned on
 	Languages     []string `yaml:"languages"` // to pick one of, resolve() gets it. en-us when nobody has
 	language      string   // the picked one
 	Login         string   `yaml:"login"` // of the system that starts, for the page of the machine
@@ -81,6 +80,7 @@ type Entry struct {
 	Resolve       string   `yaml:"-"` // the source of resolve.js, empty for entries without downloads
 	system        *Option  // the only one of the entry it uses that it starts, see Option.Entry
 	plugin        bool     // of the user, see plugins.go
+	warning       string   // about a plugin that is in the menu all the same
 	iso           *isoFile // the ISO in DATA/custom/isos that it boots, see isos.go
 	dir           fs.FS    // entries/ID/
 	shared        fs.FS    // entries/, with the scripts that several entries use
@@ -376,9 +376,6 @@ const afterScript = "imgfree\nchain --replace --autofree --timeout 10000 ${serve
 // with args appended to the kernel command line. A download without progress for a minute
 // fails, so that a dead connection ends in the menu and not in a client that waits forever.
 func (e *Entry) ipxe(url, args string) (string, error) {
-	if e.iso != nil {
-		url += "/" + e.iso.stamp()
-	}
 	text := strings.TrimSpace(e.Script) + "\n" + afterScript
 	if e.Boot != nil {
 		watch, end, net := " ", "", ""

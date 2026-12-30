@@ -109,6 +109,7 @@ type installDefaults struct {
 	User   string `json:"user"`
 	Keys   string `json:"keys"` // one per line, its comment is the name
 	Keymap string `json:"keymap"`
+	Zone   string `json:"timezone"`       // "" = that of the browser, at the machine that of the internet connection
 	Hash   string `json:"hash,omitempty"` // never for the web UI
 	Saved  bool   `json:"saved"`          // there is a password
 
@@ -119,6 +120,7 @@ type installDefaults struct {
 	AnswerFiles []answerFile    `json:"answer_files,omitempty"` // for Windows
 
 	KeyList []sshKey `json:"key_list,omitempty"` // only for the web UI
+	Zones   []string `json:"zones,omitempty"`    // those that can be saved, too
 }
 
 // installScript is a post-install script: cloud-init of the new system runs it once, as somebody wrote it.
@@ -400,7 +402,9 @@ func (app *webApp) handleInstallDefaults(w http.ResponseWriter, r *http.Request)
 		internal(w, err)
 		return
 	}
-	writeJSON(w, d.forWeb())
+	d = d.forWeb()
+	d.Zones = savedZones()
+	writeJSON(w, d)
 }
 
 // changeInstallDefaults saves what change makes of them, one request at a time: each field, key or
@@ -434,6 +438,7 @@ func (app *webApp) handleSaveInstallDefaults(w http.ResponseWriter, r *http.Requ
 		Password string `json:"password"`
 		Forget   bool   `json:"forget"`
 		Keymap   string `json:"keymap"`
+		Zone     string `json:"timezone"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -446,10 +451,11 @@ func (app *webApp) handleSaveInstallDefaults(w http.ResponseWriter, r *http.Requ
 		if !installMap.MatchString(in.Keymap) {
 			errs.add("keymap", errors.New("pick a keyboard layout"))
 		}
+		errs.add("timezone", checkSavedZone(in.Zone))
 		if len(errs) > 0 {
 			return errs, nil
 		}
-		d.User, d.Keymap = in.User, in.Keymap
+		d.User, d.Keymap, d.Zone = in.User, in.Keymap, in.Zone
 		if in.Password != "" {
 			d.Hash, err = hashInstall(in.Password)
 		} else if in.Forget {
@@ -641,6 +647,20 @@ func (l *installs) now(mac string) *installNow {
 	return nil
 }
 
+// forget drops all runs of a machine that gets deleted, false: one is under way.
+func (l *installs) forget(macs []string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.expire()
+	for _, i := range l.runs {
+		if slices.Contains(macs, i.offer.MAC) && slices.Contains([]string{"keyboard", "answered", "started", "loading", "writing", "finishing"}, i.status.State) {
+			return false
+		}
+	}
+	maps.DeleteFunc(l.runs, func(_ string, i *installRun) bool { return slices.Contains(macs, i.offer.MAC) })
+	return true
+}
+
 // system finds one by its ID, an empty one when it is not there.
 func (o installOffer) system(id string) installSystem {
 	for _, s := range o.Systems {
@@ -729,7 +749,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 				io.WriteString(w, "password=saved\n")
 			}
 		}
-		fmt.Fprintf(w, "image=%s\nuser=%s\nkeymap=%s\n", offer.Image, d.User, d.Keymap)
+		fmt.Fprintf(w, "image=%s\nuser=%s\nkeymap=%s\ntimezone=%s\n", offer.Image, d.User, d.Keymap, d.Zone)
 		for _, s := range d.Scripts {
 			if s.Always {
 				fmt.Fprintf(w, "script=%s\n", s.consoleName())
@@ -778,13 +798,13 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
 	case state == "password" && i.secret != "":
-		io.WriteString(w, passwordScript(i.offer.Windows.url, token, s.User, i.secret))
+		io.WriteString(w, passwordScript(i.offer.Windows.url, token, i.secret))
 		return
 	case (slices.Contains([]string{"started", "loading", "writing", "finishing"}, s.State) || i.offer.Windows != nil && s.State == "failed") && slices.Contains([]string{"loading", "writing", "done", "failed"}, state):
 		n, _ := strconv.Atoi(r.PostFormValue("percent"))
 		s.State, s.Percent, s.Text, i.until = state, min(max(n, 0), 100), fromHex(r, "text"), time.Now().Add(i.kept())
 		if state == "done" {
-			i.secret = ""
+			i.secret, i.until = "", time.Now().Add(installKept) // the web UI shows the password that long
 			done, system = i.offer.MAC, installedOS{System: plainText(i.offer.system(i.image).Label, 64), Hostname: plainText(s.Hostname, 64)}
 			for name := range strings.Lines(fromHex(r, "scripts")) {
 				system.Scripts, system.Token = append(system.Scripts, plainText(name, 64)), sha(token)
@@ -904,7 +924,7 @@ func (app *webApp) fillOffer(i *installRun) error {
 	d, err := loadInstallDefaults(app.db)
 	i.offer.Defaults = d
 	if i.offer.Windows != nil { // the hash is one for Linux
-		d = installDefaults{User: d.Windows.User, Keymap: d.Windows.Keymap, AnswerFiles: d.AnswerFiles}
+		d = installDefaults{User: d.Windows.User, Keymap: d.Windows.Keymap, Zone: d.Windows.Zone, AnswerFiles: d.AnswerFiles}
 		if i.offer.Windows.Server {
 			d.User = "Administrator"
 		}

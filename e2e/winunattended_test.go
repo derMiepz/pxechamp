@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -20,17 +21,25 @@ func TestWindowsUnattended(t *testing.T) {
 	for _, c := range []struct {
 		name, version, image, user string
 		uefi, drivers              bool
+		virtio                     string // the disk, as Proxmox makes it, with a VirtIO network card
 	}{
-		{"win11", win11, "Windows 11 Pro", "champ", true, true},
-		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false},
-		{"server2022", server2022, "Windows Server 2022 SERVERSTANDARD", "Administrator", true, false},
-		{"server2019", server2019, "Windows Server 2019 SERVERSTANDARD", "Administrator", true, false},
-		{"win10", win10, "Windows 10 Pro", "champ", true, false},
-		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false},
-		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false},
-		{"iso", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false}, // dropped in as one's own
-		{"iso2016", "windows-server-2016/14393.0", "Windows Server 2016 SERVERSTANDARD", "Administrator", true, false},
-		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false},
+		{"win11", win11, "Windows 11 Pro", "champ", true, true, ""},
+		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"server2022", server2022, "Windows Server 2022 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"server2019", server2019, "Windows Server 2019 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"server-fr", server2025 + "-fr-fr", "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""}, // its account is Administrateur
+		{"win10", win10, "Windows 10 Pro", "champ", true, false, ""},
+		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false, ""},
+		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false, ""},
+		{"iso", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""}, // dropped in as one's own
+		{"iso2016", "windows-server-2016/14393.0", "Windows Server 2016 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false, ""},
+		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, virtioSCSI},
+		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, virtioBlk},
+		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, virtioSCSI},
+		{"win11-proxmox", win11, "Windows 11 Pro", "champ", true, false, "proxmox"},
+		{"server-proxmox", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "proxmox"},
+		{"win10-proxmox", win10, "Windows 10 Pro", "champ", false, false, "proxmox"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			id, _, _ := strings.Cut(c.version, "/")
@@ -47,13 +56,19 @@ func TestWindowsUnattended(t *testing.T) {
 				}
 			}
 			hardware, disk, cpu := n.sataDisk, "disk.img", "host"
-			if c.name == "win11-old-pc" {
+			if c.virtio == "proxmox" {
+				hardware = func(t *testing.T) []string { return n.proxmox(t, c.uefi, false) }
+			} else if c.name == "win11-old-pc" {
 				cpu = oldCPU
 				n.noTPM(t)
 			} else if strings.HasPrefix(c.version, win11) {
 				hardware, disk = func(t *testing.T) []string { return n.pc11(t, false) }, "pc11.img"
 			}
-			vm, ip := n.clientHW(t, c.uefi, 4096, "e1000e", append([]string{"-cpu", cpu, "-smp", "4"}, hardware(t)...)...)
+			args := hardware(t)
+			if c.virtio != "" && c.virtio != "proxmox" {
+				args = n.virtio(t, args, c.virtio)
+			}
+			vm, ip := n.clientHW(t, c.uefi, 4096, cmp.Or(n.windowsNIC, "e1000e"), append([]string{"-cpu", cpu, "-smp", "4"}, args...)...)
 			mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
 			logs.wait(t, "menu", 180*time.Second, fetched(ip, "/client/next", "200")) // earlier, this start would take the wish
 			n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`/unattended"}`)

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/xml"
@@ -15,6 +16,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf16"
+
+	"github.com/wubbl0rz/pxechamp/internal/wim"
 )
 
 // Windows Unattended: our program in WinPE (watcher/windows/install.go) talks to handleInstaller like install.sh does.
@@ -32,12 +35,13 @@ const (
 
 // winInstall is what the answer file needs of the medium and the machine.
 type winInstall struct {
-	Server   bool   `json:"server"`
-	Keymap   string `json:"keymap,omitempty"` // of its language, when that is not English
-	language string
-	uefi     bool
-	oldTrial bool   // an evaluation before 24H2: with an empty key its setup finds no licence terms
-	url      string // of PXEChamp, as the machine reaches it
+	Server    bool              `json:"server"`
+	Keymap    string            `json:"keymap,omitempty"` // of its language, when all of them have the same and that is not English
+	languages map[string]string // of its images, by name
+	uefi      bool
+	old       bool   // before 24H2, with drivers.xml
+	oldTrial  bool   // an evaluation before 24H2: with an empty key its setup finds no licence terms
+	url       string // of PXEChamp, as the machine reaches it
 }
 
 // winKeyboards: the language for formats, and the layout as Windows has it by default for that language
@@ -78,6 +82,25 @@ var (
 	winTake = regexp.MustCompile(`(?i)^(administrator|guest|defaultaccount|wdagutilityaccount|system|none)$`)
 )
 
+// systems returns what there is to install in w. The questions for a desktop Windows and a server differ, so
+// of an ISO that has both only the kind of the first one.
+func (win *winInstall) systems(w *wim.WIM) (list []installSystem) {
+	win.languages = map[string]string{}
+	for _, i := range w.Images {
+		server := strings.HasPrefix(i.Type, "Server")
+		if i.Type != "Client" && !server || len(list) > 0 && server != win.Server {
+			continue
+		}
+		win.Server = server
+		win.oldTrial = strings.HasSuffix(i.Edition, "Eval") && i.Build < win24H2
+		if win.languages[i.Name] == "" {
+			win.languages[i.Name] = i.Language
+		}
+		list = append(list, installSystem{ID: i.Name, Label: cmp.Or(i.Display, i.Name)})
+	}
+	return list
+}
+
 // winOffer completes the offer of a machine that says it is in Windows Setup. e: what it shall install.
 func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOffer) error {
 	if e == nil {
@@ -91,30 +114,22 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if err != nil {
 		return err
 	}
-	win := &winInstall{uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
+	win := &winInstall{old: oldWindows(app.windowsBuild(e)), uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
 	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
+	o.Systems = win.systems(w)
 	for _, i := range w.Images {
-		if i.Type != "Client" && !strings.HasPrefix(i.Type, "Server") {
-			continue
-		}
-		win.Server, win.language = i.Type != "Client", i.Language
-		win.oldTrial = strings.HasSuffix(i.Edition, "Eval") && i.Build < win24H2
-		label := i.Display
-		if label == "" {
-			label = i.Name
-		}
-		o.Systems = append(o.Systems, installSystem{ID: i.Name, Label: label})
-		if o.Image == "" && e.iso == nil && (label == e.Name || i.Type == "Server") { // with a desktop
+		if o.Image == "" && e.iso == nil && (i.Name == e.Name || i.Type == "Server") { // with a desktop. The label is translated: "Windows 11 Professionnel"
 			o.Image = i.Name
-		}
-	}
-	for k, v := range winKeyboards {
-		if k != "us" && strings.EqualFold(v[0], win.language) {
-			win.Keymap = k
 		}
 	}
 	if len(o.Systems) == 0 {
 		return errors.New("there is no Windows in its install file")
+	}
+	for k, v := range winKeyboards {
+		other := func(s installSystem) bool { return !strings.EqualFold(v[0], win.languages[s.ID]) }
+		if k != "us" && !slices.ContainsFunc(o.Systems, other) {
+			win.Keymap = k
+		}
 	}
 	if o.Image == "" && (e.iso == nil || len(o.Systems) == 1) { // of several in an ISO somebody picks one
 		o.Image = o.Systems[0].ID
@@ -128,6 +143,7 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 type windowsDefaults struct {
 	User   string `json:"user"`
 	Keymap string `json:"keymap"`
+	Zone   string `json:"timezone"`
 }
 
 func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Request) {
@@ -142,6 +158,7 @@ func (app *webApp) handleSaveWindowsDefaults(w http.ResponseWriter, r *http.Requ
 		if in.Keymap != "" && winKeyboards[in.Keymap][0] == "" {
 			errs.add("keymap", errors.New("pick a keyboard layout"))
 		}
+		errs.add("timezone", checkSavedZone(in.Zone))
 		d.Windows = in
 		return errs, nil
 	})
@@ -215,16 +232,18 @@ var firstLogon = []string{
 	`cmd /c del %windir%\Panther\unattend*.xml`,
 	`reg add "` + winLogon + `" /v AutoAdminLogon /d 0 /f`, // else it signs in once more
 	`reg delete "` + winLogon + `" /v AutoLogonCount /f`,
-	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user 'USER' *"`,
+	`powershell -NoProfile "for($i=0;$i -lt 60;$i++){try{iex(irm URL/client/install -Method Post -Body 'token=TOKEN&state=password');exit}catch{sleep 5}};net user $env:USERNAME *"`,
 }
 
 const winLogon = `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`
 
-// passwordScript sets the password in the new Windows, and says that it is there.
-func passwordScript(url, token, user, password string) string {
+// passwordScript sets the password in the new Windows, and says that it is there. The account is the one that has signed in: the
+// answer file calls that of a server Administrator in every language (learn.microsoft.com, AutoLogon, Username), but a French
+// Windows has it as Administrateur.
+func passwordScript(url, token, password string) string {
 	return "$ErrorActionPreference='Stop'\n" +
 		"$p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(password)) + "'))\n" +
-		"Set-LocalUser '" + user + "' -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
+		"Set-LocalUser $env:USERNAME -Password (ConvertTo-SecureString $p -AsPlainText -Force)\n" +
 		"irm " + url + "/client/install -Method Post -Body 'token=" + token + "&state=done'\n"
 }
 
@@ -248,11 +267,11 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	var b strings.Builder
 	var first []string
 	for _, c := range firstLogon {
-		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url, "USER", a.User).Replace(c))
+		first = append(first, strings.NewReplacer("TOKEN", token, "URL", w.url).Replace(c))
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
-		"Language": w.language, "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
-		"UEFI": w.uefi, "OldTrial": w.oldTrial, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
+		"Language": w.languages[a.Image], "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
+		"UEFI": w.uefi, "Drivers": w.old, "OldTrial": w.oldTrial, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
 		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err

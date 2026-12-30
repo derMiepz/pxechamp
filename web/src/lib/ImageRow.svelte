@@ -23,7 +23,7 @@
 	const updated = $derived(facts.updated ?? (e.downloads && !busy ? 'Never' : none));
 	// the second line on a phone, where there are no columns
 	const line = $derived.by(() => {
-		if (busy) return progressText(e);
+		if (busy) return progressText(e, true);
 		if (facts.size) return [facts.version, facts.size, facts.updated && `updated ${facts.updated}`].filter(Boolean).join(' · ');
 		return e.downloads ? 'Never downloaded' : '';
 	});
@@ -58,7 +58,7 @@
 				{#if e.reason}
 					<p class="text-muted-foreground text-xs break-words whitespace-normal sm:hidden">{e.reason}</p>
 				{:else if line}
-					<div class="text-muted-foreground flex items-center gap-1.5 text-xs tabular-nums sm:hidden">
+					<div class={['text-muted-foreground flex items-center gap-1.5 text-xs tabular-nums sm:hidden', busy && 'tracking-tight']}>
 						<p class="truncate">{line}</p>
 						{#if failure}{@render triangle(failure)}{/if}
 					</div>

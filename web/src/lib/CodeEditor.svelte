@@ -5,7 +5,7 @@
 </script>
 
 <script>
-	// A Textarea with colors and line numbers. Until the editor is loaded, or if it can not be, it is a plain one.
+	// A Textarea with colors and line numbers. Until the editor is loaded it looks empty. When that fails or takes long, it is a plain one.
 	import { flushSync, onMount } from 'svelte';
 	import { cn } from '#lib/utils.js';
 	import { plain } from '#lib/form.js';
@@ -17,8 +17,10 @@
 	let box = $state(null);
 	let textarea = $state(null);
 	let editor = $state.raw(null);
+	let isPlain = $state(false);
 	onMount(() => {
 		let gone = false;
+		const long = setTimeout(() => (isPlain = true), 3000);
 		function show({ createEditor }) {
 			if (gone) return;
 			const focused = document.activeElement === textarea;
@@ -38,9 +40,10 @@
 			editor.view.focus();
 		}
 		if (loaded) show(loaded);
-		else loadEditor().then(show, () => {}); // else the plain one stays
+		else loadEditor().then(show, () => (isPlain = true));
 		return () => {
 			gone = true;
+			clearTimeout(long);
 			editor?.destroy();
 		};
 	});
@@ -56,7 +59,7 @@
 		bind:value
 		{oninput}
 		{placeholder}
-		class={cn('field-sizing-fixed resize-none font-mono', className)}
+		class={cn('field-sizing-fixed resize-none font-mono', className, !isPlain && 'text-transparent placeholder:text-transparent')}
 		{...rest}
 		{...plain}
 	/>

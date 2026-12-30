@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestUnattended: Windows Setup of a machine offers its disks, gets the answer file once, and the new Windows reports.
@@ -71,11 +72,12 @@ func TestUnattended(t *testing.T) {
 	const defaults = "/api/install/windows-defaults"
 	ts.want(t, c, "PUT", defaults, `{"user":"Administrator","keymap":"de"}`, 422, "Windows uses this name itself")
 	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"xx"}`, 422, "pick a keyboard layout")
-	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de"}`, 204, "")
+	ts.want(t, c, "PUT", defaults, `{"user":"","keymap":"","timezone":"x"}`, 422, "pick a time zone")
+	ts.want(t, c, "PUT", defaults, `{"user":"bill","keymap":"de","timezone":"Asia/Tokyo"}`, 204, "")
 	ts.want(t, c, "GET", "/api/install/defaults", "", 200, `{"user":"linus","keys":"","keymap":"fr"`)
 	for server, want := range map[bool]string{true: "Administrator", false: "bill"} {
 		i := &installRun{offer: installOffer{Windows: &winInstall{Server: server}}}
-		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" {
+		if err := ts.app.fillOffer(i); err != nil || i.offer.Defaults.User != want || i.offer.Defaults.Keymap != "de" || i.offer.Defaults.Zone != "Asia/Tokyo" {
 			t.Errorf("the offer for a Windows: %+v %v", i.offer.Defaults, err)
 		}
 	}
@@ -119,7 +121,7 @@ func TestUnattended(t *testing.T) {
 	}
 	commands := regexp.MustCompile("<Order>(\\d)</Order>\\s*<CommandLine>(.*)</CommandLine>").FindAllStringSubmatch(file, -1)
 	for i, m := range commands {
-		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1")+20-len("Administrator") > 260 {
+		if line := html.UnescapeString(m[2]); m[1] != strconv.Itoa(i+1) || len(line)+len("192.168.100.200:65535")-len("127.0.0.1") > 260 {
 			t.Errorf("command %s has %d characters, Windows 10 runs none of more than 260: %s", m[1], len(line), line)
 		}
 	}
@@ -131,7 +133,7 @@ func TestUnattended(t *testing.T) {
 	if strings.Contains(file, "YQAgADwAYgA+") { // "a <b>" as in the answer file
 		t.Error("the answer file has the password")
 	}
-	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser 'Administrator'") {
+	if got := ts.machine(t, testToken, url.Values{"state": {"password"}}); !strings.Contains(got, "'"+base64.StdEncoding.EncodeToString([]byte("a <b> & 1"))+"'") || !strings.Contains(got, "Set-LocalUser $env:USERNAME ") {
 		t.Errorf("the password: %q", got)
 	}
 	ts.machine(t, testToken, url.Values{"state": {"done"}})
@@ -139,31 +141,28 @@ func TestUnattended(t *testing.T) {
 		t.Errorf("the password again: %q", got)
 	}
 	ts.want(t, c, "GET", path, "", 200, `"state":"done"`)
+	if left := time.Until(ts.app.installs.runs[testToken].until); left > installKept {
+		t.Errorf("after the end it stays for %s", left)
+	}
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `Windows Server 2025 Standard (Desktop Experience)`)
 }
 
-// TestWindowsLanguage: a Windows is added with a yes to its licence terms, once, and in one of its languages.
+// TestWindowsLanguage: a Windows is added in one of its languages, English without a word.
 func TestWindowsLanguage(t *testing.T) {
 	ts := newTestApp(t)
 	c := ts.loggedIn(t)
 	const id = "windows-10-pro"
 	path := "/api/entries/" + id
-	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"terms":true`)
-	ts.want(t, c, "PUT", path, `{"enabled":true}`, 409, "licence terms")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"terms":false}`, 409, "licence terms")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx","terms":true}`, 400, "not there in the language")
-	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr","terms":true}`, 204, "")
-	if _, list := ts.call(t, c, "GET", "/api/v1/images", ""); strings.Count(list, `"terms":true`) != 4 || !strings.Contains(list, `"language":"fr-fr"`) {
-		t.Errorf("images: %s", list)
-	}
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"xx-xx"}`, 400, "not there in the language")
+	ts.want(t, c, "PUT", path, `{"enabled":true,"language":"fr-fr"}`, 204, "")
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"language":"fr-fr"`)
 	ts.want(t, c, "PUT", path, `{"enabled":false}`, 204, "")
 	ts.want(t, c, "PUT", path, `{"enabled":true}`, 204, "")
-	if other := ts.app.upd.entry(server2025); accepted(ts.app.db, other) {
-		t.Error("the terms of another product are accepted, too")
-	}
+	ts.want(t, c, "GET", "/api/v1/images", "", 200, `"language":"fr-fr"`)
+	ts.want(t, c, "PUT", "/api/entries/"+server2025, `{"enabled":true}`, 204, "")
 	for _, e := range ts.app.upd.list() {
-		if e.Windows && (!e.Terms || !slices.Contains(e.Languages, "en-us")) {
-			t.Errorf("%s: terms %v, languages %q", e.ID, e.Terms, e.Languages)
+		if e.Windows && !slices.Contains(e.Languages, "en-us") {
+			t.Errorf("%s: languages %q", e.ID, e.Languages)
 		}
 		for _, l := range e.Languages { // each has formats and a keyboard
 			if !slices.ContainsFunc(slices.Collect(maps.Values(winKeyboards)), func(k [2]string) bool { return strings.EqualFold(k[0], l) }) {
@@ -203,7 +202,7 @@ func must(f fs.File, err error) fs.File {
 func TestOldTrialKey(t *testing.T) {
 	a := installAnswers{Keymap: "de", Timezone: "Europe/Berlin", Disk: "Disk 0", User: "Administrator"}
 	for _, old := range []bool{true, false} {
-		got, err := a.answerFile(&winInstall{Server: true, language: "en-US", oldTrial: old}, "token")
+		got, err := a.answerFile(&winInstall{Server: true, languages: map[string]string{"": "en-US"}, oldTrial: old}, "token")
 		if err != nil || strings.Contains(got, "<Key></Key>") == old || !strings.Contains(got, "<WillShowUI>Never</WillShowUI></ProductKey>") {
 			t.Errorf("old trial %v: %v\n%s", old, err, got)
 		}

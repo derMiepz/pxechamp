@@ -77,7 +77,10 @@ func (n *testnet) bootISO(t *testing.T, logs *logLines, menu, name, card string,
 	if at < 0 {
 		t.Fatalf("%s is not in the %s menu: %v", name, platform, items)
 	}
-	_, section, _ := strings.Cut(menu, "\n:"+items[at]+"\n")
+	_, section, windows := strings.Cut(menu, "\n:"+items[at]+"/setup\n") // a Windows has a submenu
+	if !windows {
+		_, section, _ = strings.Cut(menu, "\n:"+items[at]+"\n")
+	}
 	section, _, _ = strings.Cut(section, "\n:")
 	files := regexp.MustCompile(`(?m)^(?:kernel|initrd) .*?http://10\.99\.0\.2(/files/\S+)`).FindAllStringSubmatch(section, -1)
 	if !uefi && strings.Contains(section, "sanboot") { // a CD: what is there for UEFI is not loaded
@@ -92,6 +95,10 @@ func (n *testnet) bootISO(t *testing.T, logs *logLines, menu, name, card string,
 	logs.wait(t, "splash", 180*time.Second, fetched(ip, "/splash.png", "200"))
 	time.Sleep(time.Second)
 	n.sendkeys(t, vm, append(slices.Repeat([]string{"down"}, at-slices.Index(items, "local")), "ret")...)
+	if windows {
+		time.Sleep(time.Second)
+		n.sendkeys(t, vm, "ret")
+	}
 	for _, f := range files { // iPXE under BIOS loads at 6-8 MB/s
 		logs.wait(t, f[1], 10*time.Minute, fetched(ip, f[1], "200"))
 	}

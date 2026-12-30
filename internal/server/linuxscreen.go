@@ -119,7 +119,7 @@ func (app *webApp) watchLine(c *client, id string, t target) string {
 	password, _ := app.randomPassword() // "" = no login from a terminal
 	c.pass = &pass{Token: rand.Text(), Password: password, Windows: e.Windows, Soon: e.ScreenNet}
 	if alone {
-		c.pass.Unattended, c.installer = id, time.Now()
+		c.pass.Unattended = id
 	}
 	return "set watch 1\nset watchargs " + e.ScreenArgs + "\n"
 }

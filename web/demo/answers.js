@@ -1,9 +1,10 @@
 // The server of the demo: it answers what api.go answers, from what is in this page. A reload starts anew.
 import start from 'virtual:demo-state'; // GET /api/state and /api/v1/images of a new installation, and the version of each image (TestDemoState)
 import { Machine } from './machine.js';
-import { driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
+import { devices, driverPacks, fillMachines, images, isos, keymaps, keys, messages, scripts, serverLog, dosFiles, shellFiles, sizes } from './made-up.js';
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const found = (s, list) => ({ network: '192.0.2.0/24', again: 30_000, devices: list.filter((d) => !s.machines.some((m) => m.mac === d.mac)).map(({ gone = 0, ...d }) => ({ ...d, last_seen: ago(gone) })) });
 const now = () => new Date().toISOString();
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const pictures = import.meta.glob(['../../splash/*.png', '!**/card.png'], { eager: true, query: '?url', import: 'default' });
@@ -53,7 +54,7 @@ class Server {
 		this.driverPacks = structuredClone(driverPacks);
 		state.isos = [];
 		for (const iso of isos) this.addISO(...iso);
-		this.defaults = { user: '', keys: '', keymap: 'us', saved: false, scripts, key_list: keys, windows: { user: '', keymap: '' } };
+		this.defaults = { user: '', keys: '', keymap: 'us', timezone: '', zones: Intl.supportedValuesOf('timeZone'), saved: false, scripts, key_list: keys, windows: { user: '', keymap: '', timezone: '' } };
 		this.machines = [];
 		fillMachines(this, (facts) => {
 			const m = new Machine(this, facts);
@@ -357,6 +358,21 @@ const routes = {
 		const { boots, installed, hardware, hwtests } = s.machine(mac);
 		return structuredClone({ boots, installed, hardware, hwtests });
 	},
+	'GET /api/clients/find': (s) => found(s, devices),
+	'POST /api/clients/find': async (s) => {
+		await wait(1500);
+		return found(s, devices);
+	},
+	'POST /api/clients': (s, p, { mac, name = '' }) => {
+		const digits = mac.toLowerCase().replace(/[:.\-\s]/g, ''), key = digits.match(/../g)?.join(':');
+		const old = s.machines.find((m) => m.mac === key);
+		refuse({ mac: !/^[0-9a-f][02468ace][0-9a-f]{10}$/.test(digits) ? 'enter the MAC of a network card, like 52:54:00:12:34:56' : old && `${old.name || old.hostname || old.model || key} is in the list already` });
+		const m = new Machine(s, { hostname: '', ip: '', ...devices.find((d) => d.mac === key), mac: key, added: true, arch: '' });
+		if (devices.some((d) => d.mac === key)) m.answered = now();
+		m.name = name.trim().slice(0, 64);
+		s.machines.push(m);
+		m.news();
+	},
 	'DELETE /api/clients/{mac}': (s, { mac }) => {
 		const m = s.machine(mac);
 		m.begin(); // ends what is under way
@@ -406,7 +422,7 @@ const routes = {
 	'POST /api/v1/machines/{mac}/restart': (s, { mac }) => s.machine(mac).restart(true),
 	'POST /api/v1/machines/{mac}/wake': (s, { mac }) => {
 		if (s.machine(mac).view) throw new Problem(409, 'the machine is on');
-		s.machine(mac).turnOn();
+		s.machine(mac).wakeUp();
 	},
 	'GET /api/install/{mac}': (s, { mac }, body, query) => {
 		const i = s.machine(mac).install, a = i?.answers;
@@ -421,9 +437,9 @@ const routes = {
 		if (confirm) m.doInstall(answers);
 	},
 	'GET /api/install/defaults': (s) => s.defaults,
-	'PUT /api/install/defaults': (s, p, { user, password, forget, keymap }) => {
+	'PUT /api/install/defaults': (s, p, { user, password, forget, keymap, timezone }) => {
 		refuse({ user: user && badUser(user), password: badPassword(password) });
-		Object.assign(s.defaults, { user, keymap, saved: !!password || (s.defaults.saved && !forget) });
+		Object.assign(s.defaults, { user, keymap, timezone, saved: !!password || (s.defaults.saved && !forget) });
 	},
 	'POST /api/install/keys': async (s, p, body) => {
 		const k = await sshKey(body), d = s.defaults;
@@ -435,9 +451,9 @@ const routes = {
 	'POST /api/install/scripts': (s, p, body) => saveScript(s, s.defaults, body),
 	'PUT /api/install/scripts/{id}': (s, { id }, body) => saveScript(s, s.defaults, body, id),
 	'DELETE /api/install/scripts/{id}': (s, { id }) => void (s.defaults.scripts = s.defaults.scripts.filter((o) => o.id !== id)),
-	'PUT /api/install/windows-defaults': (s, p, { user, keymap }) => {
+	'PUT /api/install/windows-defaults': (s, p, { user, keymap, timezone }) => {
 		refuse({ user: user && !/^[\w -]{1,20}$/.test(user) && 'the user takes up to 20 letters, digits, spaces, _ and -' });
-		s.defaults.windows = { user, keymap };
+		s.defaults.windows = { user, keymap, timezone };
 	},
 	'POST /api/install/answer-files': (s, p, { name = '', text = '' }) => {
 		refuse({ name: !name.trim() && 'enter a name of up to 60 characters', text: !text.includes('<unattend') && 'this is no answer file: it has to begin with <unattend>' });
