@@ -308,7 +308,8 @@
 	<Switch id="automatic-scan" bind:checked={form.automatic_scan} />
 {/snippet}
 {#snippet scanEveryControl()}
-	<Input id="scan-every" inputmode="numeric" class="w-32" disabled={!form.automatic_scan} bind:value={form.scan_every} aria-invalid={!lookOK} />
+	<!-- in one step: its background would come slower than the rest, and flicker with the switch -->
+	<Input id="scan-every" inputmode="numeric" class="w-32 transition-none" disabled={!form.automatic_scan} bind:value={form.scan_every} aria-invalid={!lookOK} />
 {/snippet}
 {#snippet secureBootControl()}
 	<Switch id="secure-boot" bind:checked={form.secure_boot} />
@@ -372,8 +373,11 @@
 				{#if net?.source !== 'flag'}
 					{@render row('interface', 'Interface', 'The network of your machines.', interfaceControl)}
 				{/if}
-				{@render row('automatic-scan', 'Automatic scan', 'When off, click Search in Add machine to find new machines.', scanControl)}
-				{@render row('scan-every', 'Scan interval', 'Seconds between two scans.', scanEveryControl, lookOK ? '' : '30 to 86400 seconds')}
+				<!-- both belong together: no line between them -->
+				<div class="grid gap-4 py-4 *:py-0">
+					{@render row('automatic-scan', 'Automatic scan', 'When off, click Search in Add machine to find new machines.', scanControl)}
+					{@render row('scan-every', 'Scan interval', 'Seconds between two scans.', scanEveryControl, lookOK ? '' : '30 to 86400 seconds')}
+				</div>
 				{@render row('web-address', 'Address of the web UI', 'For the QR codes, when the web UI is behind a proxy.', webAddressControl, webError)}
 				{@render row('linux-screen', 'Screen of Linux and Windows Setup', 'See and control them in the browser.', linuxScreenControl)}
 				{@render row(
