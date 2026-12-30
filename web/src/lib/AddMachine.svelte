@@ -14,7 +14,7 @@
 	import * as Item from '#lib/components/ui/item/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { toast } from 'svelte-sonner';
-	import CheckIcon from '@lucide/svelte/icons/check';
+	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SearchIcon from '@lucide/svelte/icons/search';
 
@@ -129,13 +129,13 @@
 									</Item.Content>
 									<!-- one button for both, so that it keeps the focus; the second half of a double click opens nothing -->
 									<Button
-										variant={there ? 'default' : 'outline'}
+										variant={there ? 'secondary' : 'outline'}
 										size="sm"
 										class="phone:h-11 w-20"
 										aria-label="{there ? 'Added, open' : 'Add'}: {d.hostname || d.maker || d.mac}"
 										onclick={(ev) => (there ? ev.detail < 2 && show(there.mac) : add(d))}
 									>
-										{#if there}<CheckIcon /> Open{:else}<PlusIcon /> Add{/if}
+										{#if there}Open <ArrowRightIcon />{:else}<PlusIcon /> Add{/if}
 									</Button>
 								</Item.Root>
 							{:else}

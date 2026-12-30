@@ -56,10 +56,15 @@
 
 {#snippet head(column, width)}
 	<Table.Head class={width} aria-sort={column === by ? (down ? 'descending' : 'ascending') : undefined}>
-		<Button variant="ghost" size="sm" class="phone:h-11 -ml-2.75 text-sm" onclick={() => sortBy(column)}>
+		<button
+			type="button"
+			class="hover:text-foreground focus-visible:ring-ring/50 phone:h-11 -mx-1 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 outline-none focus-visible:ring-3"
+			title="Sort by {columns[column].toLowerCase()}"
+			onclick={() => sortBy(column)}
+		>
 			{columns[column]}
-			{#if column === by}{#if down}<ArrowDownIcon />{:else}<ArrowUpIcon />{/if}{/if}
-		</Button>
+			{#if column === by}{#if down}<ArrowDownIcon class="size-3.5" />{:else}<ArrowUpIcon class="size-3.5" />{/if}{/if}
+		</button>
 	</Table.Head>
 {/snippet}
 
