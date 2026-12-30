@@ -23,14 +23,15 @@ const (
 	redSeaFile  = 0x800
 )
 
-// doomOnce runs at the start, in place of the file of TinkerOS, which comes after it.
+// doomOnce runs at the start, in place of the file of TinkerOS. That one asks whether to install, which can erase the
+// disk: it comes only without Doom, never right after the game.
 const doomOnce = `"\nPlay Doom ";
 if (YorN) {
   FramePtrAdd("USE_IWAD","freedoom1.wad");
   Cd("::/TOOM");
   ExeFile("SinglePlayer");
-}
-#include "::/Once0"
+} else
+  ExeFile("::/Once0");
 `
 
 // notDoom are files of TOOM that stay away. The data comes from Freedoom, as that of Doom is not free.
