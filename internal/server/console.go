@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/net/websocket"
+	"golang.org/x/sys/unix"
 )
 
 // The screen of the machines that run our iPXE (ipxe/src/net/tcp/remotecon.c): the boot script makes iPXE
@@ -135,6 +136,7 @@ func (app *webApp) handleConsole(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 	conn.SetDeadline(time.Time{})
+	noticeEnd(conn)
 	c := &console{conn: conn, scr: newScreen(cols, rows)}
 	name, pixie := app.splashOn(mac, cols), false
 	fetched := false // the last line says that a file has come
@@ -199,6 +201,19 @@ func (app *webApp) handleConsole(w http.ResponseWriter, r *http.Request) {
 	}
 	app.consoles.remove(mac, c)
 	app.clients.tellNow(mac)
+}
+
+// noticeEnd ends the connection when the other side says nothing for 30 seconds: a machine that is turned off in its menu
+// closes none, and that is quiet, too, while it waits. So the kernel asks every 5 seconds, and iPXE answers.
+func noticeEnd(conn net.Conn) {
+	c, ok := conn.(*net.TCPConn)
+	if !ok {
+		return
+	}
+	c.SetKeepAliveConfig(net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 4})
+	if raw, err := c.SyscallConn(); err == nil { // it also counts while keys are on the way, unlike giveUp not a minute
+		raw.Control(func(fd uintptr) { unix.SetsockoptInt(int(fd), unix.IPPROTO_TCP, unix.TCP_USER_TIMEOUT, 30_000) })
+	}
 }
 
 // known adds the machine when it is new.
@@ -420,7 +435,7 @@ type screen struct {
 	rest  []byte // the start of a sequence whose end has not come yet
 	text  []byte // the line so far, see line
 	cr    bool
-	line  func(string) // gets each line that is printed
+	line  func(string) // gets each line that is printed, "" for a page: what stands there is no list of files any more
 	linux *linuxState  // nil = iPXE
 
 	picture string // the path of the one behind the text, "" = none
@@ -526,12 +541,14 @@ func (s *screen) escape(params string, end byte) {
 	case 'J': // iPXE only clears all
 		s.clear()
 		s.text = nil
+		s.line("") // a page begins
 	case 'H':
 		s.y, s.x = min(max(p[0], 1), len(s.cells))-1, 0
 		if len(p) > 1 {
 			s.x = min(max(p[1], 1), s.cols) - 1
 		}
 		s.text = nil
+		s.line("")
 	case 'm':
 		s.color(p)
 	}

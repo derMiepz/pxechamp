@@ -134,6 +134,9 @@ func serveAs(cmd, usage string, args []string) error {
 			app.followAddress()
 		}
 	}()
+	if pxe { // else nothing goes into the network
+		go app.searchAlways()
+	}
 	go app.saveClients()
 	go func() {
 		for range time.Tick(time.Minute) {
