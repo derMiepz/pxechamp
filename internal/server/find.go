@@ -234,10 +234,11 @@ func readNeighbours(msgs []syscall.NetlinkMessage, ifindex int, now time.Time) (
 	return list
 }
 
-// present are those that are known. One that answers for many addresses, like some routers do, is there once.
+// present are those that are known, each once, with the address where it answered last: some routers answer for many, and the
+// kernel keeps the old address of a machine for days.
 func present(list []neighbour) []neighbour {
 	list = slices.DeleteFunc(list, func(n neighbour) bool { return !n.known() })
-	slices.SortFunc(list, func(a, b neighbour) int { return compareIP(a.ip, b.ip) })
+	slices.SortFunc(list, func(a, b neighbour) int { return cmp.Or(b.at.Compare(a.at), compareIP(a.ip, b.ip)) })
 	seen := map[string]bool{}
 	return slices.DeleteFunc(list, func(n neighbour) bool {
 		again := seen[n.mac]
@@ -442,8 +443,13 @@ func (app *webApp) handleFind(w http.ResponseWriter, r *http.Request) {
 	cs, list := app.clients, []deviceJSON{}
 	cs.mu.Lock()
 	for _, o := range near {
+		old := cs.devices[o.mac]
+		newer := old == nil || old.ip == "" || !o.at.Before(old.at) // else it has said another address since
 		d := cs.device(o.mac, o.at)
-		d.ip, d.hostname, d.router = o.ip, cmp.Or(d.hostname, o.hostname), o.router // what it calls itself is better
+		if newer {
+			d.ip, d.router = o.ip, o.router
+		}
+		d.hostname = cmp.Or(d.hostname, o.hostname) // what it calls itself is better
 		if c := cs.find(o.mac); c != nil {
 			cs.answers(c, o.at)
 		}

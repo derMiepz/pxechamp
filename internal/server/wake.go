@@ -16,6 +16,7 @@ const (
 	wakeCounts = time.Hour       // what a machine does later has nothing to do with it
 	askAgain   = 9 * time.Second // how often a machine is asked at most, however many look at its page
 	enough     = 2               // so many times without an answer in a row, and it is off
+	linkUp     = time.Minute     // a machine that starts loses its network again and again, and some switches take 45 seconds then
 )
 
 // wakeJSON: the machine was turned on here.
@@ -137,30 +138,35 @@ func (app *webApp) handleAsk(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if asked {
-			cs.noteAnswer(mac, got)
+			cs.noteAnswer(mac, ip, got)
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // noteAnswer notes which MAC has the address of a machine now, "" = nobody answered. An answer is no proof that it is on: many
-// network cards answer in standby. So it only takes back what the silence before it said.
-func (cs *clients) noteAnswer(mac, got string) {
+// network cards answer in standby. So it only takes back what the silence before it said. Another MAC is silence when it is
+// known at this address: a Wi-Fi repeater puts its own in place of all others.
+func (cs *clients) noteAnswer(mac, ip, got string) {
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	c := cs.byMAC[mac]
 	if c == nil {
 		return
 	}
-	was := c.gone()
-	if c.silent++; got != "" && cs.find(got) == c {
+	o, other, d := cs.consoles.get(mac), cs.find(got), cs.devices[got]
+	if got == "" || o == nil && (other != nil && other != c || other == nil && d != nil && d.ip == ip) {
+		c.silent++
+	} else {
 		c.silent = 0
 	}
-	if gone := c.gone(); gone != was {
+	gone := c.gone()
+	if gone && o != nil && o.scr.linux == nil {
+		cs.consoles.close(mac) // it was turned off in the menu, which says no goodbye
+	}
+	if gone != c.told {
+		c.told = gone
 		cs.tell(mac)
-		if o := cs.consoles.get(mac); gone && o != nil && o.scr.linux == nil {
-			cs.consoles.close(mac) // it was turned off in the menu, which says no goodbye
-		}
 	}
 }
 
@@ -177,7 +183,8 @@ func (c *client) gone() bool {
 	if c.linuxGone() {
 		starts = time.Time{} // since is when that was
 	}
-	return c.silent >= enough && time.Since(starts) > quiet && time.Since(c.woken) > quiet
+	return c.silent >= enough && time.Since(starts) > quiet && time.Since(c.woken) > quiet &&
+		time.Since(time.Unix(c.LastSeen, 0)) > linkUp
 }
 
 // off: the machine is most likely off. An installed system that runs says nothing, so it counts as off, too. One that

@@ -64,6 +64,7 @@ type client struct {
 
 	asked  time.Time // when it was asked last whether it is there (wake.go)
 	silent int       // so many times in a row it did not answer that, and nothing else was heard of it
+	told   bool      // the pages know that it is gone
 
 	found *found // what "Start a broken system" shows (startsystem.go)
 	mute  bool   // its GRUB has not asked us since the last start of that

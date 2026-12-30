@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"slices"
@@ -114,7 +115,9 @@ func TestAsk(t *testing.T) {
 	ask := func(times int) {
 		t.Helper()
 		for range times {
-			change(func(c *client) { c.asked = time.Time{} })
+			change(func(c *client) {
+				c.asked, c.LastSeen = time.Time{}, min(c.LastSeen, time.Now().Add(-2*time.Minute).Unix())
+			})
 			ts.want(t, c, "POST", path, "", 204, "")
 		}
 	}
@@ -150,6 +153,16 @@ func TestAsk(t *testing.T) {
 	ask(1)
 	off("it answers", false)
 	got = mac2
+	ask(2)
+	off("something puts its own MAC in place of others", false)
+	cs.mu.Lock()
+	cs.device(mac2, time.Now()).ip = "10.0.0.1"
+	cs.mu.Unlock()
+	ask(2)
+	off("the same, and it is known at its own address", false)
+	cs.mu.Lock()
+	cs.devices[mac2].ip = "10.0.0.10"
+	cs.mu.Unlock()
 	ask(2)
 	off("another machine has its address", true)
 	change(func(c *client) { c.MACs = []string{mac2} })
@@ -223,4 +236,71 @@ func TestAsk(t *testing.T) {
 		change(func(c *client) { c.Added, c.LastSeen, c.since, c.installer = false, at.Unix(), at, at })
 		off("Quick install began to start "+ago.String()+" ago", want)
 	}
+}
+
+// Behind a Wi-Fi repeater each answer has the MAC of that. The connection of a machine in its menu stays.
+func TestAskInMenu(t *testing.T) {
+	ts := newTestApp(t)
+	c, cs := ts.loggedIn(t), ts.app.clients
+	ts.app.about.PXE = true
+	got := mac2
+	ts.app.ask = func(string, string) (string, bool, error) { return got, true, nil }
+	ts.next(t, mac1, "efi")
+	conn := ts.remote(t, mac1)
+	cs.mu.Lock()
+	cs.device(mac2, time.Now()).ip = "10.0.0.9" // the worst case: it is known at this address
+	cs.mu.Unlock()
+	ask := func() {
+		cs.mu.Lock()
+		o := cs.byMAC[mac1]
+		o.asked, o.IP, o.addr, o.LastSeen = time.Time{}, "10.0.0.9", "", time.Now().Add(-2*time.Minute).Unix()
+		cs.mu.Unlock()
+		ts.want(t, c, "POST", "/api/clients/"+mac1+"/ask", "", 204, "")
+	}
+	open := func() bool {
+		conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+		_, err := io.Copy(io.Discard, conn)
+		e, ok := err.(net.Error)
+		return ok && e.Timeout()
+	}
+	for range 3 {
+		ask()
+	}
+	if !open() {
+		t.Error("the menu was closed, but somebody answers")
+	}
+	got = ""
+	ask()
+	ask()
+	if open() {
+		t.Error("nobody answers, and the menu is still open")
+	}
+}
+
+// Not for a machine that has just asked for the network, and when that is long enough ago the page learns it at once.
+func TestAskStarting(t *testing.T) {
+	ts := newTestApp(t)
+	c, cs := ts.loggedIn(t), ts.app.clients
+	ts.app.about.PXE = true
+	ts.app.ask = func(string, string) (string, bool, error) { return "", true, nil }
+	hw, _ := net.ParseMAC(mac1)
+	req, _ := dhcpv4.NewDiscovery(hw, dhcpv4.WithOption(dhcpv4.OptClassIdentifier("PXEClient:Arch:00007")))
+	cs.sawDHCP(req, "snponly.efi")
+	ask := func() {
+		cs.mu.Lock()
+		cs.byMAC[mac1].asked, cs.byMAC[mac1].IP = time.Time{}, "10.0.0.9"
+		cs.mu.Unlock()
+		ts.want(t, c, "POST", "/api/clients/"+mac1+"/ask", "", 204, "")
+	}
+	ask()
+	ask()
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"off":false`)
+	cs.mu.Lock()
+	cs.byMAC[mac1].LastSeen = time.Now().Add(-2 * linkUp).Unix() // the time runs out between two questions
+	cs.mu.Unlock()
+	time.Sleep(1200 * time.Millisecond) // the event of the DHCP request is through
+	events := ts.listen(t, c)
+	ask()
+	waitEvent(t, events, "machine", mac1)
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"off":true`)
 }

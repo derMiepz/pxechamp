@@ -82,6 +82,10 @@ func TestReadNeighbours(t *testing.T) {
 	if want := []neighbour{{mac: mac1, ip: "192.168.1.9", at: now, state: unix.NUD_REACHABLE}, {mac: mac2, ip: "192.168.1.100", at: now.Add(-time.Hour), state: unix.NUD_STALE}}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
+	moved := []neighbour{{mac: mac1, ip: "10.0.0.5", at: now.Add(-3 * time.Hour), state: unix.NUD_STALE}, {mac: mac1, ip: "10.0.0.9", at: now, state: unix.NUD_REACHABLE}}
+	if got := present(moved); len(got) != 1 || got[0].ip != "10.0.0.9" {
+		t.Errorf("a machine with a new address: %v", got)
+	}
 	waits := func(m syscall.NetlinkMessage) bool {
 		n := readNeighbours([]syscall.NetlinkMessage{m}, 2, now)
 		return len(n) == 1 && n[0].waits(now.Add(-5*time.Second))
@@ -167,8 +171,14 @@ func TestHeard(t *testing.T) {
 	asks(mac2, "<b>x</b>", dhcpv4.WithMessageType(dhcpv4.MessageTypeDiscover), dhcpv4.WithOption(dhcpv4.OptRequestedIPAddress(net.IPv4(10, 0, 0, 5)))) // only a wish
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, `"mac":"`+mac1+`","hostname":"gaming-pc","ip":"10.0.0.9"`)
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, `"mac":"`+mac2+`","hostname":"","ip":""`)
-	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.10", hostname: "pc-9", at: time.Now().Add(-time.Hour)})
+	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.10", hostname: "pc-9", at: time.Now()})
 	ts.want(t, c, "POST", "/api/clients/find", "", 200, `"hostname":"gaming-pc","ip":"10.0.0.10"`)
+
+	// an old address that the kernel still has does not take the place of the one it has named since
+	asks(mac1, "gaming-pc", dhcpv4.WithMessageType(dhcpv4.MessageTypeRequest), dhcpv4.WithOption(dhcpv4.OptRequestedIPAddress(net.IPv4(10, 0, 0, 11))))
+	ts.want(t, c, "GET", "/api/clients/find", "", 200, `"hostname":"gaming-pc","ip":"10.0.0.11"`)
+	ts.finds(t, neighbour{mac: mac1, ip: "10.0.0.12", at: time.Now()}) // it has answered there since
+	ts.want(t, c, "GET", "/api/clients/find", "", 200, `"hostname":"gaming-pc","ip":"10.0.0.12"`)
 
 	// anyone can make up MACs
 	cs.mu.Lock()
