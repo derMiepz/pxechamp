@@ -327,7 +327,6 @@ func (app *webApp) handleLinux(w http.ResponseWriter, r *http.Request) {
 	app.clients.changed(mac)
 	app.clients.mu.Unlock()
 	app.clients.logLinux(mac, "Screen of "+system+" ended")
-	time.AfterFunc(lost+time.Second, func() { app.clients.tellNow(mac) }) // it counts as off then
 }
 
 // handleMessages gives what a Linux has said since its start (messages in watcher.c). Nothing of it is kept

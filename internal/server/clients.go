@@ -55,9 +55,9 @@ type client struct {
 	since     time.Time  // when that began, was loaded, or its screen was lost: the page waits for it
 	restart   string     // it restarts, asked for in the web UI: what decides what it boots from (restart.go)
 	restarted *logLine   // of that, for the log of the next boot
-	rebooted  time.Time  // when somebody asked for that in the browser, or turned it on there: the menu waits for them
+	rebooted  time.Time  // when somebody asked for that in the browser, or woke it up there: the menu waits for them
 
-	woken time.Time // when it was turned on in the web UI, zero = it was not, or is in the menu since (wake.go)
+	woken time.Time // when it was woken in the web UI, zero = it was not, or is in the menu since (wake.go)
 	came  string    // see wakeJSON
 
 	found *found // what "Start a broken system" shows (startsystem.go)

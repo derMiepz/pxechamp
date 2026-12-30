@@ -21,26 +21,23 @@ func TestMagicPacket(t *testing.T) {
 	}
 }
 
-// A Linux that showed its screen counts as off soon after that has ended, all others after 5 minutes.
+// A machine counts as off 5 minutes after its last word, also one whose Linux showed its screen.
 func TestOff(t *testing.T) {
-	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
-	linux, windows := &pass{HostKey: "x"}, &pass{HostKey: "x", Windows: true}
 	for _, c := range []struct {
-		what   string
-		client client
-		off    bool
+		what  string
+		quiet time.Duration
+		o     *console
+		i     *installNow
+		off   bool
 	}{
-		{"a Linux, just gone", client{pass: linux, since: ago(20 * time.Second)}, false},
-		{"a Linux, gone", client{pass: linux, since: ago(40 * time.Second)}, true},
-		{"it reboots", client{pass: linux, since: ago(40 * time.Second), restart: "network"}, false},
-		{"it was installed", client{pass: linux, since: ago(40 * time.Second), LastResult: "installed"}, false},
-		{"Windows Setup", client{pass: windows, since: ago(40 * time.Second)}, false},
-		{"it never came", client{pass: &pass{}, since: ago(40 * time.Second)}, false},
-		{"no screen", client{since: ago(40 * time.Second)}, false},
-		{"no screen, long ago", client{since: ago(6 * time.Minute)}, true},
+		{"a Linux, just gone", time.Minute, nil, nil, false},
+		{"gone for long", 6 * time.Minute, nil, nil, true},
+		{"it has a connection", 6 * time.Minute, &console{}, nil, false},
+		{"an installation", 6 * time.Minute, nil, &installNow{State: "writing"}, false},
+		{"that is through", 6 * time.Minute, nil, &installNow{State: "done"}, true},
 	} {
-		c.client.LastSeen = c.client.since.Unix()
-		if got := c.client.off(nil, nil); got != c.off {
+		since := time.Now().Add(-c.quiet)
+		if got := (&client{pass: &pass{HostKey: "x"}, since: since, LastSeen: since.Unix()}).off(c.o, c.i); got != c.off {
 			t.Errorf("%s: off %v", c.what, got)
 		}
 	}
@@ -117,6 +114,30 @@ func TestWake(t *testing.T) {
 	if s := ts.next(t, mac1, "efi"); s != noWish {
 		t.Errorf("turned on by a script: %q", s)
 	}
+	// one that has a connection is on, but not when its other end is gone
+	is := func(there bool) {
+		t.Helper()
+		for start := time.Now(); (ts.app.consoles.get(mac1) != nil) != there; time.Sleep(10 * time.Millisecond) {
+			if time.Since(start) > 5*time.Second {
+				t.Fatalf("a console: not %v", there)
+			}
+		}
+	}
+	menu := ts.remote(t, mac1)
+	is(true)
+	ts.want(t, c, "POST", path+"/wake", "", 409, "is on")
+	ts.app.consoles.get(mac1).over.Store(true) // iPXE has started a kernel
+	ts.want(t, c, "POST", path+"/wake", "", 204, "")
+	change(func(c *client) { c.found = &found{State: "menu"} })
+	ts.want(t, c, "POST", path+"/wake", "", 409, "is on")
+	change(func(c *client) { c.found = nil })
+	menu.Close()
+	is(false)
 	ts.typedLinux(t, mac1, "nas")
 	ts.want(t, c, "POST", path+"/wake", "", 409, "is on")
+	o := ts.app.consoles.get(mac1)
+	o.mu.Lock()
+	o.scr.linux.seen = time.Now().Add(-4 * time.Second)
+	o.mu.Unlock()
+	ts.want(t, c, "POST", path+"/wake", "", 204, "")
 }
