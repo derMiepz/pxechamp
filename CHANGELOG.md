@@ -10,7 +10,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Images, Windows: the editor for your own answer file has colours, and Ctrl+S saves. Links lead to unattend.tools
   and schneegans.de, which make such files.
 - The editors open with their colours at once, also on a slow line.
-- The licence terms of Microsoft are asked for once, when you add a Windows.
+- The licence terms of Microsoft are asked for once, when you add a Windows. **Add image** asks for them and the language in the same window.
 - Windows installs on VirtIO disks and network cards, as in Proxmox, with nothing to add. The drivers come from the Microsoft
   Update Catalog, together with Windows.
 - Windows drivers: of several for one card, each Windows gets the one made for it. Windows 10 and other older ones keep the drivers
