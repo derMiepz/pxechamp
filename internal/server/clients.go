@@ -53,6 +53,9 @@ type client struct {
 	inMenu    bool       // the menu was reached in this log
 	pass      *pass      // of the last boot that shows its screen
 	since     time.Time  // when that began, was loaded, or its screen was lost: the page waits for it
+	image     string     // that it boots now, without the version
+	loadedAt  time.Time  // when that was loaded, zero = not yet
+	usual     int64      // ms that it will need from there to its screen, 0 = nobody knows
 	restart   string     // it restarts, asked for in the web UI: what decides what it boots from (restart.go)
 	restarted *logLine   // of that, for the log of the next boot
 	rebooted  time.Time  // when somebody asked for that in the browser, or woke it up there: the menu waits for them
@@ -259,7 +262,7 @@ func (cs *clients) sawDHCP(req *dhcpv4.DHCPv4, file string) {
 		}
 		known := c // maybe by another network card: it becomes one with that in the menu
 		if c = cs.seen(req.ClientHWAddr.String(), arch); c != nil {
-			c.installer = time.Time{}
+			c.installer, c.loadedAt = time.Time{}, time.Time{}
 			cs.noteDHCP(c, req, file)
 			cs.cameBy(cmp.Or(known, c), "network")
 		}
@@ -309,8 +312,24 @@ func (cs *clients) served(ip, file string, sent, size int64) {
 		c.LastResult, c.LastReason, c.loading, c.failed = "broken", reason, nil, true
 	} else if len(c.loading) == 0 {
 		c.LastResult, c.since = "loaded", time.Now()
+		c.loadedAt, c.usual = c.since, cs.usual(c)
 	}
 	cs.changed(c.MAC)
+}
+
+// usual is how long the image needed the last time from being loaded to its screen: on this machine, else on the one
+// that booted last of those that know it.
+func (cs *clients) usual(c *client) int64 {
+	ms, at := c.Usual[c.image], int64(0)
+	if ms > 0 {
+		return ms
+	}
+	for _, o := range cs.byMAC {
+		if o.Usual[c.image] > 0 && o.LastAt >= at {
+			ms, at = o.Usual[c.image], o.LastAt
+		}
+	}
+	return ms
 }
 
 // starts notes that c boots t now, picked in the menu or by a wish.
@@ -320,6 +339,7 @@ func (cs *clients) starts(c *client, t target) {
 	c.Unattended = t.unattended
 	c.loading, c.failed, c.installer, c.since = slices.Clone(t.files), false, time.Time{}, time.Now()
 	c.restart, c.found, c.started = "", nil, true
+	c.image, c.loadedAt = t.image(), time.Time{}
 	if t.label == startSystem {
 		c.alone, c.mute = c.mute, true
 		cs.finds(c, &found{State: "starting"}, 20*time.Second)
@@ -674,6 +694,9 @@ type awaitJSON struct {
 	// Restart: it restarts, asked for here. "network", or "order": its firmware decides what it boots from
 	Restart string `json:"restart,omitempty"`
 	Soon    bool   `json:"soon,omitempty"` // its screen comes as soon as it has started
+	// Loaded: ms since it has all files, Usual: how many it will need from there to its screen. Both or none
+	Loaded int64 `json:"loaded,omitempty"`
+	Usual  int64 `json:"usual,omitempty"`
 }
 
 // findMakers looks up the machines that are new since the last time, all at once. The caller
@@ -707,7 +730,10 @@ func (app *webApp) handleClients(w http.ResponseWriter, r *http.Request) {
 				since = c.LastAt
 			}
 			o := cs.consoles.get(c.MAC)
-			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, o != nil && o.scr.linux != nil && p.Windows, c.restart, p.Soon}
+			j.Awaits = &awaitJSON{unixTime(since), p.HostKey != "", o != nil && o.scr.linux != nil && !p.Windows, p.Windows, o != nil && o.scr.linux != nil && p.Windows, c.restart, p.Soon, 0, 0}
+			if c.LastResult == "loaded" && c.restart == "" && !c.loadedAt.IsZero() && c.usual > 0 && (p.HostKey == "" || o != nil) { // not when its screen is lost
+				j.Awaits.Loaded, j.Awaits.Usual = max(1, time.Since(c.loadedAt).Milliseconds()), c.usual
+			}
 		}
 		if c.Next != "" {
 			id := app.startID(c.Next)

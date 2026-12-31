@@ -11,6 +11,7 @@
 	import Paste from '#lib/Paste.svelte';
 	import Picture from '#lib/Picture.svelte';
 	import StartMenu from '#lib/StartMenu.svelte';
+	import StartProgress from '#lib/StartProgress.svelte';
 	import TextScreen from '#lib/TextScreen.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
@@ -296,13 +297,17 @@
 					{/if}
 				</div>
 			{:else if away}
-				<div class="absolute inset-0 grid place-items-center p-4">
-					<p role="status" class="bg-background text-foreground flex max-w-md items-center gap-3 rounded-md border px-4 py-3 text-sm shadow-sm">
+				<div class="absolute inset-0 grid grid-cols-[minmax(0,1fr)] place-items-center p-4">
+					<div role="status" class="bg-background text-foreground flex max-w-[min(28rem,100%)] items-center gap-3 rounded-md border px-4 py-3 text-sm shadow-sm">
+						{#if c.awaits?.usual && !late}
+							{#key c.last?.at}<StartProgress {...c.awaits} />{/key}
+						{:else}
 						{#if !late && (c.awaits || starting) && !gone}<Spinner role="presentation" aria-label={null} class="shrink-0" />{/if}
 						<span class="min-w-0">
 							{@render words()}
 						</span>
-					</p>
+						{/if}
+					</div>
 				</div>
 			{/if}
 			</div>
