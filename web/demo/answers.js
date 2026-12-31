@@ -45,6 +45,8 @@ class Server {
 		Object.assign(state.settings, { menu_timeout: 30 });
 		state.build.version = '1.4.1';
 		this.newer = { version: '1.4.2', url: 'https://github.com/wubbl0rz/pxechamp/releases', by: 'web', command: '', busy: false, error: '' };
+		const missing = Object.keys(images).filter((id) => !state.images.some((e) => e.id === id));
+		if (missing.length) throw new Error(`no such image: ${missing}`);
 		for (const e of state.images) {
 			e.secure_boot = signed.includes(e.id);
 			const on = images[e.id];

@@ -23,15 +23,12 @@ var languageNames = map[string]string{
 }
 
 // base is the ID of the image that e is a language of, mostly its own.
-func (e *Entry) base() string {
-	id, _, _ := strings.Cut(e.ID, ".")
-	return id
-}
+func (e *Entry) base() string { return cmp.Or(e.of, e.ID) }
 
 // in returns the Windows e in one more language.
 func (e *Entry) in(language string) *Entry {
 	o := *e
-	o.ID, o.language = e.ID+"."+language, language
+	o.ID, o.of, o.language = e.ID+"."+language, e.ID, language
 	return &o
 }
 

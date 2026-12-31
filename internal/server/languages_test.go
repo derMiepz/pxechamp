@@ -124,3 +124,46 @@ func TestLanguageNames(t *testing.T) {
 		}
 	}
 }
+
+// An ID with a dot is no language of what is before it, and all images are in the list.
+func TestNoLanguage(t *testing.T) {
+	ts := newTestApp(t)
+	c := ts.loggedIn(t)
+	_, list := ts.call(t, c, "GET", "/api/v1/images", "")
+	for _, e := range ts.app.upd.list() {
+		if e.base() != e.ID {
+			t.Errorf("%s is a language of %s", e.ID, e.base())
+		}
+		if !strings.Contains(list, `{"id":"`+e.ID+`","name"`) {
+			t.Errorf("%s is not in the list of images", e.ID)
+		}
+	}
+	const id = "ubuntu-server-22.04"
+	ts.want(t, c, "PUT", "/api/entries/"+id, `{"enabled":true,"args":"quiet"}`, 204, "")
+	again, err := withLanguages(ts.app.db, ts.app.upd.list())
+	states, _ := loadStates(ts.app.db)
+	if on := spoken(again, states, ts.app.upd.entry("ubuntu-server-24.04")); err != nil || len(again) != len(ts.app.upd.list()) || len(on) != 0 || !states[id].Enabled {
+		t.Errorf("%d images, 24.04 is on as %v: %v", len(again), on, err)
+	}
+
+	// a folder of the user can not take the ID of a language, there or not
+	dir := filepath.Join(pluginDir(ts.app.about.Data), "windows-11-pro.de-de")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "entry.yaml"), []byte("name: Mine\nscript: exit\n"), 0o644)
+	ts.app.plugins.scan()
+	if e := ts.app.upd.entry("windows-11-pro.de-de"); e != nil || !strings.Contains(ts.app.plugins.faults()[0].Problem, "only small letters, digits and -") {
+		t.Errorf("a plugin is a language: %+v, %v", e, ts.app.plugins.faults())
+	}
+	ts.want(t, c, "PUT", "/api/entries/windows-11-pro", `{"enabled":true}`, 204, "")
+	ts.want(t, c, "PUT", "/api/entries/windows-11-pro", `{"language":"de-de"}`, 204, "")
+	os.WriteFile(filepath.Join(dir, "entry.yaml"), []byte("name: Mine too\nscript: exit\n"), 0o644)
+	ts.app.plugins.scan()
+	if e := ts.app.upd.entry("windows-11-pro.de-de"); e == nil || !e.Windows {
+		t.Errorf("the plugin took the language away: %+v", e)
+	}
+	os.RemoveAll(dir)
+	ts.app.plugins.scan()
+	if states, _ := loadStates(ts.app.db); ts.app.upd.entry("windows-11-pro.de-de") == nil || !states["windows-11-pro.de-de"].Enabled {
+		t.Error("the language went with the plugin")
+	}
+}
