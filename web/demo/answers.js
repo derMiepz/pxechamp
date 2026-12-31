@@ -102,10 +102,11 @@ class Server {
 	// what can install itself (planSystems in zerotouch.go), name: without its kind
 	planSystems() {
 		const linux = this.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), name: y.name, label: `${y.name} (Quick install)`, keymaps: this.keymaps }));
+		const full = (e, said, name) => (!said ? name : name === e.name ? name + said : `${e.name}${said}: ${name}`); // nameSystems
 		const windows = this.state.images.flatMap((e) => (e.variants ?? []).filter((v) => v.id.endsWith('/unattended') && !this.target(v.id).problem).flatMap(({ id: next }) => {
 			const id = next.split('/')[0], o = this.windowsOffer(id), { windows, keymaps } = o, said = e.added?.filter((l) => l.version).length > 1 ? ' ' + e.added.find((l) => l.id === id).name : '';
 			const rank = (y) => (y.id === o.image ? 0 : / Pro$/.test(y.id) ? 1 : 2); // likelyFirst
-			return [...o.systems.toSorted((a, b) => rank(a) - rank(b)).map((y) => ({ next, image: y.id, name: y.label + said, label: `${y.label}${said} (Unattended)`, arch: e.arch, windows, keymaps })),
+			return [...o.systems.toSorted((a, b) => rank(a) - rank(b)).map((y) => ({ next, image: y.id, name: full(e, said, y.label), label: `${full(e, said, y.label)} (Unattended)`, arch: e.arch, windows, keymaps })),
 				...(this.defaults.answer_files ?? []).map((f) => ({ next, image: `file:${f.id}`, name: `${e.name}${said} (Unattended, ${f.name})`, label: `${e.name}${said} (Unattended, ${f.name})`, arch: e.arch, windows, keymaps, ...(f.disks.length === 1 ? { disk: f.disks[0] } : { bad: 'it has to name one disk' }) }))];
 		}));
 		return [...linux, ...windows];
@@ -486,7 +487,7 @@ const routes = {
 		const m = s.machine(mac), t = next ? s.target(next, m.arch) : null;
 		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
 		if (next !== undefined) (m.next = next), (m.plan = undefined), (m.stopped = '');
-		if (next !== undefined && m.install?.state === 'auto') m.install.state = 'waiting';
+		if (next !== undefined && m.install?.state === 'auto') (m.install.state = 'waiting'), m.show();
 		if (name !== undefined) m.name = name.trim().slice(0, 64);
 		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
 		m.news();
@@ -580,7 +581,7 @@ const routes = {
 		if (!s.state.settings.zero_touch)
 			for (const m of s.machines) {
 				if (m.plan) m.next = '';
-				if (m.install?.state === 'auto') m.install.state = 'waiting';
+				if (m.install?.state === 'auto') (m.install.state = 'waiting'), m.show();
 				(m.plan = undefined), (m.stopped = ''), m.news();
 			}
 		const name = body.interface || 'eth0';

@@ -50,7 +50,7 @@ export class Machine {
 		const t = this.next ? this.server.target(this.next) : null, i = this.install;
 		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, added: added || undefined, off: !this.view && !found && Date.now() - Date.parse(added ? this.answered : last_seen) > 5 * 60_000, needs_key: false,
 			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu, plan: this.plan && { ...this.plan, answers: undefined, own: undefined }, stopped: this.stopped || undefined,
-			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, left: i.state === 'auto' ? Math.max(0, Math.ceil((i.goes - Date.now()) / 1000)) : undefined, erases: i.state === 'auto' ? i.erases : undefined, percent: i.percent, unattended: !!i.windows || undefined, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
+			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, ...(i.state === 'auto' && { left: this.left(), erases: i.plan.disk }), percent: i.percent, unattended: !!i.windows || undefined, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.state === 'auto' ? i.plan.system : i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
 	}
 
 	// --- the screen ---
@@ -252,13 +252,16 @@ export class Machine {
 	asksNow() {
 		this.show();
 		this.news();
-		const { answers, disk, own } = this.plan ?? {};
-		if (!answers) return;
+		const { plan } = this, { answers, own } = plan ?? {};
+		if (!plan) return;
 		this.plan = undefined;
-		Object.assign(this.install, { state: 'auto', goes: Date.now() + 30_000, erases: disk }); // planSettles
+		Object.assign(this.install, { state: 'auto', goes: Date.now() + 30_000, plan }); // planSettles
 		this.do(async (sleep) => {
-			await sleep(30_000);
-			if (this.install.state !== 'auto') return; // somebody cancelled it
+			while (this.left()) {
+				this.show();
+				await sleep(1000);
+				if (this.install?.state !== 'auto') return; // somebody cancelled it
+			}
 			if (own && own.disks[0] !== answers.disk) {
 				this.install.state = 'waiting';
 				this.show();
@@ -267,6 +270,14 @@ export class Machine {
 			this.install.planned = true;
 			this.doInstall({ ...answers, password: this.install.offer.password }, own);
 		});
+	}
+	// the seconds until it erases its disk
+	left = () => Math.max(0, Math.ceil((this.install.goes - Date.now()) / 1000));
+	// any key at the machine
+	cancel() {
+		this.install.state = 'waiting';
+		this.show();
+		this.stopPlan('somebody pressed a key at the machine');
 	}
 	// own: the answer file of a plan, as it was then
 	doInstall(answers, own) {

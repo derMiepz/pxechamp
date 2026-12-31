@@ -17,14 +17,22 @@ export class WindowsSetup {
 	end() {
 		clearTimeout(this.timer);
 	}
-	key() {}
-	input() {}
+	key() {
+		if (this.m.install?.state === 'auto') this.m.cancel();
+	}
+	// see Desktop.input
+	input(b) {
+		for (let i = 0; i + 4 < b.length; i += 5) if (b[i] === 107 && b[i + 3]) this.key();
+	}
 	// title, a line below it, and the percent of the bar
 	words() {
 		const i = this.m.install, system = i?.offer?.systems.find((s) => s.id === i.answers?.image)?.label ?? this.entry.name;
 		if (!this.unattended) return [this.entry.name, 'Its setup runs here on a real machine. The demo plays Unattended: pick it as next boot.'];
 		if (i?.state === 'waiting') return ['Waiting for your answers', 'They are on the page of this machine, under Unattended.'];
-		if (i?.state === 'auto') return [`Installing ${system}`, 'It starts by itself in a moment.', 0];
+		if (i?.state === 'auto') {
+			const { system, disk, answers } = i.plan, left = this.m.left();
+			return [system, `Erases ${answers.disk}, ${disk} in ${left} s. Press any key to cancel.`, undefined, left];
+		}
 		if (['answered', 'started', 'writing'].includes(i?.state)) return [`Installing ${system}`, i.percent ? `${i.percent} %` : 'Starting', i.percent];
 		return [this.entry.name, 'Starting'];
 	}
@@ -36,7 +44,8 @@ export class WindowsSetup {
 	tiles(seen) {
 		return tilesOf(this.pix, seen);
 	}
-	draw(title, line, percent) {
+	// left: the seconds until it erases the disk
+	draw(title, line, percent, left) {
 		const c = this.canvas.getContext('2d', { willReadFrequently: true }), x = 240, y = 220, w = 800, h = 360;
 		const box = (color, ...at) => ((c.fillStyle = color), c.beginPath(), c.roundRect(...at), c.fill());
 		const say = (text, size, color, tx, ty, weight = 400) => ((c.font = `${weight} ${size}px ${FONT}`), (c.fillStyle = color), c.fillText(text, tx, ty, w - 80));
@@ -51,6 +60,7 @@ export class WindowsSetup {
 		say('PXEChamp demo', 17, GREY, x + 20, y + 24);
 		say(title, 32, TEXT, x + 40, y + 125, 700);
 		say(line, 18, GREY, x + 40, y + 180);
+		if (left !== undefined) say(String(left), 110, GOLD, x + 40, y + 280, 700);
 		if (percent !== undefined) {
 			box('#3d331e', x + 40, y + 235, w - 80, 18, 9);
 			if (percent) box(GOLD, x + 40, y + 235, Math.max(18, ((w - 80) * percent) / 100), 18, 9);

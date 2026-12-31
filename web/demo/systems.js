@@ -1,6 +1,7 @@
 // What runs on the machines of the demo. Each has show(), what the page gets as the screen (console.go), and key() for
 // what somebody types. Up to changed() nobody sees a change.
 import { Desktop } from './desktop.js';
+import { keymapItems } from '../src/lib/keymaps.js';
 import { WindowsSetup } from './windows.js';
 import { BLUE, GOLD, GREEN, GREY, RED, Shell, Term, WHITE, cellsOf, paint, rowOf } from './shell.js';
 
@@ -180,6 +181,10 @@ class Debian extends Linux {
 	}
 }
 
+// a number as install.sh draws the seconds
+const digits = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71111', '75757', '75717'];
+const bigDigits = (n) => [0, 1, 2, 3, 4].map((y) => [...String(n)].map((d) => [4, 2, 1].map((x) => (digits[d][y] & x ? '██' : '  ')).join('')).join('  '));
+
 // Quick install, drawn as install.sh does. m.install is how far it is, for the web UI too
 class Quick extends Linux {
 	at = 0;
@@ -207,6 +212,13 @@ class Quick extends Linux {
 			rows.push('', ...['Install', 'Stop'].map((l, n) => (n === this.at ? paint(GOLD, '> ' + l) : '  ' + l)), '', home ? '  Up and Down, Enter' : '  Up and Down, Enter. Or answer in the web UI.');
 			return text(rows, 0, rows.length - 4 + this.at);
 		}
+		if (i.state === 'auto') {
+			const { system, hostname, disk, answers: a } = i.plan, left = this.m.left();
+			const rows = [...this.box(paint(WHITE, 'PXEChamp Quick install'), `${system}, IP ${this.m.ip}`), ''];
+			for (const [k, v] of Object.entries({ System: system, Disk: `${a.disk}  ${disk}`, Name: hostname, User: a.user, 'Time zone': a.timezone, Keyboard: keymapItems([a.keymap])[0].label })) rows.push(`  ${k.padEnd(10)} ${paint(WHITE, v)}`);
+			rows.push('', ...bigDigits(left).map((l) => '  ' + paint(GOLD, l)), '', paint(GOLD, `  Erases ${a.disk}, ${disk}`), paint(WHITE, `  in ${left} s. Press any key to cancel.`));
+			return text(rows, 0, rows.length);
+		}
 		if (i.state === 'done')
 			return text([...this.box(`${system} is on ${i.answers.disk}, in ${i.took} seconds.`, '', 'Let the machine boot from its disk.', ...(o.systems[0].whole ? ['Some minutes later, open http://homeassistant.local'] : [])), `  It restarts in ${i.left}`], 18, o.systems[0].whole ? 6 : 5);
 		const rows = [...this.box(paint(WHITE, `Installing ${system}`), `${i.answers.hostname}, on ${i.answers.disk}`), ''];
@@ -216,6 +228,7 @@ class Quick extends Linux {
 	}
 	main(keys) {
 		const i = this.m.install;
+		if (i?.state === 'auto') return this.m.cancel();
 		if (i?.state !== 'waiting') return;
 		if (keys === '\x1b[A') this.at = 0;
 		else if (keys === '\x1b[B') this.at = 1;
