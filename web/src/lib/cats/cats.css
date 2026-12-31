@@ -20,7 +20,7 @@
 	--u: var(--cat-u);
 	position: absolute;
 	top: 3.5rem;
-	right: 7.5%;
+	left: max(0.6rem + 30%, 14rem);
 	z-index: 1;
 	width: calc(800 * var(--u));
 	height: calc(500 * var(--u));
@@ -43,7 +43,7 @@
 	z-index: -1;
 	top: calc(3.5rem + 500 * var(--cat-u) + 0.5rem);
 	bottom: 0;
-	right: 7.5%;
+	left: max(0.6rem + 30%, 14rem);
 	width: calc(800 * var(--cat-u));
 	pointer-events: none;
 	background:
@@ -127,7 +127,7 @@
 }
 @media (width < 40rem) {
 	.cat {
-		right: 0.75rem;
+		left: 2rem;
 	}
 	.cat-tree {
 		display: none; /* text is as wide as the page here */

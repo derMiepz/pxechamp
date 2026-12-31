@@ -761,8 +761,18 @@
 			min-height: calc(var(--cat-room) - 3rem);
 		}
 	}
+	& main > h1 + div:has(+ [data-slot='card']) {
+		max-width: calc(30% + 4rem); /* its text ends before the post */
+	}
 	@media (width < 40rem) {
-		--cat-u: 0.15px;
+		--cat-u: 0.18px;
+		& main > :nth-child(2 of :not(.cat, .cat-tree)):not([data-slot='card']) {
+			min-height: 0;
+			margin-top: calc(var(--cat-room) - 1.5rem); /* no room beside it */
+		}
+		& main > h1 + div:has(+ [data-slot='card']) {
+			max-width: none;
+		}
 	}
 }
 
