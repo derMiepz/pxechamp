@@ -370,7 +370,7 @@ func TestOptionBoots(t *testing.T) {
 	clients(`"last":{"label":"Debian Trixie 13.8 · Rescue mode"`)
 	clients(`"result":"loading"`)
 	ts.want(t, c, "GET", "/api/v1/machines/"+mac1+"/log", "", 200, "Next boot: Debian Trixie 13.8 · Rescue mode")
-	if files := ts.app.clients.byMAC[mac1].loading; len(files) != 2 || files[0] != "debian-trixie/debian-installer/amd64/linux" {
+	if files := ts.app.clients.byMAC[mac1].loading; len(files) != 3 || files[0] != "debian-trixie/debian-installer/amd64/linux" {
 		t.Errorf("loading %v", files)
 	}
 	ts.pick(t, "debian-trixie") // starts at once, options or not

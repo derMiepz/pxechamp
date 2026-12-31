@@ -12,10 +12,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/wubbl0rz/pxechamp/internal/isofs"
 )
 
 func all(string) bool { return true }
@@ -88,7 +91,7 @@ func TestRealISOSplit(t *testing.T) {
 			t.Fatal(err)
 		}
 		st, _ := f.Stat()
-		list, err := isoFiles(f, st.Size(), all)
+		list, err := isoFiles(f, all)
 		if err != nil {
 			t.Logf("%s: %v", filepath.Base(iso), err)
 			f.Close()
@@ -96,7 +99,7 @@ func TestRealISOSplit(t *testing.T) {
 		}
 		patterns := []string{"*"}
 		for _, i := range list {
-			if dir, _, ok := strings.Cut(i.name, "/"); ok && !matchAny(patterns, i.name) {
+			if dir, _, ok := strings.Cut(i.Name, "/"); ok && !matchAny(patterns, i.Name) {
 				patterns = append(patterns, dir+"/**")
 			}
 		}
@@ -175,6 +178,7 @@ func TestISOSplit(t *testing.T) {
 	}
 	parts := bigISO(t, map[string]string{"./boot/part1": strings.Repeat("x", 4096), "./boot/part2": "the rest"}) // as of a file over 4 GiB
 	parts = bytes.ReplaceAll(bytes.ReplaceAll(parts, []byte("PART2"), []byte("PART1")), []byte("part2"), []byte("part1"))
+	parts[bytes.Index(parts, []byte("PART1"))-8] |= 0x80 // it goes on
 	type answer struct {
 		body  []byte
 		time  string
@@ -392,7 +396,15 @@ func TestISOSplitBroken(t *testing.T) {
 	}
 	defer f.Close()
 	f.Write(iso)
-	files := func(n int) ([]isoExtent, error) { return (&isoHead{File: f, n: int64(n)}).files(int64(len(iso)), all) }
+	files := func(n int) (list []isofs.Extent, err error) {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		list, err = (&isoHead{File: f, n: int64(n)}).files(all)
+		if runtime.ReadMemStats(&after); after.TotalAlloc-before.TotalAlloc > 4<<20 {
+			t.Fatalf("%d MB of memory for an ISO of 1 MB", (after.TotalAlloc-before.TotalAlloc)>>20)
+		}
+		return list, err
+	}
 	want, err := files(len(iso))
 	if err != nil || len(want) != 4 {
 		t.Fatal(want, err)
@@ -412,6 +424,18 @@ func TestISOSplitBroken(t *testing.T) {
 			files(len(iso))
 		}
 		f.WriteAt(iso[at:at+1], at)
+	}
+	for name, at := range map[string]int64{"path table": 16*2048 + 132, "root in the descriptor": 16*2048 + 166, "root in itself": root + 10} {
+		for _, size := range []int{1 << 20, 16 << 20, 1 << 31, 1<<32 - 1} {
+			b := make([]byte, 8)
+			put733(b, size)
+			f.WriteAt(b, at)
+			got, err := files(len(iso))
+			if want := name == "root in the descriptor"; (err != nil) != want {
+				t.Errorf("%s has %d bytes: %d files, %v", name, size, len(got), err)
+			}
+			f.WriteAt(iso[at:at+8], at)
+		}
 	}
 	// boot is the root directory: a loop
 	i := bytes.Index(iso, []byte("BOOT"))
