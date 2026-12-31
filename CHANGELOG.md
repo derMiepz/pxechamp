@@ -7,6 +7,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.
 - CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
 - The container has a title, a description and a licence as labels.
+- New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
+- While a system starts, its page shows a bar: how long it takes until its screen comes, and how long it took the last time.
 - An ISO that is broken, or made to do harm, can no longer take gigabytes of memory while PXEChamp looks into it.
 - The installers of Debian and Kali no longer hang at "Checking the Debian archive mirror" when the network announces IPv6 that does
   not work.

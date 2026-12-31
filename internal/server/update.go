@@ -202,6 +202,14 @@ func updateEntry(ctx context.Context, data string, e *Entry, prog progress) (res
 			return res, err
 		}
 	}
+	if e.TinkerOS {
+		if err := unpackAlone(ctx, prog, func() error {
+			prog("extracting", 0, 0)
+			return tinkerDoom(out, filepath.Join(tmp, "doom"))
+		}); err != nil {
+			return res, err
+		}
+	}
 	if e.Variants == "" {
 		if err := complete(e, out); err != nil {
 			return res, err
