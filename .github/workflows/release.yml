@@ -19,7 +19,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: wubbl0rz/release.sh/.github/workflows/site.yml@49fa7453b7aeef49267e5ed7a0e14f7ad6dce237 # release.sh
+    uses: wubbl0rz/release.sh/.github/workflows/site.yml@4fc37326ee4cf393d63af5d84ce61df470c73730 # release.sh
     with:
       tag: ${{ github.event.release.tag_name || inputs.tag }}
       script: scripts/release.sh
@@ -29,7 +29,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
-    uses: wubbl0rz/release.sh/.github/workflows/container.yml@49fa7453b7aeef49267e5ed7a0e14f7ad6dce237 # release.sh
+    uses: wubbl0rz/release.sh/.github/workflows/container.yml@4fc37326ee4cf393d63af5d84ce61df470c73730 # release.sh
     with:
       tag: ${{ github.event.release.tag_name || inputs.tag }}
       script: scripts/release.sh

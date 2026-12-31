@@ -2,7 +2,7 @@
 # https://github.com/wubbl0rz/release.sh at this commit makes the releases; release.conf has the settings.
 # RELEASE_SH=FOLDER takes a local copy of it instead.
 set -eu
-commit=49fa7453b7aeef49267e5ed7a0e14f7ad6dce237 # release.sh
+commit=4fc37326ee4cf393d63af5d84ce61df470c73730 # release.sh
 tool=https://github.com/wubbl0rz/release.sh
 case ${RELEASE_SH:-}$commit in
 *[!0]*) ;;
