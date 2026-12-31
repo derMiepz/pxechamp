@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,32 @@ func TestZeroTouch(t *testing.T) {
 	t.Run("uefi", func(t *testing.T) { zeroTouch(t, true, false) })
 	t.Run("bios", func(t *testing.T) { zeroTouch(t, false, false) })
 	t.Run("nvme", func(t *testing.T) { zeroTouch(t, true, true) }) // two of the same size and model, with an EUI-64
+}
+
+// keyAtThree waits until the machine is 3 seconds before it erases its disk, and presses a key that means nothing.
+func (n *testnet) keyAtThree(t *testing.T, vm, mac string) {
+	t.Helper()
+	left := regexp.MustCompile(`"mac":"` + mac + `".*?"left":(\d+)`)
+	for deadline, shown := time.Now().Add(60*time.Second), false; ; time.Sleep(100 * time.Millisecond) {
+		m := left.FindStringSubmatch(n.api(t, "GET", "/v1/machines", ""))
+		if time.Now().After(deadline) {
+			t.Fatalf("no countdown: %s", n.screendump(t, vm, vm+"-failed"))
+		}
+		if m == nil {
+			continue
+		}
+		s, _ := strconv.Atoi(m[1])
+		if s < 20 && !shown {
+			shown = true
+			time.Sleep(400 * time.Millisecond) // not while it draws the next number
+			n.screendump(t, vm, vm+"-countdown")
+		}
+		if s <= 3 {
+			n.sendkeys(t, vm, "x")
+			t.Logf("a key at %d s", s)
+			return
+		}
+	}
 }
 
 func zeroTouch(t *testing.T, uefi, nvme bool) {
@@ -51,6 +78,9 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 		return string(out)
 	}
 	before := sum()
+	if out, err := exec.Command("sh", "-c", `head -c 1M "$1" >"$1.before"`, "sh", n.path("E2EERASE")).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
 	if uefi {
 		hw = append(hw, n.secureVM(t, "zerotouch", false)...)
 	}
@@ -90,7 +120,7 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 	allow()
 	api(t, "PUT", "/v1/machines/"+mac, `{"next":""}`)
 	n.installState(t, vm, mac, "waiting", 10*time.Second)
-	time.Sleep(15 * time.Second)
+	time.Sleep(35 * time.Second) // more than the countdown
 	if s := api(t, "GET", "/install/"+mac, ""); !strings.Contains(s, `"state":"waiting"`) {
 		t.Fatalf("it goes on: %s", s)
 	}
@@ -98,11 +128,13 @@ func zeroTouch(t *testing.T, uefi, nvme bool) {
 	again()
 	// somebody at the machine is stronger, even with a key that means nothing
 	allow()
-	n.waitScreen(t, vm, 60*time.Second, shows(0xe8, 0xb0, 0x20)) // the frame of the overview, with the line that says so
-	n.sendkeys(t, vm, "x")
+	n.keyAtThree(t, vm, mac)
 	n.installState(t, vm, mac, "keyboard", 10*time.Second)
 	time.Sleep(6 * time.Second) // what it says then stays there
 	n.screendump(t, vm, vm+"-stopped")
+	if out, err := exec.Command("sudo", "cmp", "-n", "1M", n.path("E2EERASE"), n.path("E2EERASE.before")).CombinedOutput(); err != nil {
+		t.Errorf("something was erased: %v %s", err, out)
+	}
 	again()
 	start := time.Now()
 	menus = logs.count(menu)

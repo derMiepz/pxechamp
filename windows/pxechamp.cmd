@@ -27,7 +27,7 @@ goto map
 cls
 echo Unattended: open this page and pick this machine.
 echo {{.Page}}
-start /wait pxechamp-screen.exe ask
+start /wait pxechamp-screen.exe ask {{.Page}}
 exit
 {{else if .Old}}:old
 rem With an answer file the setup leaves out the page for the product key: only for a machine that runs a driver of ours

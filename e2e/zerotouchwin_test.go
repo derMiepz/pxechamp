@@ -19,16 +19,18 @@ import (
 // scan, a Linux, tells the disks, so this shows how Windows calls the same ones. Nobody presses a key at the machine.
 // eui64: the NVMe disk has an identifier, as most real ones, which Windows tells instead of the serial number. This one
 // ends when Windows writes to the disk.
+// key: somebody presses a key 3 seconds before it erases the disk. This one ends then.
 // server: Windows Server 2025 on a VirtIO disk, as Proxmox makes them, but with serial numbers.
 func TestZeroTouchWindows(t *testing.T) {
-	t.Run("serial", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "") })
-	t.Run("eui64", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "0x0025385b01b41c2d") })
+	t.Run("serial", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "", false) })
+	t.Run("eui64", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "0x0025385b01b41c2d", false) })
+	t.Run("key", func(t *testing.T) { zeroTouchWindows(t, win11, "Windows 11 Pro", "champ", "", true) })
 	t.Run("server", func(t *testing.T) {
-		zeroTouchWindows(t, server2025, "Windows Server 2025 Standard[^\"]*Desktop Experience[^\"]*", "Administrator", "")
+		zeroTouchWindows(t, server2025, "Windows Server 2025 Standard[^\"]*Desktop Experience[^\"]*", "Administrator", "", false)
 	})
 }
 
-func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string) {
+func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string, key3 bool) {
 	n, logs, api, id := zeroTouchNet(t, windows)
 	data, sum := n.dataDisk(t)
 	before := sum()
@@ -73,6 +75,38 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string) {
 		t.Fatalf("no %s: %.600s", label, plans)
 	}
 	api(t, "POST", "/install/plans", `{"confirm":true,"next":"`+id+`/unattended","image":`+system[1]+`,"user":"`+user+`","timezone":"Europe/Vienna","keymap":"de","machines":[{"mac":"`+mac+`","hostname":"winzero","disk":`+key[1]+`}]}`)
+	if key3 {
+		// what is on the empty disk. Windows gives a disk without a signature one as soon as it starts: 4 bytes at 440
+		disk := func() string {
+			out, err := exec.Command("sudo", "sh", "-c", `du -k "$1" | cut -f 1; cmp -l "$1" /dev/zero 2>/dev/null | head -n 20 | awk '$1 < 441 || $1 > 444'`, "sh", n.path("pc11.img")).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v %s", err, out)
+			}
+			return strings.TrimSpace(string(out))
+		}
+		if s := disk(); s != "0" {
+			t.Fatalf("the disk is not empty: %s", s)
+		}
+		n.monitor(t, vm, "system_reset")
+		n.installState(t, vm, mac, "auto", 15*time.Minute)
+		n.keyAtThree(t, vm, mac)
+		n.installState(t, vm, mac, "waiting", 10*time.Second)
+		time.Sleep(35 * time.Second) // more than the countdown
+		t.Log(n.screendump(t, vm, vm+"-cancelled"))
+		if s := api(t, "GET", "/install/"+mac, ""); !strings.Contains(s, `"state":"waiting"`) {
+			t.Errorf("it goes on: %s", s)
+		}
+		if s := api(t, "GET", "/v1/machines", ""); !strings.Contains(s, `"stopped":"somebody pressed a key at the machine"`) {
+			t.Errorf("its page does not say why: %s", s)
+		}
+		if sum() != before {
+			t.Error("the disk with data has changed")
+		}
+		if s := disk(); s != "0" && s != "4" {
+			t.Errorf("something was written to the disk: %s", s)
+		}
+		return
+	}
 	start := time.Now()
 	n.monitor(t, vm, "system_reset")
 	offer := n.installState(t, vm, mac, "auto", 15*time.Minute)

@@ -41,8 +41,8 @@ const (
 	planOff       = "Zero touch is off in the settings"
 )
 
-// the drivers of some disks need a moment: so long an installer has the same disks before it goes by itself
-var planSettles = 10 * time.Second
+// so long the machine counts down in plain sight before it goes by itself, from the start again when its disks change
+var planSettles = 30 * time.Second
 
 // machineID is what the firmware of a machine says about it. id: see readMachine.
 type machineID struct{ model, serial, id string }
@@ -398,13 +398,27 @@ func (cs *clients) takePlan(mac string, boot int64, isNew bool) *plan {
 	return p
 }
 
-// planLine tells a Linux what it will do, for its screen. Without a disk that is there it does nothing.
-func (i *installRun) planLine() string {
+// planLines tell the machine what it will do and when, for its screen. Without a disk that is there it does nothing.
+func (i *installRun) planLines() string {
 	name, err := i.plan.find(i.offer.Disks)
-	if a := i.plan.answers; err == nil && i.offer.Windows == nil {
-		return "plan=" + strings.Join([]string{name, a.Image, a.Hostname, a.User, a.Timezone, a.Keymap}, "|") + "\n"
+	if err != nil {
+		return ""
 	}
-	return ""
+	lines := fmt.Sprintf("left=%d\nerases=%s, %s\n", i.left(), name, i.plan.disk.about())
+	if i.offer.Windows != nil {
+		return lines + "installs=" + i.plan.system + "\n"
+	}
+	a := i.plan.answers
+	return lines + "plan=" + strings.Join([]string{name, a.Image, a.Hostname, a.User, a.Timezone, a.Keymap}, "|") + "\n"
+}
+
+// left are the seconds until it goes by itself.
+func (i *installRun) left() int {
+	d := planSettles
+	if !i.still.IsZero() {
+		d -= time.Since(i.still)
+	}
+	return max(0, int(math.Ceil(d.Seconds())))
 }
 
 // mayErase: a machine that installs itself has loaded the image, and asks once more before it erases the disk.

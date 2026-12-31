@@ -259,9 +259,44 @@ paint_plan() {
 	p_held=$(has "$p_disk")
 	[ -z "$p_held" ] || put $((n + 2)) '' "  $p_disk holds:"
 	n=$((n + 2))
-	echo "$p_held" | head -n 8 | while read -r i; do n=$((n + 1)) && put "$n" '' "    $i"; done
-	put 22 "$esc[1m$ink" "  Erases $p_disk and installs by itself."
-	put 23 "$esc[1m" "  Any key stops it."
+	echo "$p_held" | head -n 3 | while read -r i; do n=$((n + 1)) && put "$n" '' "    $i"; done
+	i=${cols:-80} # the whole line: nothing is beside it, and the name of a disk can be long
+	printf '\033[22;1H%s%-*.*s\033[0m' "$esc[1m$ink" "$i" "$i" "  Erases ${erases:-$p_disk}"
+	shown=
+	count
+}
+# count: the seconds that are left, big. From the clock, as the loop is not exact
+clock() { read -r now _ </proc/uptime && now=${now%.*}${now#*.}; }
+count() {
+	clock
+	i=$(((end - now + 99) / 100))
+	[ "$i" -ge 0 ] || i=0
+	[ "$i" != "$shown" ] || return
+	shown=$i
+	awk -v s="$(printf %3d "$i")" -v ink="$ink" 'BEGIN {
+		split("75557 26227 71747 71717 55711 74717 74757 71111 75757 75717", font, " ")
+		for (y = 1; y <= 5; y++) {
+			line = ""
+			for (i = 1; i <= 3; i++) {
+				c = substr(s, i, 1)
+				b = c == " " ? 0 : substr(font[c + 1], y, 1)
+				for (x = 4; x >= 1; x /= 2) line = line (int(b / x) % 2 ? "\033[7m  \033[27m" : "  ")
+				line = line "  "
+			}
+			if (substr(s, 1, 1) == " ") line = substr(line, 9)
+			printf "\033[%d;3H\033[1m%s%s\033[0m", 16 + y, ink, line
+		}
+	}'
+	put 23 "$esc[1m" "  in $i s. Press any key to cancel."
+}
+# take_left: what the server says is right. A second more or less is the way there
+take_left() {
+	erases=$(get "$1" erases | head -n 1)
+	i=$(get "$1" left | head -n 1)
+	fits "$i" '0|[1-9][0-9]{0,2}' || return
+	clock
+	i=$((now + i * 100 - end))
+	[ "$i" -ge -100 ] && [ "$i" -le 100 ] || end=$((end + i))
 }
 paint() {
 	[ "$state" != auto ] || [ -z "$plan" ] || { paint_plan; return; }
@@ -453,22 +488,39 @@ fetched() { [ "$(cat /run/image 2>/dev/null)" = "$image" ]; } # or tried: while 
 look
 note='' mine='' web='' said=''
 state=waiting
-stops="Installs by itself in a moment. Any key stops it."
+stops="Installs by itself in a moment. Press any key to cancel."
+end=0 shown='' erases='' polled=
 [ -z "$(get "$saved" auto)" ] || state=auto said=$stops note=$stops
 plan=$(get "$saved" plan | head -n 1) # disk|system|name|user|time zone|keyboard
+take_left "$saved"
 i=$(echo "$plan" | cut -d '|' -f 2)
 ! fits "$i" '[a-z0-9.-]+' || ! echo "$systems" | grep -q "^$i|" || use "$i" # so this one loads
 [ "$state" != auto ] || drain # before the screen says that a key stops it: none is thrown away after that
 draw
 [ "$state" = auto ] || drain
 while :; do
-	if ! IFS= read -r -s -n 1 -t 2 k; then
+	wait=2
+	[ "$state" != auto ] || { # until the next second, and it asks at once: the time counts from there
+		clock
+		i=$(((end - now) % 100))
+		[ "$i" -gt 5 ] || i=50
+		[ "$polled" ] || i=5
+		wait=$(printf '0.%02d' "$i")
+	}
+	if ! IFS= read -r -s -n 1 -t "$wait" k; then
+		[ "$state" != auto ] || {
+			[ -z "$plan" ] || count
+			[ "$shown" = 0 ] || [ "$polled" != 1 ] || { polled=2; continue; } # every other second
+			polled=1
+		}
 		new=$(disks) # a driver or a slow disk may come later
+		[ "$state" != auto ] || ! read -r -t 0 || continue # a key: first of all
 		[ "$new" = "$table" ] && web=$(server "") || web=$(server "disks=$(offer "$new")")
 		before=$state state=$(get "$web" state | head -n 1)
+		[ "$state" != start ] || [ "$before" != auto ] || ! read -r -t 0 || fail "Somebody pressed a key. Nothing was erased."
 		[ "$state" != start ] || break # its disk is one of the old table, which the page has shown
 		text=$(get "$web" note)
-		[ "$state" != auto ] || text=$stops plan=$(get "$web" plan | head -n 1)
+		[ "$state" != auto ] || { text=$stops plan=$(get "$web" plan | head -n 1); take_left "$web"; }
 		[ "$new" = "$table" ] && [ "$text" = "$said" ] || {
 			table=$new said=$text note=$text
 			look
@@ -483,7 +535,7 @@ while :; do
 		claim || break
 		sleep 1
 		drain
-		said='' note="Stopped. Nothing was erased."
+		said='' note="Cancelled. Nothing was erased."
 		draw
 		continue
 	}

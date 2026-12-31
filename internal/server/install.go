@@ -632,8 +632,10 @@ type installNow struct {
 	Percent int    `json:"percent"`
 	Seconds int    `json:"seconds,omitempty"` // since it began to start
 
-	Unattended bool `json:"unattended,omitempty"` // it is a Windows
-	Stops      bool `json:"stops,omitempty"`      // it installs itself, and has not erased anything yet
+	Unattended bool   `json:"unattended,omitempty"` // it is a Windows
+	Stops      bool   `json:"stops,omitempty"`      // it installs itself, and has not erased anything yet
+	Erases     string `json:"erases,omitempty"`     // then: this disk
+	Left       int    `json:"left,omitempty"`       // in so many seconds, 0 = when the image is loaded
 
 	// for the message on every page when it is through
 	Hostname string `json:"hostname,omitempty"`
@@ -651,7 +653,14 @@ func (l *installs) now(mac string) *installNow {
 		return &installNow{State: "conflict"}
 	case run != nil:
 		s := run.shown()
-		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil, Stops: run.stops()}
+		n := &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil, Stops: run.stops()}
+		if n.Stops {
+			n.System, n.Erases = run.plan.system, run.plan.disk.about()
+		}
+		if n.Stops && s.State == "auto" {
+			n.Left = run.left()
+		}
+		return n
 	}
 	return nil
 }
@@ -686,8 +695,10 @@ func (o installOffer) system(id string) installSystem {
 //     for every installation, an empty line and the QR code
 //   - only the token (and its disks, when they have changed), again and again while it waits: state=waiting, open (somebody has the page
 //     in the web UI open), conflict, keyboard, start and the answers, or gone
-//     With auto comes what the plan does: plan=disk|system|name|user|time zone|keyboard
-//   - keyboard=1: somebody goes on at the machine. The answers all the same when the web UI was first
+//     With auto come the seconds left, the disk that it erases, and what the plan does: plan=disk|system|name|user|time zone|keyboard,
+//     for a Windows installs=its name
+//   - keyboard=1: somebody goes on at the machine. The answers all the same when the web UI was first. In Windows Setup there is
+//     nothing to go on with: it waits for the web UI then
 //   - start=SYSTEM, hostname, address: the installation starts from the keyboard
 //   - erase=1: one that goes by itself asks once more: erase=yes or no
 //   - state, percent, text: how the installation goes
@@ -771,7 +782,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if plan != nil {
-			io.WriteString(w, "auto=1\n"+i.planLine())
+			io.WriteString(w, "auto=1\n"+i.planLines())
 		}
 		fmt.Fprintf(w, "image=%s\nuser=%s\nkeymap=%s\ntimezone=%s\n", offer.Image, d.User, d.Keymap, d.Zone)
 		for _, s := range d.Scripts {
@@ -789,7 +800,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := &i.status
-	before, percent := s.State, s.Percent
+	before, percent, still := s.State, s.Percent, i.still
 	start := func() {
 		io.WriteString(w, "state=start\n"+i.answers)
 		s.State, i.answers, i.until = "started", "", time.Now().Add(i.kept())
@@ -801,9 +812,16 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		start()
 	case s.State == "waiting" && r.PostFormValue("keyboard") != "":
 		if i.plan != nil {
-			i.plan.stop("somebody pressed a key at the machine")
+			i.note, stopped = "somebody pressed a key at the machine", i
+			i.plan.stop(i.note)
+			i.plan = nil
 		}
-		s.State, i.until, i.password, i.plan = "keyboard", time.Now().Add(installKept), "", nil
+		if i.offer.Windows != nil {
+			i.until = time.Now().Add(installWaits)
+			fmt.Fprintf(w, "state=waiting\nnote=Not by itself: %s\n", i.note)
+			break
+		}
+		s.State, i.until, i.password = "keyboard", time.Now().Add(installKept), ""
 	case s.State == "keyboard" && r.PostFormValue("start") != "":
 		i.image, i.until = r.PostFormValue("start"), time.Now().Add(installKept)
 		s.State, s.Hostname, s.Address = "started", r.PostFormValue("hostname"), r.PostFormValue("address")
@@ -847,7 +865,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
 		if state == "auto" {
-			io.WriteString(w, i.planLine())
+			io.WriteString(w, i.planLines())
 		}
 		if i.note != "" {
 			fmt.Fprintf(w, "note=Not by itself: %s\n", i.note)
@@ -876,7 +894,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	default:
 		io.WriteString(w, "state=gone\n")
 	}
-	if s.State != before || s.Percent != percent {
+	if s.State != before || s.Percent != percent || i.still != still {
 		app.upd.ev.send("machine", nil)
 	}
 }
