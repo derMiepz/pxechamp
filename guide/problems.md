@@ -28,6 +28,10 @@ Turn off Secure Boot there. The same goes for Rescuezilla, AlmaLinux 8, Rocky Li
 
 Set the CPU type to `host`.
 
+## A virtual machine restarts during Quick install
+
+Turn it off and on again instead of **Reset**: the watchdog of the system before may still run.
+
 ## Windows is not in the boot menu
 
 Is Samba running on the server? It uses the same port. Stop it, or change **Windows share port** in the settings: only for Windows
