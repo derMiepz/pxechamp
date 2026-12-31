@@ -49,7 +49,7 @@
 		const had = list.map((c) => ({ mac: c.mac, next: c.plan ? null : c.next }));
 		const onClick = () => {
 			const still = had.filter(({ mac }) => data.clients.some((c) => c.mac === mac && chosen(c) === id));
-			const text = !still.length ? 'Too late to undo' : still.length < had.length ? `Undone for ${still.length} of ${had.length} machines` : 'Undone';
+			const text = !still.length ? 'Too late to undo' : still.length < had.length ? `Undone for ${still.length} of ${had.length} machines` : ''; // one sees it
 			run(() => Promise.all(still.map(({ mac, next }) => setNextBoot(mac, next))), text);
 		};
 		return { action: { label: 'Undo', onClick }, duration: 8000 };
