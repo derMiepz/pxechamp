@@ -740,41 +740,35 @@
 	--chart-4: #ff8080;
 	--chart-5: #c6a2ec;
 }
-/* the cat (cats/) comes later and lies on its tree at the top right. Its room is there from the start, so the page does not jump:
-   what comes after the header, the link back or tabs, is beside it, all the rest below */
+/* the cat (cats/) comes later and lies on the first card. The room above it is there from the start, so the page does not jump:
+   the link back or tabs are beside the cat, on a phone above it */
 :root[data-theme='cats'] {
 	--cat-u: 0.25px;
-	--cat-room: calc(500 * var(--cat-u) + 1.75rem);
+	--cat-room: calc(500 * var(--cat-u));
 	& main {
 		position: relative;
-		z-index: 0;
-		min-height: 100dvh;
 	}
-	& main > div:only-child { /* login and setup */
-		padding-top: calc(var(--cat-room) + 2rem);
+	& :is(main, main > :only-child) > :nth-child(1 of [data-slot='card']) {
+		anchor-name: --cat-card;
 	}
-	& main > :nth-child(2 of :not(.cat, .cat-tree)) {
+	& main > :only-child > :nth-child(1 of [data-slot='card']) { /* login and setup */
+		margin-top: var(--cat-room);
+	}
+	& main > :nth-child(2 of :not(.cat, .weeb)) { /* without the cat, and Pixie when Cats is only looked at */
 		&[data-slot='card'] {
 			margin-top: calc(var(--cat-room) - 1.5rem);
 		}
-		&:not([data-slot='card']) {
+		&:not([data-slot='card']):has(+ [data-slot='card']) {
 			min-height: calc(var(--cat-room) - 3rem);
 		}
 	}
-	& main > [data-slot='empty'] {
-		background: var(--background); /* its text is in the middle, where the post is on a narrow page */
-	}
-	& main > h1 + div:has(+ [data-slot='card']) {
-		max-width: calc(30% + 4rem); /* its text ends before the post */
-	}
 	@media (width < 40rem) {
 		--cat-u: 0.18px;
-		& main > :nth-child(2 of :not(.cat, .cat-tree)):not([data-slot='card']) {
+		& main > :nth-child(2 of :not(.cat, .weeb)):not([data-slot='card']):has(+ [data-slot='card']) {
 			min-height: 0;
-			margin-top: calc(var(--cat-room) - 1.5rem); /* no room beside it */
 		}
-		& main > h1 + div:has(+ [data-slot='card']) {
-			max-width: none;
+		& main > :nth-child(1 of [data-slot='card']) {
+			margin-top: calc(var(--cat-room) - 1.5rem);
 		}
 	}
 }

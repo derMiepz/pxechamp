@@ -5,6 +5,12 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 ## Unreleased
 
 - Windows in several languages at the same time: **Add language** on its page.
+- **Zero touch** (experimental), off until you turn it on in the settings: **Select** in the list of machines installs one or
+  several without a question at them, with Quick install or Windows Unattended. You answer beforehand and see which disks get
+  erased. It counts for one start within 24 hours, or as long as you set. The list shows how far each is.
+  Before it erases the disk, the machine counts down 30 seconds in big digits: any key there or **Cancel** on its page stops it.
+- The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
+- Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
 - An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.
 - CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
 - The container has a title, a description and a licence as labels.
@@ -16,7 +22,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - New picture for the boot menu: Cats.
 - Settings: the page always has the theme that is chosen, also when the mouse moves on quickly.
 - Your own themes: a CSS file in `custom/themes/` is in the list of themes.
-- Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.
+- Ctrl+K, or the magnifying glass: go to a page, a machine, an image, a setting or a place in the guide, add a machine or an image,
+  pick the next boot, wake a machine up, open its console.
 - Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
 - New images: Windows Server 2022 and 2019, as a trial for 180 days, with **Setup** and **Unattended**.
 - Windows 11, 10 and Server in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.

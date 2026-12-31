@@ -234,6 +234,8 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("POST /api/v1/machines/{mac}/now", a.protect(app.handleBootNow))
 	api.HandleFunc("POST /api/v1/machines/{mac}/restart", a.protect(app.handleRestart))
 	api.HandleFunc("POST /api/v1/machines/{mac}/wake", a.protect(app.handleWake))
+	api.HandleFunc("GET /api/install/plans", a.protect(app.handlePlanOffer))
+	api.HandleFunc("POST /api/install/plans", a.protect(app.handlePlan))
 	api.HandleFunc("GET /api/install/{mac}", a.protect(app.handleInstallStatus))
 	api.HandleFunc("PUT /api/install/{mac}", a.protect(app.handleInstallAnswers))
 	api.HandleFunc("GET /api/install/defaults", a.protect(app.handleInstallDefaults))
@@ -663,6 +665,8 @@ type settings struct {
 	Machines    bool   `json:"automatic_scan"`    // also while nobody has Add machine open (find.go)
 	ScanEvery   int    `json:"scan_every"`        // seconds
 	NoTPM       bool   `json:"windows_no_tpm"`    // Windows 11 leaves out checks of the PC (windowsFS)
+	ZeroTouch   bool   `json:"zero_touch"`        // machines may be installed with nobody there (zerotouch.go)
+	PlanHours   int    `json:"zero_touch_hours"`  // so long they may start for it
 }
 
 func settingOr(db *sql.DB, key, def string) string {
@@ -677,7 +681,7 @@ func loadSettings(db *sql.DB) (settings, error) {
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
 	machines, every := automaticScan(db)
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), noTPM(db)}, errors.Join(err, err2, err3)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), noTPM(db), zeroTouch(db), planHours(db)}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
@@ -700,7 +704,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, NoTPM: old.NoTPM}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, NoTPM: old.NoTPM, ZeroTouch: old.ZeroTouch, PlanHours: old.PlanHours}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -720,6 +724,9 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	case s.ScanEvery < 30 || s.ScanEvery > 86400:
 		problem(w, http.StatusBadRequest, "PXEChamp looks for machines every 30 to 86400 seconds")
 		return
+	case s.PlanHours < 1 || s.PlanHours > 720:
+		problem(w, http.StatusBadRequest, "plans of zero touch end after 1 to 720 hours")
+		return
 	case s.Interface != old.Interface && app.flagIface != "":
 		problem(w, http.StatusConflict, "the interface is set with --interface, so it can't be changed here")
 		return
@@ -738,11 +745,17 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
 		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs),
-		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "windows_no_tpm": strconv.FormatBool(s.NoTPM)} {
-		if err := setSetting(app.db, k, v); err != nil {
-			internal(w, err)
-			return
+		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "windows_no_tpm": strconv.FormatBool(s.NoTPM), "zero_touch": strconv.FormatBool(s.ZeroTouch), "zero_touch_hours": strconv.Itoa(s.PlanHours)} {
+		if err = setSetting(app.db, k, v); err != nil {
+			break
 		}
+	}
+	if !s.ZeroTouch { // also when something could not be saved
+		app.dropPlans()
+	}
+	if err != nil {
+		internal(w, err)
+		return
 	}
 	if s.KeepLogs != old.KeepLogs {
 		app.clients.mu.Lock()

@@ -27,6 +27,7 @@
 	const settingsTitle = $derived(data.upgrade ? `Settings, PXEChamp ${data.upgrade.version} is out` : 'Settings');
 
 	let commands = $state(false);
+	const keys = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 	function onkeydown(ev) {
 		// the screen and the console of a machine have taken it already
 		if (ev.defaultPrevented || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'k') return;
@@ -124,7 +125,11 @@
 					</nav>
 				</div>
 				<div class="flex gap-2">
-					<Button variant="ghost" size="icon" title="Search (Ctrl+K)" aria-label="Search" onclick={() => (commands = true)}><SearchIcon /></Button>
+					<!-- looks like a field, where there is room for it -->
+					<Button variant="outline" size="icon" title="Search ({keys})" aria-label="Search" class="lg:text-muted-foreground lg:w-44 lg:justify-start lg:gap-2 lg:pr-1.5 lg:pl-2.5 lg:font-normal" onclick={() => (commands = true)}>
+						<SearchIcon /> <span class="max-lg:hidden">Search</span>
+						<kbd class="bg-muted ml-auto rounded px-1.5 py-1 font-sans text-[0.6875rem] leading-none font-medium max-lg:hidden">{keys}</kbd>
+					</Button>
 					<Button
 						variant={docs ? 'secondary' : 'ghost'}
 						href="/docs"

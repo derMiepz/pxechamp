@@ -174,7 +174,7 @@ func TestWindowsLanguages(t *testing.T) {
 		}))
 	})
 	start := time.Now()
-	n.installState(t, vm, mac, "done", 90*time.Minute)
+	n.installState(t, vm, mac, "done", 150*time.Minute)
 	t.Logf("installed after %s", time.Since(start).Round(time.Second))
 	time.Sleep(3 * time.Minute) // the first sign-in goes on
 	t.Log(n.screendump(t, vm, vm+"-desktop"))

@@ -30,7 +30,7 @@ const unattended = "unattended"
 
 const (
 	winKept   = time.Hour        // after the last word of Setup, which says how far it is every 3 seconds
-	winStarts = 45 * time.Minute // from a restart until the new Windows says that it is there, mostly 10
+	winStarts = 90 * time.Minute // from a restart until the new Windows says that it is there, mostly 10. 47 on a busy host
 )
 
 // winInstall is what the answer file needs of the medium and the machine.
@@ -106,6 +106,15 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if e == nil {
 		return errors.New("this machine has not started Windows Unattended")
 	}
+	if err := app.winSystems(e, o); err != nil {
+		return err
+	}
+	o.MAC, o.Windows.uefi, o.Windows.url = mac, r.PostFormValue("firmware") == "uefi", app.net.Load().base
+	return nil
+}
+
+// winSystems offers the editions of a Windows.
+func (app *webApp) winSystems(e *Entry, o *installOffer) error {
 	m, err := app.share.medium(e.shareName(app.about.Data))
 	if err != nil {
 		return err
@@ -114,8 +123,8 @@ func (app *webApp) winOffer(r *http.Request, mac string, e *Entry, o *installOff
 	if err != nil {
 		return err
 	}
-	win := &winInstall{old: oldWindows(app.windowsBuild(e)), uefi: r.PostFormValue("firmware") == "uefi", url: app.net.Load().base}
-	o.MAC, o.Windows, o.Image, o.Systems = mac, win, "", nil
+	win := &winInstall{old: oldWindows(app.windowsBuild(e))}
+	o.Windows, o.Image, o.Systems = win, "", nil
 	o.Systems = win.systems(w)
 	for _, i := range w.Images {
 		if o.Image == "" && e.iso == nil && (i.Name == e.Name || i.Type == "Server") { // with a desktop. The label is translated: "Windows 11 Professionnel"

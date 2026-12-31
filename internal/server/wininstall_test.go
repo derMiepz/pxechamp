@@ -130,6 +130,16 @@ func TestUnattended(t *testing.T) {
 	}
 	http.Get(ts.URL + "/client/next?platform=efi&mac=" + mac1)
 	ts.want(t, c, "GET", path, "", 200, `"state":"finishing"`)
+	l := &ts.app.installs
+	l.mu.Lock()
+	run := l.runs[testToken]
+	if left := time.Until(run.until); left < 89*time.Minute || left > 90*time.Minute {
+		t.Errorf("the new Windows has %s", left)
+	}
+	run.until = time.Now()
+	l.mu.Unlock()
+	ts.want(t, c, "GET", path, "", 200, "No word from the new Windows")
+	// a word that comes later still counts
 	if strings.Contains(file, "YQAgADwAYgA+") { // "a <b>" as in the answer file
 		t.Error("the answer file has the password")
 	}

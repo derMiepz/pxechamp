@@ -16,6 +16,7 @@ export class Machine {
 	view = null; // the menu, what it loads, or the system that runs
 	last = null;
 	next = '';
+	plan = undefined; // it installs itself (zerotouch.go)
 	name = '';
 	notes = '';
 	macs = [];
@@ -46,8 +47,8 @@ export class Machine {
 		const { mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, awaits, wake, name, notes, macs, found, added } = this;
 		const t = this.next ? this.server.target(this.next) : null, i = this.install;
 		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, added: added || undefined, off: !this.view && !found && Date.now() - Date.parse(added ? this.answered : last_seen) > 5 * 60_000, needs_key: false,
-			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu,
-			install: i ? { state: i.state, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
+			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu, plan: this.plan && { ...this.plan, answers: undefined },
+			install: i ? { state: i.state, stops: i.state === 'auto' || undefined, left: i.state === 'auto' ? Math.max(0, Math.ceil((i.goes - Date.now()) / 1000)) : undefined, erases: i.state === 'auto' ? i.erases : undefined, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
 	}
 
 	// --- the screen ---
@@ -200,16 +201,27 @@ export class Machine {
 	}
 
 	// --- Quick install ---
+	planDisks() {
+		return this.drives ?? [{ name: 'sda', size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }];
+	}
 	offerInstall() {
 		const q = this.server.entry('quick-install'), d = this.server.defaults;
 		const own = this.last.label === 'Home Assistant OS' && { id: 'homeassistant', label: 'Home Assistant OS', whole: true };
 		const systems = own ? [own] : q.systems.filter((s) => s.picked && s.installed_at).map((s) => ({ id: s.file.replace('.qcow2', ''), label: s.name }));
 		const image = systems[0]?.id ?? '';
 		Object.assign((this.install ??= { began: Date.now() }), { id: password(), state: 'waiting', percent: 0, proposed: `${image.split('-')[0]}-${Math.random().toString(16).slice(2, 6)}` });
-		this.install.offer = { machine: this.model, mac: this.mac, image, address: this.ip + '/24', gateway: '192.0.2.1', dns: '192.0.2.1', systems, disks: this.drives ?? [{ name: 'sda', size: 500107862016, model: 'Demo SSD 500GB sata', serial: 'DEMO0001', has: [] }],
+		this.install.offer = { machine: this.model, mac: this.mac, image, address: this.ip + '/24', gateway: '192.0.2.1', dns: '192.0.2.1', systems, disks: this.planDisks(),
 			keymaps: this.server.keymaps, zones: Intl.supportedValuesOf('timeZone'), password: d.saved ? '' : password(), defaults: d };
 		this.show();
 		this.news();
+		const { answers, disk } = this.plan ?? {};
+		if (!answers) return;
+		this.plan = undefined;
+		Object.assign(this.install, { state: 'auto', goes: Date.now() + 30_000, erases: disk }); // planSettles
+		this.do(async (sleep) => {
+			await sleep(30_000);
+			if (this.install?.state === 'auto') this.doInstall({ ...answers, password: this.install.offer.password });
+		});
 	}
 	doInstall(answers) {
 		const i = this.install, { password: typed, ...rest } = answers;

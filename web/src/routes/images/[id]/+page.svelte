@@ -131,9 +131,10 @@
 	<Card.Root>
 		<Card.Header>
 			{@render heading(e)}
-			{#if e.downloads}
-				<Card.Action><Button loading={isBusy(e)} onclick={() => updateNow(e)}><RefreshIcon /> Update now</Button></Card.Action>
-			{/if}
+			<Card.Action class="flex items-center gap-2">
+				{#if e.downloads}<Button class="phone:h-11" title="Update now" loading={isBusy(e)} onclick={() => updateNow(e)}><RefreshIcon /> <span class="max-sm:sr-only">Update now</span></Button>{/if}
+				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete {e.name}" title="Delete" onclick={askRemove}><TrashIcon /></Button>
+			</Card.Action>
 		</Card.Header>
 		<Card.Content>
 			<dl class="divide-y text-sm">
@@ -180,14 +181,6 @@
 			</Card.Content>
 		</Card.Root>
 	{/if}
-
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>Delete image</Card.Title>
-			<Card.Description>{removal}</Card.Description>
-			<Card.Action><Button variant="destructive" onclick={askRemove}><TrashIcon /> Delete</Button></Card.Action>
-		</Card.Header>
-	</Card.Root>
 
 	<ConfirmDialog bind:open={removing} title="Delete {e.name}?" onconfirm={remove}>{question}</ConfirmDialog>
 {:else if off}

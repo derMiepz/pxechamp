@@ -42,7 +42,7 @@ class Server {
 		this.versions = versions;
 		Object.assign(state, { free: 61.4e9, total: 124e9, logs: 1.3e6, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
 		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
-		Object.assign(state.settings, { menu_timeout: 30 });
+		Object.assign(state.settings, { menu_timeout: 30, zero_touch: true, zero_touch_hours: 24 });
 		state.build.version = '1.4.1';
 		this.newer = { version: '1.4.2', url: 'https://github.com/wubbl0rz/pxechamp/releases', by: 'web', command: '', busy: false, error: '' };
 		const missing = Object.keys(images).filter((id) => !state.images.some((e) => e.id === id));
@@ -437,7 +437,8 @@ const routes = {
 	'PUT /api/v1/machines/{mac}': (s, { mac }, { next, name, notes }) => {
 		const m = s.machine(mac), t = next ? s.target(next) : null;
 		if (t?.problem) throw new Problem(400, `${t.label} ${t.problem}, so it can't be the next boot`);
-		if (next !== undefined) m.next = next;
+		if (next !== undefined) (m.next = next), (m.plan = undefined);
+		if (next !== undefined && m.install?.state === 'auto') m.install.state = 'waiting';
 		if (name !== undefined) m.name = name.trim().slice(0, 64);
 		if (notes !== undefined) m.notes = notes.trim().slice(0, 1000);
 		m.news();
@@ -463,6 +464,26 @@ const routes = {
 	'POST /api/v1/machines/{mac}/wake': (s, { mac }) => {
 		if (s.machine(mac).view) throw new Problem(409, 'the machine is on');
 		s.machine(mac).wakeUp();
+	},
+	'GET /api/install/plans': (s) => ({
+		systems: s.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: `${y.name} (Quick install)`, keymaps: s.keymaps })),
+		last: '', zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
+		machines: Object.fromEntries(s.machines.map((m) => [m.mac, { at: ago(1440), disks: m.planDisks().map((d) => ({ key: d.serial, text: `${Math.round(d.size / 1e9)} GB ${d.model.replace(/ sata$/, '')} ${d.serial}`, has: d.has })) }]))
+	}),
+	'POST /api/install/plans': (s, p, { confirm, next, image, machines, user, timezone, keymap, scripts }) => {
+		const names = machines.map((m) => m.hostname), errors = {};
+		for (const [i, { mac, hostname, disk }] of machines.entries()) {
+			errors[`hostname ${mac}`] = !HOST.test(hostname) ? 'the name of the machine takes only letters, digits and -' : names.indexOf(hostname) < i && 'another machine gets this name';
+			errors[`disk ${mac}`] = !disk && 'pick a disk';
+		}
+		refuse({ user: badUser(user), ...errors });
+		if (!confirm) return;
+		for (const { mac, hostname, disk } of machines) {
+			const m = s.machine(mac), d = m.planDisks().find((d) => d.serial === disk);
+			m.next = next;
+			m.plan = { system: s.entry('quick-install').systems.find((y) => y.file === `${image}.qcow2`).name, hostname, disk: `${Math.round(d.size / 1e9)} GB ${d.model}`, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
+			m.news();
+		}
 	},
 	'GET /api/install/{mac}': (s, { mac }, body, query) => {
 		const i = s.machine(mac).install, a = i?.answers;
@@ -504,6 +525,7 @@ const routes = {
 		const web = (body.web_address ?? '').trim();
 		refuse({ web_address: web && !/^(https?:\/\/)?[\w.-]+(:\d+)?\/?$/.test(web) && 'enter an address like https://pxe.example.org' });
 		Object.assign(s.state.settings, body, { web_address: web });
+		if (!s.state.settings.zero_touch) for (const m of s.machines.filter((m) => m.plan)) (m.next = ''), (m.plan = undefined), m.news();
 		const name = body.interface || 'eth0';
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);

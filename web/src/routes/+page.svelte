@@ -2,10 +2,11 @@
 	// Machines, the start page: the machines that booted from the network or that somebody added, what they booted,
 	// and what each boots next time. Kept current by the client events of the store.
 	import { data, reloadClients } from '#lib/store.svelte.js';
-	import { ago, clientName, matches, nextProblem, sortClients } from '#lib/format.js';
+	import { ago, clientName, installStates, matches, nextProblem, sortClients } from '#lib/format.js';
 	import { prefs, setPref } from '#lib/prefs.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
@@ -13,6 +14,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
 	import NextBoot from '#lib/NextBoot.svelte';
+	import ZeroTouch from '#lib/ZeroTouch.svelte';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -49,6 +51,20 @@
 
 	let adding = $state(false);
 
+	// one machine or several, that install themselves
+	const zeroTouch = $derived(!!data.settings?.zero_touch);
+	let select = $state(false), picked = $state([]), installing = $state(false); // picked: MACs
+	const selecting = $derived(select && zeroTouch);
+	const chosen = $derived(data.clients.filter((c) => picked.includes(c.mac)));
+	const pick = (c, on) => (picked = on ? [...picked, c.mac] : picked.filter((m) => m !== c.mac));
+	function endSelect() {
+		select = false;
+		picked = [];
+	}
+	// how an installation goes
+	const ends = { done: 'Installed', failed: 'Installation failed' };
+	const going = (c) => ends[c.install?.state] ?? (installStates[c.install?.state] ? `${installStates[c.install.state]}${c.install.percent ? `, ${c.install.percent} %` : ''}` : '');
+
 	// a triangle next to the image; the client's page says more
 	const warnings = { broken: 'Boot failed', skipped: 'Skipped' };
 </script>
@@ -69,12 +85,21 @@
 
 <svelte:head><title>Machines · PXEChamp</title></svelte:head>
 
+<ZeroTouch bind:open={installing} machines={chosen} ondone={endSelect} />
 {#if data.loaded}
 	<AddMachine bind:open={adding} />
 	<Card.Root>
 		<Card.Header>
 			<Card.Title>Machines</Card.Title>
-			<Card.Action><Button variant="outline" class="phone:h-11" onclick={() => (adding = true)}><PlusIcon /> Add machine</Button></Card.Action>
+			<Card.Action class="flex items-center gap-2">
+				{#if selecting}
+					<Button class="phone:h-11" disabled={!chosen.length} onclick={() => (installing = true)}>Install {chosen.length || ''}</Button>
+					<Button variant="outline" class="phone:h-11" onclick={endSelect}>Cancel</Button>
+				{:else}
+					{#if zeroTouch && data.clients.length}<Button variant="outline" class="phone:h-11" onclick={() => (select = true)}>Select</Button>{/if}
+					<Button variant="outline" class="phone:h-11" onclick={() => (adding = true)}><PlusIcon /> Add machine</Button>
+				{/if}
+			</Card.Action>
 		</Card.Header>
 		<Card.Content>
 			{#if data.clients.length > MANY}
@@ -117,7 +142,11 @@
 								<!-- the name's link covers the row (after:), what else can be used lies above it (z-10) -->
 								<Table.Row class="{old(c) ? 'text-muted-foreground' : ''} relative has-aria-expanded:bg-transparent max-sm:flex max-sm:flex-col max-sm:gap-2.5 max-sm:px-2 max-sm:py-2.5">
 									<Table.Cell class="py-2.5 whitespace-normal max-sm:p-0 max-sm:pr-6">
-										<p class="flex font-medium">
+										<p class="flex items-center font-medium">
+											{#if selecting}
+												<!-- a finger needs more than the box -->
+												<label class="phone:-my-3 phone:-ml-3 phone:p-3 relative z-10 mr-2 flex"><Checkbox aria-label="Select {clientName(c)}" checked={picked.includes(c.mac)} onCheckedChange={(on) => pick(c, on)} /></label>
+											{/if}
 											<a href="/clients/{c.mac}" class="truncate after:ring-ring/50 outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-3 focus-visible:after:ring-inset"><span class="relative z-10" title={clientName(c)}>{clientName(c)}</span></a>
 										</p>
 										<!-- above the name's link for its title, so it is the same link once more -->
@@ -142,7 +171,7 @@
 												{/if}
 											</div>
 											<p class="text-muted-foreground text-xs">
-												{c.screen ? 'boot menu open' : `${c.last.result === 'loading' ? 'loading, ' : ''}${ago(c.last.at)}`}
+												{going(c) || (c.screen ? 'boot menu open' : `${c.last.result === 'loading' ? 'loading, ' : ''}${ago(c.last.at)}`)}
 											</p>
 										{:else if c.added}
 											<p class="text-muted-foreground">Not booted yet</p>
@@ -159,6 +188,8 @@
 											<span class="text-muted-foreground text-xs sm:hidden">Next</span>
 											<NextBoot {c} quiet />
 										</div>
+										{#if c.plan}<p class="text-muted-foreground mt-1 truncate text-xs">Installs {c.plan.system} by itself</p>
+										{:else if c.stopped}<p class="text-destructive mt-1 text-xs">Did not install itself: {c.stopped}</p>{/if}
 										{#if c.next?.problem}<p class="text-warning mt-1 text-xs sm:hidden">{nextProblem(c)}</p>{/if}
 										<ChevronRightIcon class="text-muted-foreground pointer-events-none absolute top-3 right-2 size-4 sm:top-1/2 sm:-translate-y-1/2" />
 									</Table.Cell>
