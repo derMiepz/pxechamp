@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
 	<!-- The built-in pictures behind the boot menu, drawn by scripts/splash.sh: splash.svg#Midnight,
-	     #Champ, #Network or #Weeb. The menu text lies on the left and the middle, so these stay dark. -->
+	     #Champ, #Network, #Weeb or #Cats. The menu text lies on the left and the middle, so these stay dark. -->
 	<style>
 		@font-face { font-family: Geist; font-weight: 100 900; src: url(../web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) }
 		.picture:not(:target) { display: none }
@@ -21,6 +21,9 @@
 		<linearGradient id="night" x2="0" y2="1">
 			<stop stop-color="#120a26" /><stop offset=".6" stop-color="#23123f" /><stop offset="1" stop-color="#4a1c56" />
 		</linearGradient>
+		<linearGradient id="cosy" x2="1" y2="1"><stop stop-color="#12100f"/><stop offset=".6" stop-color="#1c1613"/><stop offset="1" stop-color="#3a2415"/></linearGradient>
+		<radialGradient id="lamp"><stop stop-color="#ffb35c" stop-opacity=".30"/><stop offset="0.25" stop-color="#ffb35c" stop-opacity="0.216"/><stop offset="0.5" stop-color="#ffb35c" stop-opacity="0.108"/><stop offset="0.75" stop-color="#ffb35c" stop-opacity="0.03"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
+		<pattern id="rope" width="22" height="7" patternUnits="userSpaceOnUse"><rect width="22" height="7" fill="#a98357"/><path d="M0 6.5h22" stroke="#7d5c39" stroke-width="1.6"/></pattern>
 	</defs>
 
 	<g class="picture" id="Midnight"><rect width="1024" height="768" fill="url(#blue)" /></g>
@@ -65,6 +68,26 @@
 		<path fill="#170b2e" d="M0 712h72v56h-72zM72 704h64v64h-64zM136 648h40v120h-40zM176 704h88v64h-88zM264 664h56v104h-56zM320 640h72v128h-72zM392 704h56v64h-56zM448 640h80v128h-80zM528 640h40v128h-40zM568 704h88v64h-88zM656 672h104v96h-104zM760 664h48v104h-48zM808 712h96v56h-96zM904 728h40v40h-40zM944 688h64v80h-64zM1008 640h104v128h-104z" />
 		<path fill="#ff8fd0" fill-opacity=".28" d="M40 738h6v8h-6zM40 754h6v8h-6zM56 738h6v8h-6zM80 746h6v8h-6zM144 706h6v8h-6zM144 722h6v8h-6zM144 738h6v8h-6zM144 754h6v8h-6zM160 658h6v8h-6zM160 674h6v8h-6zM160 722h6v8h-6zM160 738h6v8h-6zM160 754h6v8h-6zM216 730h6v8h-6zM216 746h6v8h-6zM232 746h6v8h-6zM248 746h6v8h-6zM272 674h6v8h-6zM272 690h6v8h-6zM272 706h6v8h-6zM288 690h6v8h-6zM288 738h6v8h-6zM288 754h6v8h-6zM304 690h6v8h-6zM304 706h6v8h-6zM376 650h6v8h-6zM400 730h6v8h-6zM456 650h6v8h-6zM456 714h6v8h-6zM456 746h6v8h-6zM472 730h6v8h-6zM488 666h6v8h-6zM488 682h6v8h-6zM488 714h6v8h-6zM504 650h6v8h-6zM504 666h6v8h-6zM504 714h6v8h-6zM504 730h6v8h-6zM536 682h6v8h-6zM552 730h6v8h-6zM552 746h6v8h-6zM576 730h6v8h-6zM576 746h6v8h-6zM608 714h6v8h-6zM608 746h6v8h-6zM640 746h6v8h-6zM680 714h6v8h-6zM680 746h6v8h-6zM696 682h6v8h-6zM696 730h6v8h-6zM696 746h6v8h-6zM712 682h6v8h-6zM712 746h6v8h-6zM728 682h6v8h-6zM728 698h6v8h-6zM728 746h6v8h-6zM744 714h6v8h-6zM744 730h6v8h-6zM744 746h6v8h-6zM848 738h6v8h-6zM848 754h6v8h-6zM880 754h6v8h-6zM928 738h6v8h-6zM968 746h6v8h-6zM984 746h6v8h-6zM1048 650h6v8h-6zM1064 746h6v8h-6zM1080 650h6v8h-6zM1096 650h6v8h-6z" />
 		<image href="weeb.svg" x="792" y="354" width="232" height="414" />
+	</g>
+
+	<!-- The painted cats of the theme Cats, layers of its pictures (web/src/lib/cats/cats.css), on a tree right of the text -->
+	<g class="picture" id="Cats">
+		<rect width="1024" height="768" fill="url(#cosy)"/>
+		<circle cx="910" cy="500" r="330" fill="url(#lamp)"/>
+		<rect x="901" y="342" width="19" height="322" fill="url(#rope)"/>
+		<rect x="872" y="342" width="136" height="11" rx="5.5" fill="#6f4a30"/>
+		<rect x="872" y="342" width="136" height="4" rx="2" fill="#93674a"/>
+		<rect x="804" y="448" width="136" height="11" rx="5.5" fill="#6f4a30"/>
+		<rect x="804" y="448" width="136" height="4" rx="2" fill="#93674a"/>
+		<rect x="872" y="554" width="136" height="11" rx="5.5" fill="#6f4a30"/>
+		<rect x="872" y="554" width="136" height="4" rx="2" fill="#93674a"/>
+		<rect x="804" y="662" width="206" height="11" rx="5.5" fill="#6f4a30"/>
+		<rect x="804" y="662" width="206" height="4" rx="2" fill="#93674a"/>
+		<g transform="translate(876 256.5) scale(0.175)"><g transform="rotate(4 649 348)"><svg width="800" height="616" viewBox="0 0 400 308"><image href="../web/src/lib/cats/calico.webp" width="400" height="1848"/></svg></g><svg width="800" height="616" viewBox="0 308 400 308"><image href="../web/src/lib/cats/calico.webp" width="400" height="1848"/></svg><g transform="translate(-5 1)"><svg width="800" height="616" viewBox="0 616 400 308"><image href="../web/src/lib/cats/calico.webp" width="400" height="1848"/></svg></g><svg width="800" height="616" viewBox="0 924 400 308"><image href="../web/src/lib/cats/calico.webp" width="400" height="1848"/></svg></g>
+		<g transform="translate(806 362.5) scale(0.175)"><g transform="rotate(-3 649 348)"><svg width="800" height="616" viewBox="0 0 400 308"><image href="../web/src/lib/cats/silver_tabby.webp" width="400" height="1848"/></svg></g><svg width="800" height="616" viewBox="0 308 400 308"><image href="../web/src/lib/cats/silver_tabby.webp" width="400" height="1848"/></svg><g transform="translate(-5 0)"><svg width="800" height="616" viewBox="0 616 400 308"><image href="../web/src/lib/cats/silver_tabby.webp" width="400" height="1848"/></svg></g><svg width="800" height="616" viewBox="0 924 400 308"><image href="../web/src/lib/cats/silver_tabby.webp" width="400" height="1848"/></svg></g>
+		<g transform="translate(876 468.5) scale(0.175)"><g transform="rotate(4 591 351)"><svg width="800" height="616" viewBox="0 0 400 308"><image href="../web/src/lib/cats/tuxedo.webp" width="400" height="1848"/></svg></g><svg width="800" height="616" viewBox="0 308 400 308"><image href="../web/src/lib/cats/tuxedo.webp" width="400" height="1848"/></svg><g transform="translate(-5 -2)"><svg width="800" height="616" viewBox="0 616 400 308"><image href="../web/src/lib/cats/tuxedo.webp" width="400" height="1848"/></svg></g><svg width="800" height="616" viewBox="0 924 400 308"><image href="../web/src/lib/cats/tuxedo.webp" width="400" height="1848"/></svg></g>
+		<g transform="translate(885 576.5) scale(0.175)"><svg width="800" height="616" viewBox="0 1540 400 308"><image href="../web/src/lib/cats/siamese.webp" width="400" height="1848"/></svg></g>
+		<g transform="translate(798 576.5) scale(0.175)"><svg width="800" height="616" viewBox="0 1540 400 308"><image href="../web/src/lib/cats/ginger_tabby.webp" width="400" height="1848"/></svg></g>
 	</g>
 
 	<!-- web/src/lib/Logo.svelte -->

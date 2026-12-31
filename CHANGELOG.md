@@ -7,6 +7,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Boot menu: some uploaded pictures were not shown, the menu was plain blue.
 - Theme Weeb: no coloured frame around a screen that fills the window.
 - New themes: Monokai, Windows 98 and Cats.
+- New picture for the boot menu: Cats.
 - Settings: the page always has the theme that is chosen, also when the mouse moves on quickly.
 - Your own themes: a CSS file in `custom/themes/` is in the list of themes.
 - Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.

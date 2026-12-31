@@ -760,7 +760,7 @@ const (
 
 // builtinSplash are the built-in pictures (scripts/splash.sh). An upload always ends in .png,
 // so the names cannot clash.
-var builtinSplash = []string{"Midnight", "Champ", "Network", "Weeb"}
+var builtinSplash = []string{"Midnight", "Champ", "Network", "Weeb", "Cats"}
 
 var splashName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.png$`)
 
@@ -940,7 +940,7 @@ func (app *webApp) handleSplashGet(w http.ResponseWriter, r *http.Request) {
 	}
 	// as a machine shows it, but without the QR code: that leads to the page that asks
 	if q := r.URL.Query(); q.Has("menu") || q.Has("loading") {
-		b, err := paint(app.splashFile(name), "", q.Has("loading") && name != "Weeb")
+		b, err := paint(app.splashFile(name), "", q.Has("loading") && hasPixie(name))
 		if err != nil {
 			internal(w, err)
 			return
