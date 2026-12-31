@@ -45,7 +45,8 @@
 	// the settings, each with its id there
 	const settings = { 'Date & time': 'region', 'Update time': 'update-time', 'Menu timeout': 'menu-timeout', Interface: 'interface', 'Automatic scan': 'automatic-scan', 'Scan interval': 'scan-every',
 		'Address of the web UI': 'web-address', 'Screen of Linux and Windows Setup': 'linux-screen', 'Secure Boot': 'secure-boot', 'Secure Boot key': 'secure-boot-key', 'Windows share port': 'windows-port',
-		'Keep logs for': 'keep-logs', 'Server log': 'server-log', Password: 'current', 'Look for new versions of PXEChamp': 'look-for-releases' };
+		'Keep logs for': 'keep-logs', 'Server log': 'server-log', Password: 'current', 'Look for new versions of PXEChamp': 'look-for-releases',
+		'Zero touch': 'zero-touch', 'Plans end after': 'zero-touch-hours' };
 
 	// find: what to go to there. The page draws it when it has its data, and may still grow above it
 	async function go(href, find, block) {
