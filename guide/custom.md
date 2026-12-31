@@ -5,6 +5,7 @@ Your own files are in `/var/lib/pxechamp/custom/`.
 - **Your own ISO:** drop the file, and it is in the boot menu. It stays as it is.
 - **Image plugin:** for a system that is not under **Add image**, like another Linux or your own Windows PE. A folder with its
   files and a small text file that says how to start it. It can also download new versions by itself.
+- **Theme:** a CSS file with your colors for the web UI.
 
 ## Your own ISO
 
@@ -86,3 +87,36 @@ FS0:\> AfuEfix64.efi BIOS.F39 /P
 - You cannot write to `fs0:`. If the tool has to, copy it to a USB stick first: `cp AfuEfix64.efi fs2:\`.
 - A flash tool for DOS? Drop it under **FreeDOS**, below **UEFI Shell**, and start FreeDOS on a machine with BIOS. Your files are
   there, 100 MB at most. The disks of the machine are `D:`, `E:` and so on.
+
+## Themes
+
+Put a CSS file into `custom/themes/`. It is in **Settings**, **Theme**, with the name of the file. This one could be `Ocean.css`:
+
+```css
+:root {
+  --background: #e8f1f5;
+  --foreground: #10242e;
+  --card: #ffffff;
+  --card-foreground: #10242e;
+  --popover: #ffffff;
+  --popover-foreground: #10242e;
+  --primary: #00607a;
+  --primary-foreground: #ffffff;
+  --muted: #dbe8ee;
+  --muted-foreground: #4a626d;
+  --border: #c3d5de;
+  --input: #c3d5de;
+  --ring: #00607a;
+  --radius: 0.5rem;
+}
+.dark {
+  --background: #0b1a21;
+  --foreground: #e3eef3;
+  /* and so on */
+}
+```
+
+`.dark` is only for the dark mode. More colors: `--secondary`, `--accent`, `--link`, `--destructive`, `--warning`, `--success`.
+All other CSS works, too, but nothing loads from other servers.
+
+Is the page unusable with it? Open `http://SERVER:7930/?theme=default`.

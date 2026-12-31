@@ -19,6 +19,7 @@ export const data = $state({
 	upgrade: null, // a newer release of PXEChamp: version, url, by, command, busy, error
 	secureBootKey: '', // the fingerprint of our key, '' = Secure Boot is off
 	splash: [], // the splash pictures
+	themes: [], // the CSS files in DATA/custom/themes: name, version
 	plugins: [], // the images of your own that have a fault: id, problem
 	loaded: false,
 	adding: null // the image whose dialog asks for its language, before it is added
@@ -94,6 +95,7 @@ export async function load() {
 	data.upgrade = s.upgrade;
 	data.secureBootKey = s.secure_boot_key;
 	data.splash = s.splash;
+	data.themes = s.themes;
 	data.plugins = i.plugins;
 	data.loaded = true;
 	arrived(s.build.version);

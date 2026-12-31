@@ -535,6 +535,9 @@ const routes = {
 		s.driverPacks = s.driverPacks.filter((p) => p.name !== name);
 		s.send('images', null);
 	},
+	'GET /api/themes/{name}': () => {
+		throw new Problem(404, 'no such theme'); // the demo has no files
+	},
 	'GET /api/splash/{name}': (s, { name }, body, query) => s.picture(name, query.keys().next().value),
 	'PUT /api/splash/{name}': (s, { name }, { on }) => {
 		if (!on && s.state.splash.filter((o) => o.on).length === 1) throw new Problem(400, 'one picture has to stay on');

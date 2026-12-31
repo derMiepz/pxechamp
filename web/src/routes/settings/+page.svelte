@@ -1,4 +1,5 @@
 <script>
+	import { onDestroy } from 'svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
@@ -11,7 +12,7 @@
 	import { setMode, setTheme, theme, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';
-	import { peek, prefs, setPref, themes, weekStartsOn } from '#lib/prefs.svelte.js';
+	import { allThemes, peek, prefs, setPref, weekStartsOn } from '#lib/prefs.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
@@ -42,13 +43,16 @@
 	];
 	// the color theme: a hovered (or arrow-keyed) entry is shown right away, only on <html> and not
 	// saved; picking one saves it (mode-watcher), closing without a pick goes back to the saved one
+	const themes = $derived(allThemes(data.themes));
 	const currentTheme = $derived(theme.current || 'default');
 	const themeOf = (value) => themes.find((t) => t.value === value) ?? themes[0];
 	const showTheme = (value) => (document.documentElement.dataset.theme = (peek.theme = value) === 'default' ? '' : value);
 	// Weeb moves the page: the open list stays where it is, so no other theme gets under the mouse
 	let themeButton = $state(null);
 	let themeAnchor = $state(null);
+	let themesOpen = false; // the list still tells what the mouse is on while it fades out
 	function themeList(open) {
+		themesOpen = open;
 		if (open) {
 			const place = themeButton.getBoundingClientRect();
 			themeAnchor = { getBoundingClientRect: () => place };
@@ -57,6 +61,7 @@
 			peek.theme = null;
 		}
 	}
+	onDestroy(() => themesOpen && themeList(false)); // the back button leaves the list open
 	const regionOptions = [
 		{ value: 'auto', label: 'Auto' },
 		{ value: 'de', label: 'DE' },
@@ -235,7 +240,7 @@
 		</Select.Trigger>
 		<Select.Content align="end" customAnchor={themeAnchor}>
 			{#each themes as t (t.value)}
-				<Select.Item value={t.value} label={t.label} class="text-xs" onHighlight={() => showTheme(t.value)}>
+				<Select.Item value={t.value} label={t.label} class="text-xs" onHighlight={() => themesOpen && showTheme(t.value)}>
 					<ThemeSwatch theme={t} />
 					{t.label}
 				</Select.Item>

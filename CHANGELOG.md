@@ -6,6 +6,14 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 - New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
 - While a system starts, its page shows a bar: how long it takes until its screen comes, and how long it took the last time.
+- Boot menu: some uploaded pictures were not shown, the menu was plain blue.
+- Theme Weeb: no coloured frame around a screen that fills the window.
+- New themes: Monokai, Windows 98 and Cats.
+- New picture for the boot menu: Cats.
+- Settings: the page always has the theme that is chosen, also when the mouse moves on quickly.
+- Your own themes: a CSS file in `custom/themes/` is in the list of themes.
+- Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.
+- Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
 - An ISO that is broken, or made to do harm, can no longer take gigabytes of memory while PXEChamp looks into it.
 - The installers of Debian and Kali no longer hang at "Checking the Debian archive mirror" when the network announces IPv6 that does
   not work.
