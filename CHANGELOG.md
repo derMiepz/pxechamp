@@ -7,6 +7,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - **Zero touch**, off until you turn it on in the settings: **Select** in the list of machines installs one or several without a
   question at them, with Quick install or Windows Unattended. You answer beforehand and see which disks get erased. It counts for
   24 hours and for one start. The list shows how far each is.
+- Machines: **Select** ticks several, for the next boot, **Wake up** and **Delete** of all of them at once.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
 - Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
 - An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.

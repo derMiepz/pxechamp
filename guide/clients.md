@@ -1,6 +1,7 @@
 # Machines
 
 Every machine that has booted from the network. Click one to open its page.
+**Select** is for several at once: pick their next boot, wake them up or delete them. Hold Shift to tick all in between.
 
 ## Add a machine
 

@@ -19,8 +19,9 @@
 	import PowerIcon from '@lucide/svelte/icons/power';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 
-	let { open = $bindable(false) } = $props();
-	let search = $state(''), step = $state(null); // step: a second list, { title, items }
+	// first: a step to begin with, in place of all this
+	let { open = $bindable(false), first = null } = $props();
+	let search = $state(''), step = $state.raw(null); // step: a second list, { title, items }
 	let went = false; // to another page, which gets the keyboard
 
 	const pages = { Machines: '/', Images: '/images', 'Quick install': '/install', Windows: '/images/windows', Settings: '/settings', Docs: '/docs', API: '/docs?tab=api', Tokens: '/docs?tab=tokens' };
@@ -82,7 +83,7 @@
 		item.run();
 	}
 	function back(ev) {
-		if (!step || search || ev.key !== 'Backspace') return;
+		if (step === first || search || ev.key !== 'Backspace') return;
 		ev.preventDefault();
 		step = null;
 	}
@@ -97,7 +98,7 @@
 	});
 	// ready for the next time
 	$effect(() => {
-		if (open) (search = ''), (step = null), (went = false);
+		if (open) (search = ''), (step = first), (went = false);
 	});
 </script>
 
@@ -106,7 +107,7 @@
 		showCloseButton={false}
 		class="top-4 translate-y-0 overflow-hidden rounded-xl! p-0 sm:top-[15vh] sm:max-w-lg"
 		onCloseAutoFocus={(ev) => went && ev.preventDefault()}
-		onEscapeKeydown={(ev) => step && (ev.preventDefault(), (step = null), (search = ''))}
+		onEscapeKeydown={(ev) => step !== first && (ev.preventDefault(), (step = null), (search = ''))}
 	>
 		<Dialog.Title class="sr-only">Commands</Dialog.Title>
 		<!-- its vim keys have Ctrl+K, too -->

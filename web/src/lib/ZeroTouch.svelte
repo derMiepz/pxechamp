@@ -4,7 +4,7 @@
 	import { tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '#lib/api.js';
-	import { ago, clientName, connected, startsUntil } from '#lib/format.js';
+	import { ago, clientName, sleeps } from '#lib/format.js';
 	import { focusError, plain, submit } from '#lib/form.js';
 	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
 	import { data, load, run, setNextBoot } from '#lib/store.svelte.js';
@@ -174,8 +174,6 @@
 		ondone();
 	}
 
-	// it has no connection and starts nothing: it can be woken, as in BootBar.svelte
-	const sleeps = (c) => !connected(c) && startsUntil(c) < Date.now();
 	// what is in a machine nobody knows yet: the Hardware scan looks
 	const scan = $derived(data.entries.find((e) => e.id === 'hwinfo' && e.enabled));
 	const look = (r) =>
