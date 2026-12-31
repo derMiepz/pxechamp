@@ -111,3 +111,40 @@ func (d *damaged) ReadAt(p []byte, off int64) (int, error) {
 	}
 	return n, err
 }
+
+// TestUDFMemory: directories in directories, each of them with the largest size that is allowed. All lie at the same
+// place, so the image is not much larger than one.
+func TestUDFMemory(t *testing.T) {
+	const part, dirs, data = 300, 60, 100
+	b := make([]byte, (part+data)*blockSize+maxDirSize)
+	at := func(n int) []byte { return b[n*blockSize:] }
+	le.PutUint16(at(256), 2)
+	le.PutUint32(at(256)[16:], 2*blockSize)
+	le.PutUint32(at(256)[20:], 257)
+	le.PutUint16(at(257), 5)
+	le.PutUint32(at(257)[188:], part)
+	le.PutUint16(at(258), 6)
+	le.PutUint32(at(258)[212:], blockSize)
+	le.PutUint32(at(258)[268:], 1)
+	at(258)[440] = 1
+	le.PutUint16(at(part), 256)
+	le.PutUint32(at(part)[404:], 1)
+	for i := range dirs {
+		e, d := at(part+1+i), at(part+data+i)
+		le.PutUint16(e, 261)
+		e[27] = 4
+		le.PutUint64(e[56:], maxDirSize-dirs*blockSize)
+		le.PutUint32(e[172:], 8)
+		le.PutUint32(e[176:], maxDirSize-dirs*blockSize)
+		le.PutUint32(e[180:], uint32(data+i))
+		le.PutUint16(d, 257) // its first entry is the next one
+		d[19] = 2
+		le.PutUint32(d[24:], uint32(2+i))
+		copy(d[38:], "\x08d")
+	}
+	memory(t, "directories in directories", 2*maxRead, func() {
+		if _, err := openUDF(strings.NewReader(string(b))); err == nil || !strings.Contains(err.Error(), "too large") {
+			t.Error(err)
+		}
+	})
+}

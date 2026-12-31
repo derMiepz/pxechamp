@@ -3,14 +3,14 @@ package server
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/wubbl0rz/pxechamp/internal/isofs"
 )
 
 // isoSplit writes the files of an ISO while it loads, so that nothing is written twice: of the ISO itself only the
@@ -47,20 +47,20 @@ func (s *isoSplit) look(iso *os.File, n, total int64) error {
 		return nil
 	}
 	s.next = 2 * n
-	list, err := (&isoHead{File: iso, n: n}).files(total, func(name string) bool { return s.to(name) != "" })
+	list, err := (&isoHead{File: iso, n: n}).files(func(name string) bool { return s.to(name) != "" })
 	if err != nil {
 		return nil // it goes on behind n
 	}
 	var sum int64
 	for _, i := range list {
-		if i.size == 0 {
-			i.start = 0 // it can be anything
+		if i.Size == 0 {
+			i.Start = 0 // it can be anything
 		}
-		if sum += i.size; i.start+i.size > total || sum > total {
+		if sum += i.Size; i.Start+i.Size > total || sum > total {
 			s.files, s.next = nil, total+1 // odd: extract looks at it when the checksum is right
 			return nil
 		}
-		s.files = append(s.files, &splitFile{tmp: filepath.Join(s.dir, strconv.Itoa(len(s.files))), dst: s.to(i.name), start: i.start, size: i.size})
+		s.files = append(s.files, &splitFile{tmp: filepath.Join(s.dir, strconv.Itoa(len(s.files))), dst: s.to(i.Name), start: i.Start, size: i.Size})
 	}
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return err
@@ -140,38 +140,26 @@ func (s *isoSplit) place() error {
 	return nil
 }
 
-// isoHead is the first n bytes of an ISO whose checksum nobody has looked at yet: its list may be not whole, or made to
-// do harm. So nothing behind n counts as read, and there is a limit.
+// isoHead is the first n bytes of an ISO whose checksum nobody has looked at yet: its list may be not whole. So nothing
+// behind n counts as read.
 type isoHead struct {
 	*os.File
 	n     int64
-	read  int64
 	short bool
 }
 
-const isoListRead = 64 << 20 // what files may read: a directory is read once for each file in it
-
 func (s *isoHead) ReadAt(b []byte, at int64) (int, error) {
-	if s.read += int64(len(b)); at < 0 || at+int64(len(b)) > s.n || s.read > isoListRead {
+	if at < 0 || at+int64(len(b)) > s.n {
 		s.short = true
 		return 0, io.ErrUnexpectedEOF
 	}
 	return s.File.ReadAt(b, at)
 }
 
-// Read and Seek would go around ReadAt.
-func (s *isoHead) Read([]byte) (int, error)       { s.short = true; return 0, fs.ErrInvalid }
-func (s *isoHead) Seek(int64, int) (int64, error) { s.short = true; return 0, fs.ErrInvalid }
-
-// files is isoFiles for the ISO, which has size bytes when it is whole.
-func (s *isoHead) files(size int64, want func(name string) bool) (list []isoExtent, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("a broken list: %v", r)
-		}
-	}()
-	list, err = isoFiles(s, size, want)
-	if err == nil && s.short { // iso9660 goes on without the part for Windows (Joliet), for example
+// files is isoFiles for the ISO.
+func (s *isoHead) files(want func(name string) bool) ([]isofs.Extent, error) {
+	list, err := isoFiles(s, want)
+	if err == nil && s.short { // isofs goes on without the names of Joliet, for example
 		err = io.ErrUnexpectedEOF
 	}
 	return list, err

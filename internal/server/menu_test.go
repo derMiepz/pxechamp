@@ -3,9 +3,11 @@ package server
 import (
 	"bytes"
 	"image/png"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,7 +75,8 @@ func TestMenu(t *testing.T) {
 		"\n:debian-trixie/rescue-mode\nkernel --timeout 60000 http://10.99.0.2:8080/files/debian-trixie/debian-installer/amd64/linux ip=dhcp initrd=initrd.magic ${watchargs} rescue/enable=true || goto failed\n",
 		"/files/alpine/boot/modloop-lts ${watchargs} alpine_repo=http://a/v3.25/main || goto failed\n",
 		":debian-trixie\nkernel --timeout 60000 http://10.99.0.2:8080/files/debian-trixie/debian-installer/amd64/linux ip=dhcp initrd=initrd.magic ${watchargs} || goto failed\n" +
-			"initrd --timeout 60000 http://10.99.0.2:8080/files/debian-trixie/debian-installer/amd64/initrd.gz || goto failed\n" + netWatcherLine +
+			"initrd --timeout 60000 http://10.99.0.2:8080/files/debian-trixie/debian-installer/amd64/initrd.gz || goto failed\n" +
+			"initrd --timeout 60000 http://10.99.0.2:8080/files/debian-trixie/wgetrc /etc/wgetrc || goto failed\n" + netWatcherLine +
 			"shim --timeout 60000 http://10.99.0.2:8080/files/debian-trixie/debian-installer/amd64/bootnetx64.efi ||\nboot || goto failed\n",
 		"archiso_http_srv=http://10.99.0.2:8080/files/systemrescue/ checksum",
 		":old\nsanboot http://10.99.0.2:8080/files/old/old.iso\n",
@@ -353,5 +356,31 @@ func TestLocalAlwaysOn(t *testing.T) {
 	ts.want(t, ts.loggedIn(t), "PUT", "/api/entries/local", `{"enabled":false}`, 400, "always on")
 	if entries, err := loadEntries(t.TempDir()); err != nil || len(entries) != 1 || entries[0].ID != "local" {
 		t.Errorf("got %v %v, want local", entries, err)
+	}
+}
+
+// TestInstallerWgetrc: each Debian installer gets the wgetrc that asks IPv4 first.
+func TestInstallerWgetrc(t *testing.T) {
+	entries, err := loadEntries("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range entries {
+		if e.Boot == nil || !slices.Contains(e.Boot.Initrd, Initrd{File: "debian-installer/amd64/initrd.gz"}) {
+			continue
+		}
+		n++
+		if !slices.Contains(e.Boot.Initrd, Initrd{File: "wgetrc", As: "/etc/wgetrc"}) {
+			t.Errorf("%s has no wgetrc", e.ID)
+		}
+		if own := e.ownFile("wgetrc"); own == nil {
+			t.Errorf("%s: wgetrc is not served", e.ID)
+		} else if b, err := fs.ReadFile(own, "wgetrc"); err != nil || !strings.Contains(string(b), "\nprefer_family = IPv4\n") {
+			t.Errorf("%s: %q %v", e.ID, b, err)
+		}
+	}
+	if n != 5 {
+		t.Errorf("%d Debian installers, want 5", n)
 	}
 }

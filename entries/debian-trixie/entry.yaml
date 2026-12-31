@@ -10,7 +10,7 @@ screen: yes
 screen_net: true # it asks for language, country and keyboard first
 boot:
   kernel: debian-installer/amd64/linux
-  initrd: [debian-installer/amd64/initrd.gz]
+  initrd: [debian-installer/amd64/initrd.gz, {file: wgetrc, as: /etc/wgetrc}]
   cmdline: ip=dhcp initrd=initrd.magic
 options:
   - {name: Rescue mode, args: rescue/enable=true}
