@@ -1,7 +1,6 @@
 # Contributing
 
-Thank you for helping! Small fixes: just open a pull request. For something larger, open an issue first, so that nobody works for
-nothing.
+Thank you for helping! Just open a pull request.
 
 - One topic for each pull request. Say what it changes, and how you tried it.
 - **Keep issues and pull requests short.** A few sentences: what is wrong or what changes, and how to see it. No walls of text from an
