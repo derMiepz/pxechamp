@@ -581,12 +581,12 @@ func nameSystems(list []planSystem) {
 	}
 	for i := range list {
 		s := &list[i]
-		switch {
-		case same[s.name] < 2 || strings.Contains(s.name, s.of):
-		case strings.HasPrefix(s.of, s.name+" "): // the image with its language: Windows 11 Pro German
-			s.name = s.of
-		default:
-			s.name = s.of + ": " + s.name
+		if same[s.name] > 1 && !strings.Contains(s.name, s.of) {
+			if strings.HasPrefix(s.of, s.name+" ") { // "Windows 11 Pro German" says it all
+				s.name = s.of
+			} else {
+				s.name = s.of + ": " + s.name
+			}
 		}
 		s.Label = s.name + s.kind
 	}
@@ -636,14 +636,14 @@ func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error)
 			continue
 		}
 		o.Zones, o.Defaults = zones, d.of(o.Windows)
+		name := app.upd.fullName(e)
 		likelyFirst(o.Systems, o.Image)
-		full := app.upd.fullName(e)
 		for _, s := range o.Systems {
-			list = append(list, planSystem{Next: next, Image: s.ID, name: s.Label, kind: " (Unattended)", of: full, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
+			list = append(list, planSystem{Next: next, Image: s.ID, name: s.Label, kind: " (Unattended)", of: name, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
 		}
 		for _, f := range d.AnswerFiles {
 			disk, bad := f.onlyDisk()
-			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, name: full + " (Unattended, " + f.Name + ")", Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
+			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, name: name + " (Unattended, " + f.Name + ")", Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
 		}
 	}
 	nameSystems(list)

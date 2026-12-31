@@ -792,13 +792,16 @@ func TestPlanNames(t *testing.T) {
 	add("Windows 11 Pro", "Windows 11 Pro", "Windows 11 Home", "Windows 11 Home N", "Windows 11 Education", "Windows 11 Pro", "Windows 11 Pro N")
 	add("Windows 10 Home", "Windows 10 Home", "Windows 10 Pro N", "Windows 10 Pro", "Windows 10 Home")
 	add("My ISO", "", "Windows 11 Home", "Windows 11 Pro", "Windows 11 Enterprise")
+	add("Windows Server 2025 English", "", "Windows Server 2025")
+	add("Windows Server 2025 German", "", "Windows Server 2025")
 	nameSystems(list)
 	var got []string
 	for _, s := range list {
 		got = append(got, strings.TrimSuffix(s.Label, " (Unattended)"))
 	}
 	if want := []string{"Windows 11 Pro", "Windows 11 Pro: Windows 11 Home", "Windows 11 Education", "Windows 11 Home N", "Windows 11 Pro N",
-		"Windows 10 Home", "Windows 10 Pro", "Windows 10 Pro N", "My ISO: Windows 11 Pro", "My ISO: Windows 11 Home", "Windows 11 Enterprise"}; !slices.Equal(got, want) {
+		"Windows 10 Home", "Windows 10 Pro", "Windows 10 Pro N", "My ISO: Windows 11 Pro", "My ISO: Windows 11 Home", "Windows 11 Enterprise",
+		"Windows Server 2025 English", "Windows Server 2025 German"}; !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
 	}
 }

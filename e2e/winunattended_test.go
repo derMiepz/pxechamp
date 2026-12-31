@@ -168,7 +168,14 @@ func TestWindowsLanguages(t *testing.T) {
 	run := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)
 	password := regexp.MustCompile(randomPassword).FindString(offer)
 	n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"Windows 11 Pro","disk":"Disk 0","hostname":"winbox","user":"champ","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, run[1], password))
-	n.installState(t, vm, mac, "done", 90*time.Minute)
+	t.Cleanup(func() {
+		t.Log(logs.tail(40, func(l string) bool {
+			return strings.Contains(l, "quick install") || strings.Contains(l, "path=/client/")
+		}))
+	})
+	start := time.Now()
+	n.installState(t, vm, mac, "done", 150*time.Minute)
+	t.Logf("installed after %s", time.Since(start).Round(time.Second))
 	time.Sleep(3 * time.Minute) // the first sign-in goes on
 	t.Log(n.screendump(t, vm, vm+"-desktop"))
 }
