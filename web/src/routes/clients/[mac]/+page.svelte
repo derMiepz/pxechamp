@@ -22,6 +22,7 @@
 	import MachineCard from '#lib/MachineCard.svelte';
 	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
+	import TextButton from '#lib/TextButton.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -231,8 +232,7 @@
 			{#if c.plan}
 				<Card.Description>
 					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
-					<!-- as the words around it, a Button makes the line higher on a phone. after: for a finger -->
-					<button type="button" class="text-link focus-visible:ring-ring/50 relative rounded-sm underline underline-offset-2 outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-3" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</button>
+					<TextButton onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</TextButton>
 				</Card.Description>
 			{:else if c.install?.stops}
 				<Card.Description class="grid justify-items-start gap-2">
