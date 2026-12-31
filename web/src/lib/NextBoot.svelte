@@ -43,10 +43,21 @@
 		targets.map((t) => ({ ...t, who: machines.filter((c) => starts(c, t)) })).filter((t) => t.who.length)
 			.map((t) => (t.who.length < machines.length ? { ...t, note: `${t.who.length} of ${machines.length}` } : t));
 	export const save = (c, { value: id, label, variant }) => setNextBoot(c.mac, id === MENU ? null : { id, label, variant });
+	// for the message that list got id: the button that gives each what it had. Not one that has booted since or got
+	// something else, and never a zero touch plan: what erases a disk is only ever asked for in its own dialog
+	export function undo(list, id) {
+		const had = list.map((c) => ({ mac: c.mac, next: c.plan ? null : c.next }));
+		const onClick = () => {
+			const still = had.filter(({ mac }) => data.clients.some((c) => c.mac === mac && chosen(c) === id));
+			const text = !still.length ? 'Too late to undo' : still.length < had.length ? `Undone for ${still.length} of ${had.length} machines` : 'Undone';
+			run(() => Promise.all(still.map(({ mac, next }) => setNextBoot(mac, next))), text);
+		};
+		return { action: { label: 'Undo', onClick }, duration: 8000 };
+	}
 	export function setNext(c, id) {
 		if (id === chosen(c)) return;
 		const t = choices(c).find((t) => t.value === id), { label: image, variant } = t;
-		run(() => save(c, t), NextBootToast, { componentProps: { machine: labelOf(c), image, variant } });
+		run(() => save(c, t), NextBootToast, { componentProps: { machine: labelOf(c), image, variant }, ...undo([c], id) });
 	}
 </script>
 

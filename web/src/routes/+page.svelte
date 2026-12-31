@@ -18,7 +18,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-	import NextBoot, { choicesOfAll, chosen as nextOf, MENU, save } from '#lib/NextBoot.svelte';
+	import NextBoot, { choicesOfAll, chosen as nextOf, MENU, save, undo } from '#lib/NextBoot.svelte';
 	import NextBootToast from '#lib/NextBootToast.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import ZeroTouch from '#lib/ZeroTouch.svelte';
@@ -129,7 +129,9 @@
 	function setNext(id) {
 		choosing = false;
 		const t = choicesOfAll(chosen).find((t) => t.value === id);
-		forEach('Next boot', t.who.filter((c) => nextOf(c) !== id), (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant } }], { of: chosen.length });
+		const list = t.who.filter((c) => nextOf(c) !== id);
+		const options = list.length ? undo(list, id) : {};
+		forEach('Next boot', list, (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant }, ...options }], { of: chosen.length });
 	}
 	const asleep = $derived(chosen.filter(sleeps));
 	// one after the other: 20 power supplies at the same moment are a lot
