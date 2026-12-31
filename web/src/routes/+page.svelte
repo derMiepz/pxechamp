@@ -17,10 +17,10 @@
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
-	import Commands from '#lib/Commands.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import NextBoot, { choicesOfAll, chosen as nextOf, save } from '#lib/NextBoot.svelte';
 	import NextBootToast from '#lib/NextBootToast.svelte';
+	import SearchSelect from '#lib/SearchSelect.svelte';
 	import ZeroTouch from '#lib/ZeroTouch.svelte';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
@@ -109,26 +109,30 @@
 		toast.warning(text, { ...options, description: why.join('. '), duration: 10_000 });
 	}
 
-	let installing = $state(false), choosing = $state(false), boots = $state.raw(null), deleting = $state(false), doomed = $state.raw([]);
-	function chooseNext() {
-		const list = chosen, of = list.length;
-		const next = (t) => forEach('Next boot', t.who.filter((c) => nextOf(c) !== t.value), (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant } }], { of });
-		boots = {
-			title: `Next boot of ${count(of)}`,
-			items: () => choicesOfAll(list).map((t) => ({ label: t.variant ? `${t.label} · ${t.variant}` : t.label, more: t.who.length < of ? `${t.who.length} of ${of}` : t.category, tags: [t.category, ...(t.tags ?? [])], run: () => next(t) }))
-		};
-		choosing = true;
+	let installing = $state(false), deleting = $state(false), doomed = $state.raw([]);
+	let choosing = $state(false), field = $state(null); // on a phone the list of Next boot has the head for itself
+	function openNext(ev) {
+		if (!choosing) return;
+		ev.preventDefault();
+		const input = field.querySelector('input');
+		input.focus();
+		input.click(); // as a finger does
+	}
+	function setNext(id) {
+		choosing = false;
+		const t = choicesOfAll(chosen).find((t) => t.value === id);
+		forEach('Next boot', t.who.filter((c) => nextOf(c) !== id), (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant } }], { of: chosen.length });
 	}
 	const asleep = $derived(chosen.filter(sleeps));
 	// one after the other: 20 power supplies at the same moment are a lot
-	const wake = () => forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { inTurn: true });
+	const wake = () => forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { of: chosen.length, inTurn: true });
 	async function remove() {
 		await forEach('Delete', doomed, (c) => api.del(`/clients/${c.mac}`).then(() => picked.delete(c.mac)), (who) => [`${who} deleted`]);
 		if (!picked.size) endSelect();
 	}
 	const actions = $derived([
 		...(data.settings?.zero_touch ? [{ label: 'Install', n: chosen.length, variant: 'default', run: () => (installing = true) }] : []),
-		{ label: 'Next boot', n: chosen.length, run: chooseNext },
+		{ label: 'Next boot', n: chosen.length, run: () => (choosing = true) },
 		{ label: 'Wake up', n: asleep.length, run: wake },
 		{ label: 'Delete', n: chosen.length, variant: 'destructive', run: () => ((doomed = chosen), (deleting = true)) }
 	]);
@@ -143,6 +147,10 @@
 
 {#snippet allBox()}
 	<Checkbox aria-label="Select all" checked={!!shown.length && chosen.length === shown.length} indeterminate={!!chosen.length && chosen.length < shown.length} onclick={pickAll} onkeydown={onSpace} />
+{/snippet}
+
+{#snippet nextBoot(rest)}
+	<SearchSelect items={choicesOfAll(chosen)} value="" onpick={setNext} placeholder="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length || !!busy} {...rest} />
 {/snippet}
 
 {#snippet head(column, width)}
@@ -164,7 +172,6 @@
 
 <svelte:window {onkeydowncapture} />
 
-<Commands bind:open={choosing} first={boots} />
 <ConfirmDialog bind:open={deleting} title="Delete {count(doomed.length)}?" keep="Cancel" onconfirm={remove}>
 	{names(doomed)}. What PXEChamp knows about {doomed.length === 1 ? 'it' : 'them'} is deleted.
 </ConfirmDialog>
@@ -174,24 +181,39 @@
 	<!-- while one selects, the head with the buttons stays in sight -->
 	<Card.Root class={selecting && 'overflow-visible'}>
 		<Card.Header class={selecting && 'bg-card sticky top-0 z-20 -mt-(--card-spacing) -mb-3 pt-(--card-spacing) pb-3 shadow-[0_1px_0_var(--color-border)] max-sm:gap-0'}>
-			<Card.Title class={selecting && 'max-sm:hidden'}>Machines</Card.Title>
+			<Card.Title class={[selecting && 'max-sm:hidden', choosing && 'max-md:hidden']}>Machines</Card.Title>
 			{#if selecting}
 				<!-- a phone has no head of the table -->
-				<label class="flex min-h-11 items-center gap-2 sm:hidden">{@render allBox()} {chosen.length} selected</label>
+				<label class={['flex min-h-11 items-center gap-2 sm:hidden', choosing && 'hidden']}>{@render allBox()} {chosen.length} selected</label>
 			{/if}
-			<Card.Action class="flex items-center gap-2">
+			{#if choosing}
+				<!-- its list opens when the menu is gone, and without the keyboard the buttons are back -->
+				<div
+					bind:this={field}
+					class="col-span-full md:hidden"
+					onfocusout={(ev) => (choosing = ev.currentTarget.contains(ev.relatedTarget))}
+				>
+					{@render nextBoot({ class: 'phone:h-11', onclose: () => (choosing = false) })}
+				</div>
+			{/if}
+			<Card.Action class={['flex items-center gap-2', choosing && 'max-md:hidden']}>
 				{#if selecting}
+					<span class="text-muted-foreground mr-1 text-sm max-sm:hidden">{chosen.length} selected</span>
 					{#each actions as { label, n, variant = 'outline', run } (label)}
-						<Button {variant} class="phone:h-11 max-md:hidden" disabled={!n || !!busy} loading={busy === label} onclick={run}>{label} {n || ''}</Button>
+						{#if label === 'Next boot'}
+							<div class="w-34 max-md:hidden">{@render nextBoot({ class: 'phone:h-11 [&_input]:font-medium [&_input]:placeholder:text-foreground' })}</div>
+						{:else}
+							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label} onclick={run}>{label}</Button>
+						{/if}
 					{/each}
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger>
 							{#snippet child({ props })}<Button {...props} variant="outline" class="phone:h-11 md:hidden" disabled={!chosen.length || !!busy} loading={!!busy}>Actions <ChevronDownIcon /></Button>{/snippet}
 						</DropdownMenu.Trigger>
-						<DropdownMenu.Content align="end" class="w-44">
+						<DropdownMenu.Content align="end" class="w-44" onCloseAutoFocus={openNext}>
 							{#each actions as { label, n, variant, run } (label)}
 								{#if variant === 'destructive'}<DropdownMenu.Separator />{/if}
-								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n} onSelect={run}>{label} <span class="ml-auto">{n}</span></DropdownMenu.Item>
+								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n} onSelect={run}>{label}{#if n && n < chosen.length}<span class="text-muted-foreground ml-auto text-xs">{n} of {chosen.length}</span>{/if}</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
