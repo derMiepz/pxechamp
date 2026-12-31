@@ -160,7 +160,7 @@ const below = (path) => path?.startsWith('/') && !path.startsWith('//') && !(pat
 function links(node) {
 	for (const a of [...(node.matches?.('a[href]') ? [node] : []), ...(node.querySelectorAll?.('a[href]') ?? [])]) {
 		const href = a.getAttribute('href');
-		if (/^\/api\/clients\/.*\/messages$/.test(href)) answer('GET', href).then((t) => a.setAttribute('href', URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' }))));
+		if (/^\/api\/(log|clients\/.*\/messages)$/.test(href)) answer('GET', href).then((t) => a.setAttribute('href', URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' }))));
 		else if (below(href)) a.setAttribute('href', base + href);
 	}
 }
