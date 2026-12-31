@@ -31,7 +31,7 @@ export class WindowsSetup {
 		if (i?.state === 'waiting') return ['Waiting for your answers', 'They are on the page of this machine, under Unattended.'];
 		if (i?.state === 'auto') {
 			const { system, disk, answers } = i.plan, left = this.m.left();
-			return [system, `Erases ${answers.disk}, ${disk} in ${left} s. Press any key to cancel.`, undefined, left];
+			return [system, `Erases ${answers.disk}, ${disk} in ${left} s.`, undefined, left];
 		}
 		if (['answered', 'started', 'writing'].includes(i?.state)) return [`Installing ${system}`, i.percent ? `${i.percent} %` : 'Starting', i.percent];
 		return [this.entry.name, 'Starting'];
@@ -60,7 +60,7 @@ export class WindowsSetup {
 		say('PXEChamp demo', 17, GREY, x + 20, y + 24);
 		say(title, 32, TEXT, x + 40, y + 125, 700);
 		say(line, 18, GREY, x + 40, y + 180);
-		if (left !== undefined) say(String(left), 110, GOLD, x + 40, y + 280, 700);
+		if (left !== undefined) say(String(left), 110, GOLD, x + 40, y + 280, 700), say('Press any key to cancel.', 24, TEXT, x + 220, y + 280);
 		if (percent !== undefined) {
 			box('#3d331e', x + 40, y + 235, w - 80, 18, 9);
 			if (percent) box(GOLD, x + 40, y + 235, Math.max(18, ((w - 80) * percent) / 100), 18, 9);
