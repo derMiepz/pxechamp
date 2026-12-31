@@ -10,11 +10,11 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { flushSync, tick, untrack } from 'svelte';
 
-	// items: [{ value, label, variant, category, tags, advanced, fixed }]; those with a variant are listed below their
+	// items: [{ value, label, variant, category, tags, advanced, fixed, disabled, wraps }]; those with a variant are listed below their
 	// label as the heading; heading and row: other words for these two, only in the open list. The category stands on
 	// the right, the search looks at the tags too, which are not shown.
 	// The advanced ones come last, below a row that shows them; the search finds them anyway. Below the fixed ones, the
-	// first, is a line
+	// first, is a line. wraps: a long label takes a second line
 	// onclear: takes the choice back, a × in place of the chevrons does it. quiet: with a mouse plain text until it is
 	// pointed at or used. warning: a triangle behind the text, that says it
 	// onclose: the list has closed, and the field still has the keyboard
@@ -106,12 +106,12 @@
 </script>
 
 {#snippet named(i)}
-	<span class="truncate">{headingOf(i) || i.label}</span>
+	<span class={i.wraps ? '' : 'truncate'}>{headingOf(i) || i.label}</span>
 	{#if i.category}<span class="text-muted-foreground ml-auto text-xs font-normal capitalize">{i.category}</span>{/if}
 {/snippet}
 
 {#snippet item(i)}
-	<Combobox.Item value={i.value} label={full(i)} aria-label={[full(i), i.category].filter(Boolean).join(', ')} aria-setsize={place.size} aria-posinset={place.get(i.value)} class={headingOf(i) && 'pl-5'}>
+	<Combobox.Item value={i.value} disabled={i.disabled} label={full(i)} aria-label={[full(i), i.category].filter(Boolean).join(', ')} aria-setsize={place.size} aria-posinset={place.get(i.value)} class={headingOf(i) && 'pl-5'}>
 		{#if headingOf(i)}<span class="truncate">{i.row ?? i.variant}</span>{:else}{@render named(i)}{/if}
 	</Combobox.Item>
 {/snippet}
@@ -133,7 +133,7 @@
 	{/if}
 {/snippet}
 
-<Combobox.Root items={items.map((i) => ({ value: i.value, label: full(i) }))} allowDeselect={false} bind:open bind:search bind:value={() => value, (v) => v && onpick(v)}>
+<Combobox.Root items={items.map((i) => ({ value: i.value, label: full(i), disabled: i.disabled }))} allowDeselect={false} bind:open bind:search bind:value={() => value, (v) => v && onpick(v)}>
 	<Combobox.Input
 		bind:ref={field}
 		class={[className, quiet && quietClass, warning && !open && 'sm:[&_input]:field-sizing-content sm:[&_input]:flex-initial', twoPart && '[&_input]:text-transparent [&_input]:selection:text-transparent']}

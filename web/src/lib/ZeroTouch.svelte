@@ -26,6 +26,7 @@
 	let element = $state(null), arming;
 
 	const system = $derived(offer?.systems.find((s) => `${s.next} ${s.image}` === form?.system));
+	const systems = $derived(offer?.systems.map((s) => ({ value: `${s.next} ${s.image}`, label: s.bad ? `${s.label}: ${s.bad}` : s.label, disabled: !!s.bad, wraps: true })) ?? []);
 	const windows = $derived(system?.windows);
 	const hours = $derived(data.settings?.zero_touch_hours);
 	const own = $derived(!!system?.disk); // an answer file: it has all the answers
@@ -232,14 +233,7 @@
 				<Field.Group class="gap-4">
 					<Field.Field>
 						<Field.Label for="zt-system">System</Field.Label>
-						<Select.Root type="single" bind:value={form.system} onValueChange={() => (errors = {})}>
-							<Select.Trigger id="zt-system" class="phone:h-11! w-full">{system?.label ?? 'Pick one'}</Select.Trigger>
-							<Select.Content class="max-w-(--bits-select-anchor-width)">
-								{#each offer.systems as s (`${s.next} ${s.image}`)}
-									<Select.Item value={`${s.next} ${s.image}`} label={s.label} disabled={!!s.bad} class={wraps}>{s.label}{s.bad ? `: ${s.bad}` : ''}</Select.Item>
-								{/each}
-							</Select.Content>
-						</Select.Root>
+						<SearchSelect id="zt-system" items={systems} value={form.system} onpick={(v) => ((form.system = v), (errors = {}))} placeholder="Pick one" class="phone:h-11" />
 						{#each shared as [field, text] (field)}<Field.Error>{text}</Field.Error>{/each}
 					</Field.Field>
 					{#if !own}

@@ -684,3 +684,30 @@ func TestPlanKinds(t *testing.T) {
 	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"plan":{"system":"Debian 13",`)
 }
+
+// The likely ones first, and the image only in front of those that two images have.
+func TestPlanNames(t *testing.T) {
+	var list []planSystem
+	add := func(of, image string, names ...string) {
+		var systems []installSystem
+		for _, n := range names {
+			systems = append(systems, installSystem{ID: n, Label: n})
+		}
+		likelyFirst(systems, image)
+		for _, s := range systems {
+			list = append(list, planSystem{name: s.Label, kind: " (Unattended)", of: of})
+		}
+	}
+	add("Windows 11 Pro", "Windows 11 Pro", "Windows 11 Home", "Windows 11 Home N", "Windows 11 Education", "Windows 11 Pro", "Windows 11 Pro N")
+	add("Windows 10 Home", "Windows 10 Home", "Windows 10 Pro N", "Windows 10 Pro", "Windows 10 Home")
+	add("My ISO", "", "Windows 11 Home", "Windows 11 Pro", "Windows 11 Enterprise")
+	nameSystems(list)
+	var got []string
+	for _, s := range list {
+		got = append(got, strings.TrimSuffix(s.Label, " (Unattended)"))
+	}
+	if want := []string{"Windows 11 Pro", "Windows 11 Pro: Windows 11 Home", "Windows 11 Education", "Windows 11 Home N", "Windows 11 Pro N",
+		"Windows 10 Home", "Windows 10 Pro", "Windows 10 Pro N", "My ISO: Windows 11 Pro", "My ISO: Windows 11 Home", "Windows 11 Enterprise"}; !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
+}
