@@ -4,6 +4,8 @@ Thank you for helping! Small fixes: just open a pull request. For something larg
 nothing.
 
 - One topic for each pull request. Say what it changes, and how you tried it.
+- **Keep issues and pull requests short.** A few sentences: what is wrong or what changes, and how to see it. No walls of text from an
+  AI that take longer to read than the code.
 - Before you send it: `gofmt -l .` prints nothing, `go vet ./...` and `go test ./...` pass. How to build:
   [DEVELOPMENT.md](DEVELOPMENT.md).
 - Your work goes under the licence of PXEChamp, the [GPL-3.0](LICENSE).
