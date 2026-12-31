@@ -40,6 +40,7 @@ Your images, machines and settings stay. What is different from beta.2:
 - **Wake up** is there as soon as a machine has no connection to PXEChamp.
 - **Keys** on the **Screen**: Ctrl+Alt+Del, Alt+Tab, Alt+F4, and Shift+F10 for Windows Setup.
 - Click a column to sort the list.
+- The installers of Debian and Kali no longer hang when IPv6 in your network leads nowhere.
 
 ### 🧪 Zero touch (experimental)
 
@@ -56,7 +57,6 @@ Install one PC or a whole row, with nobody in front of them: Quick install or Wi
 
 - The page of the machine says how your scripts went, and shows their output when one failed.
 - Set the time zone under **Defaults**. It counts for Windows Unattended, too.
-- The installers of Debian and Kali no longer hang when IPv6 in your network leads nowhere.
 
 ### 🎨 Look and feel
 
