@@ -5,7 +5,8 @@ The first time, open the link from the log and set a password. To read the log: 
 
 After that the web UI is at `http://SERVER:7930/`.
 
-Ctrl+K or the magnifying glass finds pages, machines, images and settings. It also picks the next boot of a machine and wakes it up.
+Ctrl+K or the magnifying glass finds pages, machines, images, settings and this guide. It also adds machines and images, picks
+the next boot of a machine, wakes it up and opens its console.
 
 ## Images
 

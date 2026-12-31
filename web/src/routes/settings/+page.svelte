@@ -12,7 +12,7 @@
 	import { setMode, setTheme, theme, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';
-	import { allThemes, peek, prefs, setPref, weekStartsOn } from '#lib/prefs.svelte.js';
+	import { allThemes, prefs, setPref, showTheme, weekStartsOn } from '#lib/prefs.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
@@ -46,7 +46,6 @@
 	const themes = $derived(allThemes(data.themes));
 	const currentTheme = $derived(theme.current || 'default');
 	const themeOf = (value) => themes.find((t) => t.value === value) ?? themes[0];
-	const showTheme = (value) => (document.documentElement.dataset.theme = (peek.theme = value) === 'default' ? '' : value);
 	// Weeb moves the page: the open list stays where it is, so no other theme gets under the mouse
 	let themeButton = $state(null);
 	let themeAnchor = $state(null);
@@ -57,8 +56,7 @@
 			const place = themeButton.getBoundingClientRect();
 			themeAnchor = { getBoundingClientRect: () => place };
 		} else {
-			showTheme(currentTheme);
-			peek.theme = null;
+			showTheme();
 		}
 	}
 	onDestroy(() => themesOpen && themeList(false)); // the back button leaves the list open
@@ -251,6 +249,7 @@
 
 {#snippet region()}
 	<ToggleGroup.Root
+		id="region"
 		type="single"
 		variant="outline"
 		size="sm"
@@ -347,7 +346,7 @@
 	<Button variant="outline" href="/docs?tab=tokens">Manage tokens <ArrowRightIcon /></Button>
 {/snippet}
 {#snippet secureBootKey()}
-	<Fingerprint />
+	<div id="secure-boot-key"><Fingerprint /></div>
 {/snippet}
 {#snippet interfaceControl()}
 	<Select.Root type="single" bind:value={form.interface}>
@@ -420,7 +419,7 @@
 		<Card.Content class="divide-y">
 			{@render row('keep-logs', 'Keep logs for', 'What your machines did at each start. 20 MiB at most, then the oldest go.', keepLogsControl)}
 			{@render row('', 'Logs of the machines', `${bytes(data.about.logs)} now.`, deleteLogsControl)}
-			<Fold title="Server log" titleClass="text-sm leading-none" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} class="pt-4">
+			<Fold id="server-log" title="Server log" titleClass="text-sm leading-none" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} class="pt-4">
 				<div class="pt-4">
 					<SystemLog url="/api/log" name="pxechamp" label="Server log" noAnswer="PXEChamp did not answer." bad={/ level=(WARN|ERROR) /} />
 				</div>
