@@ -554,7 +554,40 @@ type planSystem struct {
 	Keymaps []string    `json:"keymaps"`
 
 	name  string // where the kind is clear
+	kind  string
+	of    string // the image, when it has several
 	offer installOffer
+}
+
+// nameSystems says of which kind each is, and of which image where two would be the same.
+func nameSystems(list []planSystem) {
+	same := map[string]int{}
+	for _, s := range list {
+		same[s.name]++
+	}
+	for i := range list {
+		s := &list[i]
+		if same[s.name] > 1 && !strings.Contains(s.name, s.of) {
+			s.name = s.of + ": " + s.name
+		}
+		s.Label = s.name + s.kind
+	}
+}
+
+// likelyFirst puts the edition that the image is named after first, else Pro, and those without a media player last.
+func likelyFirst(systems []installSystem, image string) {
+	rank := func(s installSystem) int {
+		switch {
+		case s.ID == image:
+			return 0
+		case strings.HasSuffix(s.ID, " Pro"):
+			return 1
+		case strings.HasSuffix(s.ID, " N"):
+			return 3
+		}
+		return 2
+	}
+	slices.SortStableFunc(systems, func(a, b installSystem) int { return rank(a) - rank(b) })
 }
 
 // linuxKeymaps are those of the small Linux of Quick install (installer/pack). It tells them itself, but not beforehand.
@@ -568,7 +601,7 @@ func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error)
 	}
 	for _, s := range linux.Systems {
 		if t, _ := app.target("quick-install", ""); t.problem == "" {
-			list = append(list, planSystem{Next: "quick-install", Image: s.ID, Label: s.Label + " (Quick install)", name: s.Label, Keymaps: linux.Keymaps, offer: linux})
+			list = append(list, planSystem{Next: "quick-install", Image: s.ID, name: s.Label, kind: " (Quick install)", Keymaps: linux.Keymaps, offer: linux})
 		}
 	}
 	for _, e := range app.upd.list() {
@@ -585,19 +618,16 @@ func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error)
 			continue
 		}
 		o.Zones, o.Defaults = zones, d.of(o.Windows)
+		likelyFirst(o.Systems, o.Image)
 		for _, s := range o.Systems {
-			label := s.Label
-			if !strings.Contains(label, e.Name) {
-				label = e.Name + ": " + label
-			}
-			list = append(list, planSystem{Next: next, Image: s.ID, Label: label + " (Unattended)", name: label, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
+			list = append(list, planSystem{Next: next, Image: s.ID, name: s.Label, kind: " (Unattended)", of: e.Name, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
 		}
 		for _, f := range d.AnswerFiles {
 			disk, bad := f.onlyDisk()
-			label := e.Name + " (Unattended, " + f.Name + ")"
-			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, Label: label, name: label, Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
+			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, name: e.Name + " (Unattended, " + f.Name + ")", Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
 		}
 	}
+	nameSystems(list)
 	return list, nil
 }
 
