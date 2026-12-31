@@ -7,16 +7,18 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 **Windows in 38 languages, name your PCs before their first boot, and install a whole row of them without walking to any.**
 
-### ⬆️ Update
+### 📦 Install or update
 
-A dot on the gear leads to **Upgrade**, or to the command for your installation:
+| You have | New here | Update |
+|---|---|---|
+| **Docker** | [the command](https://github.com/wubbl0rz/pxechamp#-install) | `docker pull ghcr.io/wubbl0rz/pxechamp`, then start the container anew |
+| **Debian, Ubuntu** | [add the apt repository](https://github.com/wubbl0rz/pxechamp#debian-ubuntu) | `sudo apt update && sudo apt upgrade pxechamp` |
+| **Fedora, AlmaLinux, Rocky Linux** | [add the dnf repository](https://github.com/wubbl0rz/pxechamp#fedora-almalinux-rocky-linux) | `sudo dnf upgrade pxechamp` |
+| **Any other Linux, PC** | [pxechamp-0.1.0-beta.3-linux-amd64](https://github.com/wubbl0rz/pxechamp/releases/download/v0.1.0-beta.3/pxechamp-0.1.0-beta.3-linux-amd64), [how to start it](https://github.com/wubbl0rz/pxechamp#only-the-program) | `sudo pxechamp self-upgrade` |
+| **Raspberry Pi** | [pxechamp-0.1.0-beta.3-linux-arm64](https://github.com/wubbl0rz/pxechamp/releases/download/v0.1.0-beta.3/pxechamp-0.1.0-beta.3-linux-arm64), or the apt repository | the same |
 
-```bash
-sudo apt update && sudo apt upgrade pxechamp   # Debian, Ubuntu
-sudo dnf upgrade pxechamp                      # Fedora, AlmaLinux, Rocky Linux
-docker pull ghcr.io/wubbl0rz/pxechamp          # then start the container anew
-sudo pxechamp self-upgrade                     # the single program
-```
+- A dot on the gear in the web UI leads to **Upgrade**, or to the command for your installation.
+- All other files are for checking downloads (`SHA256SUMS`), builds and licences.
 
 Your images, machines and settings stay. What is different from beta.2:
 
@@ -80,6 +82,8 @@ there cancels.
 - [derMiepz](https://github.com/derMiepz) for Unattended with your own ISO ([#5](https://github.com/wubbl0rz/pxechamp/pull/5))
   and for the page of a machine that no longer jumps ([#3](https://github.com/wubbl0rz/pxechamp/pull/3)).
 - [quitesmol274](https://github.com/quitesmol274) for the report on IPv6 ([#4](https://github.com/wubbl0rz/pxechamp/issues/4)).
+
+Every change, one by one: [Changelog](https://github.com/wubbl0rz/pxechamp/blob/v0.1.0-beta.3/CHANGELOG.md).
 
 ## 0.1.0-beta.2 - 2026-12-29
 
