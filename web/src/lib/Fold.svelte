@@ -5,11 +5,11 @@
 	import { cn } from '#lib/utils.js';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 
-	let { title, description, open, onchange, class: className, triggerClass, titleClass, children } = $props();
+	let { id, title, description, open, onchange, class: className, triggerClass, titleClass, children } = $props();
 </script>
 
 <Collapsible.Root bind:open={() => open, onchange} class={className}>
-	<Collapsible.Trigger class={cn('focus-visible:ring-ring/50 flex w-full cursor-pointer items-start justify-between gap-3 rounded-md text-left outline-none select-none focus-visible:ring-3', triggerClass)}>
+	<Collapsible.Trigger {id} class={cn('focus-visible:ring-ring/50 flex w-full cursor-pointer items-start justify-between gap-3 rounded-md text-left outline-none select-none focus-visible:ring-3', triggerClass)}>
 		<span class="grid min-w-0 gap-1">
 			<span class={cn('text-base leading-snug font-medium', titleClass)}>{title}</span>
 			<span class="text-muted-foreground text-sm">{description}</span>

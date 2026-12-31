@@ -367,9 +367,12 @@
 	<!-- as on the page of an image -->
 	<Card.Root>
 		<Card.Header>
-			<Card.Title>Delete image</Card.Title>
-			<Card.Description>Takes it out of the boot menu and deletes its files ({bytes(52 * MB)}).</Card.Description>
-			<Card.Action><Button variant="destructive" onclick={() => (removing = true)}><TrashIcon /> Delete</Button></Card.Action>
+			<Card.Title class="text-xl">Debian Trixie</Card.Title>
+			<Card.Description>Install · linux · server</Card.Description>
+			<Card.Action class="flex items-center gap-2">
+				<Button><RefreshIcon /> Update now</Button>
+				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete Debian Trixie" title="Delete" onclick={() => (removing = true)}><TrashIcon /></Button>
+			</Card.Action>
 		</Card.Header>
 	</Card.Root>
 
