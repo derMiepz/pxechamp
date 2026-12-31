@@ -11,7 +11,7 @@
 	import { flushSync, tick, untrack } from 'svelte';
 
 	// items: [{ value, label, variant, category, tags, advanced, fixed }]; those with a variant are listed below their
-	// label as the heading. The category stands on the right, the search looks at the tags too.
+	// label as the heading. The category stands on the right, the search looks at the tags too, which are not shown.
 	// The advanced ones come last, below a row that shows them; the search finds them anyway. Below the fixed ones, the
 	// first, is a line
 	// onclear: takes the choice back, a × in place of the chevrons does it. quiet: with a mouse plain text until it is

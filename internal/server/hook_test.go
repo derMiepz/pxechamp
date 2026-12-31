@@ -131,6 +131,7 @@ func TestResolveEntries(t *testing.T) {
 		"parrot":              "7.5 https://deb.parrot.sh/parrot/iso/7.5/Parrot-security-7.5_amd64.iso 37336807e077fa709fb4d8db75ada9dce0316b64e0badb046d21e0e99c369f97",
 		"tails":               "7.19.1 https://download.tails.net/tails/stable/tails-amd64-7.19.1/tails-amd64-7.19.1.iso 26722e1b1505997e10a661834f3c7d9c26b9da2970abae4fc27f6b97f2b29c0e",
 		"freedos":             "1.4 https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/FD14-LiveCD.zip 2020ff6bb681967fd6eff8f51ad2e5cd5ab4421165948cef4246e4f7fcaf6339",
+		"tinkeros":            "5.25.2 https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_MemDisk_5.25.2.ISO.C 4d26b8bba24ce039b22af73d61e0b277e6f4ef54e1350c117467dd399f14bebc",
 		"memtest":             "9.20 https://memtest.org/download/v9.20/mt86plus_9.20.binaries.zip https://memtest.org/download/v9.20/sha256sum.txt",
 		"zfsbootmenu":         "3.1.0 https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0/zfsbootmenu-recovery-x86_64-v3.1.0-linux6.12.tar.gz 01d7836a523245e394f8b938ea45b48fb809281e7c2f85fc2b7bf2665161f4d8",
 		"fedora":              "45 https://download.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-netinst-x86_64-45-1.4.iso https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-45-1.4-x86_64-CHECKSUM https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-45-1.4-x86_64-CHECKSUM",

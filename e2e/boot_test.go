@@ -142,6 +142,7 @@ var bootCases = []bootCase{
 	{id: "proxmox-backup-server", bios: proxmoxFiles, uefi: proxmoxFiles, screen: proxmoxShown, memMiB: 8192},
 	{id: "freebsd", bios: []string{"freebsd.iso"}, uefi: []string{"freebsd.iso"}, sanboot: true, screen: freebsdShown},
 	{id: "freedos", bios: []string{"freedos.iso"}, sanboot: true, memMiB: 512},
+	{id: "tinkeros", bios: []string{"memdisk", "tinkeros.iso"}, screen: shows(85, 255, 255), memMiB: 2048},
 	{id: "opnsense", bios: []string{"opnsense.iso"}, uefi: []string{"opnsense.iso"}, sanboot: true},   // its login has no colours to look for
 	{id: "truenas", bios: truenasFiles, uefi: truenasFiles, screen: shows(85, 85, 255), memMiB: 8192}, // the title of its menu
 	{id: "opensuse-leap", bios: leapFiles, uefi: leapFiles, screen: shows(99, 187, 178)},              // the desktop of its live system, Agama itself needs the internet

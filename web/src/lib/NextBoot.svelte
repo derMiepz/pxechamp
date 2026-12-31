@@ -4,7 +4,7 @@
 	const targets = $derived.by(() => {
 		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version));
 		const items = (e, choices, advanced) =>
-			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: e.tags, arch: e.arch, advanced }));
+			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: [...(e.tags ?? []), e.id], arch: e.arch, advanced }));
 		// nobody can turn these off: they come first and look alike, the search still knows the category
 		const fixed = (e) => e.always && e.category !== 'tools';
 		return [
@@ -34,7 +34,7 @@
 			const { id: value, label, variant } = c.next;
 			const e = data.entries.find((e) => e.id === value.split('/')[0]) ?? {};
 			const last = variant ? list.findLastIndex((t) => t.variant && t.label === label) : -1; // below its heading
-			list.splice(last < 0 ? list.length : last + 1, 0, { value, label, variant, category: e.category, tags: e.tags, advanced: list[last]?.advanced });
+			list.splice(last < 0 ? list.length : last + 1, 0, { value, label, variant, category: e.category, tags: [...(e.tags ?? []), e.id], advanced: list[last]?.advanced });
 		}
 		return list;
 	});
