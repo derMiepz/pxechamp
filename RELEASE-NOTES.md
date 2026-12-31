@@ -50,7 +50,8 @@ Install one PC or a whole row, with nobody in front of them: Quick install or Wi
 2. Start **Hardware scan** once on each machine, also if you did that with beta.2. It tells PXEChamp the disks.
 3. Click **Select** in the list of machines, tick them and click **Install**. Each gets its own name and disk.
 
-**It erases the disks** that you pick, without asking at the machine. You see them all before you say yes.
+**It erases the disks** that you pick. You see them all before you say yes. Then each machine counts down 30 seconds, and any key
+there cancels.
 [Guide](https://github.com/wubbl0rz/pxechamp/blob/master/guide/clients.md#install-without-questions)
 
 ### ⚡ Quick install
@@ -60,7 +61,7 @@ Install one PC or a whole row, with nobody in front of them: Quick install or Wi
 
 ### 🎨 Look and feel
 
-- **Ctrl+K** finds everything: machines, images, settings, the guide. It also picks the next boot and wakes machines up.
+- **Search** at the top right, or **Ctrl+K**, finds everything: machines, images, settings, the guide. It also picks the next boot and wakes machines up.
 - New themes: **Monokai**, **Windows 98** and **Cats**. The boot menu has a picture with cats, too.
 - Your own theme is one CSS file: [how](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#themes).
 
