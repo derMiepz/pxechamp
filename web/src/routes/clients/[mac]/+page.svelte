@@ -22,6 +22,7 @@
 	import MachineCard from '#lib/MachineCard.svelte';
 	import ScriptsResult from '#lib/ScriptsResult.svelte';
 	import SystemLog from '#lib/SystemLog.svelte';
+	import TextButton from '#lib/TextButton.svelte';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
@@ -230,8 +231,8 @@
 			</Card.Action>
 			{#if c.plan}
 				<Card.Description>
-					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
-					<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
+					Installs {c.plan.system} at its next boot. <TextButton onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</TextButton><br />
+					Erases {c.plan.disk}. Ends {dateTime(c.plan.until)}.
 				</Card.Description>
 			{:else if c.install?.stops}
 				<Card.Description class="grid justify-items-start gap-2">

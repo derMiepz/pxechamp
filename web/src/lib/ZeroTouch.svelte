@@ -10,6 +10,7 @@
 	import { data, load, run, setNextBoot } from '#lib/store.svelte.js';
 	import { browserZone } from '#lib/zones.js';
 	import SearchSelect from '#lib/SearchSelect.svelte';
+	import TextButton from '#lib/TextButton.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -315,7 +316,7 @@
 								{:else}
 									<p class={errors[`disk ${r.mac}`] ? 'text-destructive' : 'text-muted-foreground'}>
 										Its disks are not known yet.
-										{#if scan}<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => look(r)}>Start the Hardware scan</Button>
+										{#if scan}<TextButton onclick={() => look(r)}>Start the Hardware scan</TextButton>
 										{:else}Add <a href="/images/hardware" class="underline underline-offset-4">Hardware scan</a> and start it there once.{/if}
 									</p>
 								{/if}

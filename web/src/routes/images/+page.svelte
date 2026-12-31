@@ -11,6 +11,7 @@
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import FileDrop from '#lib/FileDrop.svelte';
 	import ImageTable from '#lib/ImageTable.svelte';
+	import TextButton from '#lib/TextButton.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -71,7 +72,7 @@
 			<ImageTable {groups} {now} />
 			<p class="text-muted-foreground mt-4 text-xs">
 				Image plugins: <code class="font-mono break-all">{data.about.server.data}/custom/image-plugins/</code><br />
-				ISOs: drop them on this page, <button type="button" class="phone:py-2 cursor-pointer underline underline-offset-4" onclick={() => (adding = true)}>upload</button> them, or copy them to <code class="font-mono break-all">{data.about.server.data}/custom/isos/</code>
+				ISOs: drop them on this page, <TextButton onclick={() => (adding = true)}>upload</TextButton> them, or copy them to <code class="font-mono break-all">{data.about.server.data}/custom/isos/</code>
 			</p>
 			<BuiltIn />
 		</Card.Content>
