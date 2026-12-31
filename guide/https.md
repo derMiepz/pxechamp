@@ -7,8 +7,6 @@ PXEChamp adds it.
 - Turn on WebSockets, pass on the `Host` header and allow uploads of any size, for your ISOs (nginx: `client_max_body_size 0` and `proxy_request_buffering off`).
 - PXEChamp needs its own name. A path like `/pxechamp/` does not work.
 
-Coming in the next version: HTTPS without a proxy, and logging in with Authelia, Authentik and others.
-
 ## The QR codes
 
 Enter your HTTPS address in the settings under **Address of the web UI**, and the QR codes use it.

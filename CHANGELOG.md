@@ -4,77 +4,161 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
-- **Zero touch** (experimental), off until you turn it on in the settings: **Select** in the list of machines installs one or
-  several without a question at them, with Quick install or Windows Unattended. You answer beforehand and see which disks get
-  erased. It counts for one start within 24 hours, or as long as you set. The list shows how far each is.
-  Before it erases the disk, the machine counts down 30 seconds in big digits: any key there or **Cancel** on its page stops it.
-- The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
-- Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
-- An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.
-- CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
-- The container has a title, a description and a licence as labels.
-- New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
-- While a system starts, its page shows a bar until its screen comes.
-- Boot menu: some uploaded pictures were not shown, the menu was plain blue.
-- Theme Weeb: no coloured frame around a screen that fills the window.
-- New themes: Monokai, Windows 98 and Cats.
-- New picture for the boot menu: Cats.
-- Settings: the page always has the theme that is chosen, also when the mouse moves on quickly.
-- Your own themes: a CSS file in `custom/themes/` is in the list of themes.
-- Ctrl+K, or the magnifying glass: go to a page, a machine, an image, a setting or a place in the guide, add a machine or an image,
-  pick the next boot, wake a machine up, open its console.
-- Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
-- New images: Windows Server 2022 and 2019, as a trial for 180 days, with **Setup** and **Unattended**.
-- Windows 11, 10 and Server in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
-- An ISO that is broken, or made to do harm, can no longer take gigabytes of memory while PXEChamp looks into it.
-- The installers of Debian and Kali no longer hang at "Checking the Debian archive mirror" when the network announces IPv6 that does
-  not work.
-- Windows 11, 10 and Server 2025 in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
-- Windows Unattended works with your own ISO, too: Windows 10, 11 or Server, with the editions that are in it.
-- Images, Windows: a switch to install Windows 11 on a PC without TPM 2.0. Microsoft does not support that.
-- Images, Windows: the editor for your own answer file has colours, and Ctrl+S saves. Links lead to unattend.tools
-  and schneegans.de, which make such files.
-- The editors open with their colours at once, also on a slow line.
-- By adding a Windows you accept Microsoft's licence terms. Windows Unattended may accept them in the setup for you.
-- Windows installs on VirtIO disks and network cards, as in Proxmox, with nothing to add. The drivers come from the Microsoft
-  Update Catalog, together with Windows.
-- Windows drivers: of several for one card, each Windows gets the one made for it. Windows 10 and other older ones keep the drivers
-  of network cards and disks after the setup.
-- The random password of Quick install and Windows Unattended is hidden until you click the eye, and has a button to copy it. PXEChamp
-  forgets it 5 minutes after the installation, with Windows too.
-- At the end of Quick install the page of the machine says how the post-install scripts went. A click opens the log of
-  the last boot, which has their output under **Scripts** when one failed.
-- Quick install and Windows Unattended: set the time zone under **Defaults**.
-- Windows Unattended: your own answer file has a line of its own on the page of the machine, above System.
-- **Discard changes** in the settings, box **Server**, too. **Save** is at the same place in every box with several fields.
-- The name of your own ISO is changed at the top of its page, with the pencil.
-- **Last boot**, **Log** is always there, with **PXEChamp**, **System** and **Scripts**. What has nothing in it is greyed out.
-- Downloads and uploads show their speed in MB/s, the upgrade of PXEChamp also how far it is.
-- `pxechamp completion --install` completes commands, options and images with Tab in bash, zsh and fish.
-- `pxechamp check ./my-linux/` checks the folder of an image plugin, wherever it is. `--watch` checks it again at each save.
-- Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR`.
-- `pxechamp check` says in which folder it looked and how many image plugins are there, and shows what `resolve.js` logs.
-- "Your folder has the name of a built-in image" says so in plain words.
-- The example for a Windows PE is the folder `winpe.example` now, and no image until you rename it to `winpe`. In it is a
-  `resolve.js.example`, for a `boot.wim` on your own web server. If you have a folder `winpe` already, it stays as it is.
-- `pxechamp check` and the web UI warn when a script starts a file that is not there.
-- **Add machine** on the page **Machines** shows what is in the network, so a machine can get its name and its next boot before it
-  has ever booted from PXEChamp. For one that is off, type its MAC. Likely PCs come first. PXEChamp looks for them every 10
-  minutes, and every 30 seconds while the dialog is open. **Automatic scan** in the settings changes that
-  or turns it off. Thanks to thakilla.
-- A click on a column sorts the machines, the last boot first by default. On a phone there is a list to pick from.
-- The boot menu shows on **Screen** after an image was started before. "No connection" came and went each second, and after a key the
-  screen was gone.
-- The page of a machine no longer jumps between **Screen** and **Unattended** or **Quick install** every 2 seconds, when the machine was
-  deleted after an installation and came back.
-- A deleted machine no longer comes back with its old installation. While an installation runs on it, it can't be deleted.
-- The page of a machine no longer changes to **Quick install** by itself, its tab lights up. The tab is in the address, so a reload keeps it.
-- **Wake up** instead of **Turn on**: it is there at once for every machine without a connection to PXEChamp, not only after 5 minutes of
-  silence.
-- A machine that is turned off in its boot menu loses its screen here after half a minute.
-- In the boot menu the button beside **Next boot** is called **Start**: it starts the image at once.
-- **Screen**, **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key and Ctrl+Alt+F1 to F6, for Windows Setup Shift+F10.
-- The words over a screen that is gone no longer jump at each refresh.
+### 🪟 Windows
+
+| # | New |
+|---|---|
+| 1 | New image: **Windows Server 2022** |
+| 2 | New image: **Windows Server 2019** |
+| 3 | Both are a trial for 180 days, with **Setup** and **Unattended** |
+| 4 | Windows 10 and 11 in 38 languages |
+| 5 | Windows Server in 8 languages |
+| 6 | Pick the language when you add the image |
+| 7 | **Add language** on the page of a Windows: several languages at the same time |
+| 8 | **Unattended** for your own ISO of Windows 10, 11 or Server, thanks to derMiepz |
+| 9 | Your own ISO offers all editions that are in it |
+| 10 | A switch for Windows 11 on a PC without TPM 2.0. Microsoft does not support that |
+| 11 | Windows installs on VirtIO disks, as in Proxmox |
+| 12 | VirtIO network cards work, too |
+| 13 | The VirtIO drivers come from the Microsoft Update Catalog by themselves |
+| 14 | Of several drivers for one card, each Windows gets the one made for it |
+| 15 | Windows 10 and older ones keep the drivers of network cards and disks after the setup |
+| 16 | The editor for your own answer file has colours |
+| 17 | Ctrl+S saves in that editor |
+| 18 | Links to unattend.tools and schneegans.de, which make answer files |
+| 19 | Your own answer file has its own line on the page of the machine, above System |
+| 20 | **Unattended** waits 90 minutes for the new Windows, not 45 |
+| 21 | By adding a Windows you accept Microsoft's licence terms |
+| 22 | **Unattended** may accept them in the setup for you |
+
+### 🖥️ Machines
+
+| # | New |
+|---|---|
+| 23 | **Add machine** shows what is in your network, thanks to thakilla |
+| 24 | Name a machine and pick its next boot before it has ever booted from PXEChamp |
+| 25 | For a machine that is off, type its MAC |
+| 26 | Likely PCs come first in **Add machine** |
+| 27 | PXEChamp looks for machines every 10 minutes |
+| 28 | While **Add machine** is open, it looks every 30 seconds |
+| 29 | **Automatic scan** in the settings changes how often, or turns it off |
+| 30 | **Select** ticks several machines |
+| 31 | Pick the next boot of all of them at once |
+| 32 | **Wake up** for all of them at once |
+| 33 | **Delete** for all of them at once |
+| 34 | Click a column to sort the machines |
+| 35 | The last boot is on top |
+| 36 | On a phone, pick from a list how to sort |
+| 37 | **Turn on** is called **Wake up** |
+| 38 | **Wake up** is there at once for a machine without a connection, not after 5 minutes |
+| 39 | In the boot menu the button beside **Next boot** is called **Start** and starts the image at once |
+| 40 | **Next boot** has Hardware scan and Hardware test under one heading, **Hardware** |
+| 41 | Hardware scan and Quick install tell the serial numbers of the disks |
+| 42 | They also tell what is on the disks |
+| 43 | Fixed: a deleted machine came back with its old installation |
+| 44 | A machine can't be deleted while an installation runs on it |
+
+### 🧪 Zero touch (experimental)
+
+| # | New |
+|---|---|
+| 45 | Install one or several machines with no question at them |
+| 46 | It is off until you turn it on in the settings |
+| 47 | It works with Quick install and Windows Unattended |
+| 48 | You answer beforehand and see which disks get erased |
+| 49 | Before it erases, the machine counts down 30 seconds in big digits |
+| 50 | Any key at the machine or **Cancel** on its page stops it |
+| 51 | It counts for one start |
+| 52 | It ends after 24 hours, or after the time you set |
+| 53 | The list shows how far each machine is |
+
+### 📺 Screen and page of a machine
+
+| # | New |
+|---|---|
+| 54 | **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key, Ctrl+Alt+F1 to F6 |
+| 55 | **Keys** for Windows Setup: Shift+F10 |
+| 56 | While a system starts, a bar shows until its screen comes |
+| 57 | **Last boot**, **Log** is always there |
+| 58 | It has **PXEChamp**, **System** and **Scripts**, and greys out what is empty |
+| 59 | The tab is in the address, so a reload keeps it |
+| 60 | **Quick install** lights up when it has news, the page no longer changes to it by itself |
+| 61 | A machine that is turned off in its boot menu loses its screen after half a minute |
+| 62 | Fixed: the page jumped between **Screen** and **Unattended** or **Quick install** every 2 seconds, thanks to derMiepz |
+| 63 | Fixed: the boot menu was not on **Screen** after an image was started before |
+| 64 | Fixed: there "No connection" came and went each second |
+| 65 | Fixed: after a key in the boot menu the screen was gone |
+| 66 | Fixed: the words over a screen that is gone jumped at each refresh |
+
+### ⚡ Quick install
+
+| # | New |
+|---|---|
+| 67 | At the end, the page of the machine says how the post-install scripts went |
+| 68 | A click opens the log, with the output of a script that failed |
+| 69 | Set the time zone under **Defaults**, for Windows Unattended, too |
+| 70 | The random password is hidden until you click the eye |
+| 71 | A button copies the random password |
+| 72 | PXEChamp forgets it 5 minutes after the installation, with Windows, too |
+
+### 🎨 Look and feel
+
+| # | New |
+|---|---|
+| 73 | **Search** at the top right, or Ctrl+K: pages, machines, images, settings, the guide |
+| 74 | It also adds a machine or an image |
+| 75 | It picks the next boot, wakes a machine up and opens its console |
+| 76 | New theme: **Monokai** |
+| 77 | New theme: **Windows 98** |
+| 78 | New theme: **Cats** |
+| 79 | New picture for the boot menu: **Cats** |
+| 80 | Your own theme: a CSS file in `custom/themes/` |
+| 81 | **Discard changes** is in the box **Server** of the settings, too |
+| 82 | **Save** is at the same place in every box with several fields |
+| 83 | Downloads and uploads show their speed in MB/s |
+| 84 | The upgrade of PXEChamp shows how far it is |
+| 85 | The editors open with their colours at once, also on a slow line |
+| 86 | Fixed: the settings sometimes had another theme than the chosen one |
+| 87 | Fixed: some uploaded pictures were not shown in the boot menu |
+| 88 | Fixed: a coloured frame around a full screen in the theme Weeb |
+
+### 💿 Images and repairs
+
+| # | New |
+|---|---|
+| 89 | New image: **TempleOS**, only with BIOS |
+| 90 | It is TinkerOS, a TempleOS that is still alive, with Doom on it |
+| 91 | Rename your own ISO at the top of its page, with the pencil |
+| 92 | An ISO for ARM computers: the page says that ARM is not supported |
+| 93 | Fixed: Fedora Workstation for ARM was offered as if it could start |
+| 94 | Fixed: the installers of Debian and Kali hung when IPv6 leads nowhere, thanks to quitesmol274 |
+| 95 | Fixed: a broken or harmful ISO could take gigabytes of memory |
+
+### 🛠️ For tinkerers
+
+| # | New |
+|---|---|
+| 96 | `pxechamp completion --install`: commands, options and images with Tab in bash, zsh and fish |
+| 97 | `pxechamp check ./my-linux/` checks an image plugin in any folder |
+| 98 | `--watch` checks it again at each save |
+| 99 | Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR` |
+| 100 | `pxechamp check` says in which folder it looked and how many image plugins are there |
+| 101 | It shows what `resolve.js` logs |
+| 102 | `pxechamp check` and the web UI warn when a script starts a file that is not there |
+| 103 | "Your folder has the name of a built-in image" says so in plain words |
+| 104 | The example for a Windows PE is the folder `winpe.example`, rename it to `winpe` to use it |
+| 105 | A folder `winpe` that you have already stays as it is |
+| 106 | It has a `resolve.js.example` for a `boot.wim` on your own web server |
+
+### 📖 Around it
+
+| # | New |
+|---|---|
+| 107 | CONTRIBUTING.md: how to help, and say which AI model has helped |
+| 108 | A template for pull requests asks for the same |
+| 109 | The container has a title, a description and a licence as labels |
+| 110 | Demo: Windows Unattended can be played through, also for several machines at once |
+| 111 | Demo: every page opens by its address |
 
 ## 0.1.0-beta.2 - 2026-12-29
 

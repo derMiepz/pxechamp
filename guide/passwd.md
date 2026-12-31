@@ -17,5 +17,3 @@ Examples:
   sudo pxechamp passwd
   echo "$PASSWORD" | sudo pxechamp passwd --stdin
 ```
-
-You do not have to stop `serve` for this.

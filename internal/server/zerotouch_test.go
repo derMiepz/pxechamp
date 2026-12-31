@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -514,6 +515,78 @@ func TestZeroTouchWindows(t *testing.T) {
 	}
 }
 
+// A Windows in two languages: each system and each answer file has a name of its own, and a plan starts its language.
+func TestPlanLanguages(t *testing.T) {
+	settles := planSettles
+	planSettles = 0
+	t.Cleanup(func() { planSettles = settles })
+	ts, _ := withWindows(t, true)
+	data, c := ts.app.about.Data, ts.loggedIn(t)
+	const german = server2025 + ".de-de"
+	ts.want(t, c, "PUT", "/api/entries/"+server2025, `{"enabled":true,"language":"de-de"}`, 204, "")
+	install(t, data, german, "26100.1-de-de")
+	if err := os.CopyFS(filepath.Join(data, "entries", german, "26100.1-de-de"), os.DirFS(filepath.Join(data, "entries", server2025, "26100.1"))); err != nil {
+		t.Fatal(err)
+	}
+	for dir, language := range map[string]string{server2025 + "/26100.1": "en-US", german + "/26100.1-de-de": "de-DE"} {
+		sources := filepath.Join(data, "entries", dir, "sources")
+		os.Remove(filepath.Join(sources, "install.esd"))
+		wim := fakeWIM(winImage{"STANDARD", "Server|" + language, 9, 26100, "Windows Server 2025"}, winImage{"DATACENTER", "Server|" + language, 9, 26100, "Windows Server 2025 Datacenter"})
+		if err := os.WriteFile(filepath.Join(sources, "install.wim"), []byte(wim), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := syncEntries(ts.app.db, data, ts.app.upd.list()); err != nil {
+		t.Fatal(err)
+	}
+	ts.app.syncShare()
+	file := answerFile{ID: "f", Name: "lab", Text: `<unattend><DiskConfiguration><Disk><DiskID>0</DiskID></Disk></DiskConfiguration></unattend>`}
+	if err := file.read(); err != nil {
+		t.Fatal(err)
+	}
+	systems, err := ts.app.planSystems(installDefaults{AnswerFiles: []answerFile{file}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, s := range systems {
+		if got[s.Label] != "" {
+			t.Errorf("%s is there twice", s.Label)
+		}
+		got[s.Label] = s.Next + " " + s.Image
+	}
+	if want := map[string]string{
+		"Windows Server 2025 English (Unattended)":                                 server2025 + "/unattended STANDARD",
+		"Windows Server 2025 English: Windows Server 2025 Datacenter (Unattended)": server2025 + "/unattended DATACENTER",
+		"Windows Server 2025 English (Unattended, lab)":                            server2025 + "/unattended " + ownFile + "f",
+		"Windows Server 2025 German (Unattended)":                                  german + "/unattended STANDARD",
+		"Windows Server 2025 German: Windows Server 2025 Datacenter (Unattended)":  german + "/unattended DATACENTER",
+		"Windows Server 2025 German (Unattended, lab)":                             german + "/unattended " + ownFile + "f",
+	}; !maps.Equal(got, want) {
+		t.Errorf("got %q", got)
+	}
+
+	ts.setZeroTouch(t, c, true)
+	next := "/client/next?platform=efi&mac=" + mac1 + firmware("PC1")
+	ts.get(t, next)
+	for id, language := range map[string]string{server2025: "en-US", german: "de-DE"} {
+		ts.want(t, http.DefaultClient, "POST", "/client/hardware", "mac "+mac1+"\ncpu x\ndiskid sda|64000000000|WDC sata|WD22\n", 204, "")
+		ts.want(t, c, "POST", planPath, `{"confirm":true,"next":"`+id+`/unattended","image":"STANDARD","user":"Administrator","timezone":"Europe/Berlin","keymap":"de","machines":[{"mac":"`+mac1+`","hostname":"box","disk":"64000000000|WDC sata|WD22"}]}`, 204, "")
+		if got := ts.get(t, next); !strings.Contains(got, "set target "+id+"/unattended\n") {
+			t.Fatalf("%s: next boot: %s", id, got)
+		}
+		program := ts.get(t, "/client/watcher?windows&mac="+mac1)
+		_, config, _ := strings.Cut(program[len(program)-watcherConfig:], " ")
+		boot, _, _ := strings.Cut(config, " ")
+		token := strings.Repeat(language[:1], 22)
+		ts.machine(t, token, url.Values{"new": {"1"}, "boot": {boot}, "firmware": {"uefi"}, "disks": {hex.EncodeToString([]byte("Disk 0|64000000000|WDC|WD22\n"))}})
+		if got := ts.machine(t, token, url.Values{}); !strings.HasPrefix(got, "state=start\n") || !strings.Contains(got, "<UILanguage>"+language+"<") {
+			t.Errorf("%s: answers: %s", id, got)
+		}
+		ts.app.installs.runs[token].status.State = "done"
+	}
+}
+
 // Take back, another next boot and deleting the machine reach an installer that has the plan already, until it begins.
 func TestPlanTakenBack(t *testing.T) {
 	next := func(id string) func(ts *testApp, c *http.Client, status int) {
@@ -719,13 +792,16 @@ func TestPlanNames(t *testing.T) {
 	add("Windows 11 Pro", "Windows 11 Pro", "Windows 11 Home", "Windows 11 Home N", "Windows 11 Education", "Windows 11 Pro", "Windows 11 Pro N")
 	add("Windows 10 Home", "Windows 10 Home", "Windows 10 Pro N", "Windows 10 Pro", "Windows 10 Home")
 	add("My ISO", "", "Windows 11 Home", "Windows 11 Pro", "Windows 11 Enterprise")
+	add("Windows Server 2025 English", "", "Windows Server 2025")
+	add("Windows Server 2025 German", "", "Windows Server 2025")
 	nameSystems(list)
 	var got []string
 	for _, s := range list {
 		got = append(got, strings.TrimSuffix(s.Label, " (Unattended)"))
 	}
 	if want := []string{"Windows 11 Pro", "Windows 11 Pro: Windows 11 Home", "Windows 11 Education", "Windows 11 Home N", "Windows 11 Pro N",
-		"Windows 10 Home", "Windows 10 Pro", "Windows 10 Pro N", "My ISO: Windows 11 Pro", "My ISO: Windows 11 Home", "Windows 11 Enterprise"}; !slices.Equal(got, want) {
+		"Windows 10 Home", "Windows 10 Pro", "Windows 10 Pro N", "My ISO: Windows 11 Pro", "My ISO: Windows 11 Home", "Windows 11 Enterprise",
+		"Windows Server 2025 English", "Windows Server 2025 German"}; !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
 	}
 }

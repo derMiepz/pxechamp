@@ -273,7 +273,7 @@ func (s *winShare) problem() error {
 // isWindows11 tells whether the Windows entry e is a Windows 11: its setup checks the PC.
 func (e *Entry) isWindows11() bool {
 	const id = "windows-11-pro"
-	return e.ID == id || e.iso != nil && e.iso.info.Same == id
+	return e.base() == id || e.iso != nil && e.iso.info.Same == id
 }
 
 // windowsBuild returns the build of the Windows entry e, like 26100, 0 = not known.

@@ -18,4 +18,4 @@ Examples:
   sudo pxechamp update --data /srv/pxechamp debian-trixie
 ```
 
-It does not work while `serve` downloads something. Try again later.
+Wait until `serve` has no download running.

@@ -97,7 +97,14 @@ func updateCmd(args []string) error {
 		return err
 	}
 	defer db.Close()
+	if all, err = withLanguages(db, all); err != nil {
+		return err
+	}
 	if err := syncEntries(db, data, all); err != nil {
+		return err
+	}
+	states, err := loadStates(db)
+	if err != nil {
 		return err
 	}
 	named := map[string]bool{} // the files of the entries in ids
@@ -106,18 +113,23 @@ func updateCmd(args []string) error {
 		if len(ids) == 0 {
 			break
 		}
-		if err := setEnabled(db, e.ID, true); err != nil {
-			return err
+		langs := spoken(all, states, e)
+		if len(langs) == 0 {
+			langs = []*Entry{e}
+			if err := setEnabled(db, e.ID, true); err != nil {
+				return err
+			}
 		}
 		if e.downloads() {
-			named[e.files()] = true
+			for _, o := range langs {
+				named[o.files()] = true
+			}
 		} else {
 			ran++
 			fmt.Printf("turned on %s%s\n", ui.Bold(e.ID), ui.Aside("it downloads nothing"))
 		}
 	}
-	states, err := loadStates(db)
-	if err != nil {
+	if states, err = loadStates(db); err != nil {
 		return err
 	}
 	for _, e := range all {
@@ -137,7 +149,7 @@ func updateCmd(args []string) error {
 		took := ui.Bytes(res.Size) + " in " + ui.Dur(res.Took)
 		switch {
 		case err != nil:
-			problems = append(problems, finding{"error", id + ": " + err.Error(), "pxechamp update " + id})
+			problems = append(problems, finding{"error", id + ": " + err.Error(), "pxechamp update " + user.base()})
 		case res.New == res.Old:
 			fmt.Printf("kept %s %s%s\n", ui.Bold(id), res.New, ui.Aside("already current"))
 		case res.Old == "":

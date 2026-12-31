@@ -73,7 +73,8 @@ type Entry struct {
 	Size          int64    `yaml:"size"`      // of a big download in bytes, about; shown before it is turned on
 	Note          string   `yaml:"note"`      // shown before it is turned on
 	Languages     []string `yaml:"languages"` // to pick one of, resolve() gets it. en-us when nobody has
-	language      string   // the picked one
+	language      string   // the picked one, and always that of a Windows in one more language (languages.go)
+	of            string   // the ID of the Windows that this one is one more language of
 	Login         string   `yaml:"login"` // of the system that starts, for the page of the machine
 	Keys          []string `yaml:"keys"`  // files with OpenPGP keys of the maker, in entries/ID/ or entries/: for http.signed and sigUrl
 	keys          openpgp.EntityList
@@ -509,6 +510,7 @@ type choice struct {
 	id, name string
 	args     string // the kernel arguments it adds
 	dir      string // the folder of its files in that of the entry, "" or "/NAME"
+	of       *Entry // that entry, see allChoices
 }
 
 // systems tells whether e has options with a file, to pick in the web UI.

@@ -127,7 +127,7 @@ globalThis.WebSocket = class {
 		const screen = view && view.show(), picture = !!screen?.linux?.graphics;
 		if (picture && !this.picture) this.seen = null; // a new canvas on the page
 		this.picture = picture;
-		if (screen?.linux) (screen.linux.login = this.login()), (screen.linux.files = !this.m.install);
+		if (screen?.linux && !screen.linux.windows) (screen.linux.login = this.login()), (screen.linux.files = !this.m.install);
 		const now = JSON.stringify(screen);
 		if (now !== this.said) this.say((this.said = now));
 		if (!picture || !this.free) return;
@@ -160,7 +160,7 @@ const below = (path) => path?.startsWith('/') && !path.startsWith('//') && !(pat
 function links(node) {
 	for (const a of [...(node.matches?.('a[href]') ? [node] : []), ...(node.querySelectorAll?.('a[href]') ?? [])]) {
 		const href = a.getAttribute('href');
-		if (/^\/api\/clients\/.*\/messages$/.test(href)) answer('GET', href).then((t) => a.setAttribute('href', URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' }))));
+		if (/^\/api\/(log|clients\/.*\/messages)$/.test(href)) answer('GET', href).then((t) => a.setAttribute('href', URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' }))));
 		else if (below(href)) a.setAttribute('href', base + href);
 	}
 }

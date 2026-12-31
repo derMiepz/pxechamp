@@ -139,7 +139,7 @@ func (st entryState) language(e *Entry) string {
 	if len(e.Languages) == 0 {
 		return ""
 	}
-	return cmp.Or(st.Picked, "en-us")
+	return cmp.Or(e.language, st.Picked, "en-us")
 }
 
 // syncEntries adds rows for new entries and makes the versions match the files on disk

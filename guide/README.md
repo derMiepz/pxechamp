@@ -2,11 +2,11 @@
 
 - [set up a machine](machines.md): turn on network boot
 - [problems](problems.md): no boot menu, virtual machines, "Boot failed", forgot the password
-- [machines](clients.md): next boot, wake up, screen, console, reboot
+- [machines](clients.md): next boot, wake up, screen, console, several at once
 - [quick-install](quick-install.md): a server system on the disk in a minute
 - [images](entries.md): what each image needs, kernel arguments
-- [windows](windows.md): install Windows 11 and Windows Server
-- [custom](custom.md): your own ISOs, images and files
+- [windows](windows.md): install Windows 10, 11 and Server
+- [custom](custom.md): your own ISOs, images and themes
 - [web](web.md): first login, images, settings
 - [network](network.md): ports, Secure Boot
 - [https](https.md): the web UI behind a proxy

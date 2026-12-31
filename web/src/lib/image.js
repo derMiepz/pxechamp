@@ -4,6 +4,11 @@ import { speedText } from '#lib/speed.svelte.js';
 
 const phases = { uploading: 'Uploading', copying: 'Copying', waiting: 'Waiting', resolving: 'Checking', downloading: 'Downloading', 'extract-waiting': 'Waiting to extract', extracting: 'Extracting' };
 
+// of a Windows in several languages these, each has a version of its own
+export const versionText = (e) => (e.added?.length > 1 ? e.added.map((l) => l.name).join(', ') : e.version);
+// what failed was there before: the image, or the language that its status is about
+export const wasThere = (e) => !!(e.added?.find((l) => l.id === e.files) ?? e).version;
+
 export const isBusy = (e) => e.status === 'updating' || e.status === 'queued';
 export const percent = (e) => (isBusy(e) && e.progress?.total > 0 ? Math.floor((100 * e.progress.done) / e.progress.total) : null);
 
