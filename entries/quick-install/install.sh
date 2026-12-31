@@ -260,7 +260,8 @@ paint_plan() {
 	[ -z "$p_held" ] || put $((n + 2)) '' "  $p_disk holds:"
 	n=$((n + 2))
 	echo "$p_held" | head -n 3 | while read -r i; do n=$((n + 1)) && put "$n" '' "    $i"; done
-	put 22 "$esc[1m$ink" "  Erases ${erases:-$p_disk}"
+	i=${cols:-80} # the whole line: nothing is beside it, and the name of a disk can be long
+	printf '\033[22;1H%s%-*.*s\033[0m' "$esc[1m$ink" "$i" "$i" "  Erases ${erases:-$p_disk}"
 	shown=
 	count
 }
