@@ -11,10 +11,10 @@
 	import Paste from '#lib/Paste.svelte';
 	import Picture from '#lib/Picture.svelte';
 	import StartMenu from '#lib/StartMenu.svelte';
-	import StartProgress from '#lib/StartProgress.svelte';
 	import TextScreen from '#lib/TextScreen.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
+	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Content as CardContent } from '#lib/components/ui/card/index.js';
 	import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
@@ -103,6 +103,9 @@
 		const timer = setTimeout(() => (late = true), until - Date.now());
 		return () => clearTimeout(timer);
 	});
+
+	// its image is loaded, its first screen is not here yet (other: also when the server has it already)
+	const boots = $derived(!late && c.last?.result === 'loaded' && c.awaits && !c.awaits.restart && (!c.awaits.seen || (other && (c.awaits.here || c.awaits.setup))));
 
 	// "Start a broken system" has all of the box, from its start until something else begins
 	const covered = $derived(broken && away && !(late && c.awaits?.restart));
@@ -297,10 +300,13 @@
 					{/if}
 				</div>
 			{:else if away}
-				<div class="absolute inset-0 grid grid-cols-[minmax(0,1fr)] place-items-center p-4">
-					<div role="status" class="bg-background text-foreground flex max-w-[min(28rem,100%)] items-center gap-3 rounded-md border px-4 py-3 text-sm shadow-sm">
-						{#if c.awaits?.usual && !late}
-							{#key c.last?.at}<StartProgress {...c.awaits} />{/key}
+				<div class="absolute inset-0 grid place-items-center p-4">
+					<div role="status" class="bg-background text-foreground flex max-w-md items-center gap-3 rounded-md border px-4 py-3 text-sm shadow-sm">
+						{#if boots}
+							<div class="grid w-48 gap-2">
+								Loaded. {c.awaits.windows ? 'Windows' : 'Linux'} starts
+								<Progress value={null} aria-label="Start" class="[&>div]:w-1/3 [&>div]:flex-none [&>div]:animate-[through_1.6s_linear_-0.8s_infinite] motion-reduce:[&>div]:[animation-play-state:paused]" />
+							</div>
 						{:else}
 						{#if !late && (c.awaits || starting) && !gone}<Spinner role="presentation" aria-label={null} class="shrink-0" />{/if}
 						<span class="min-w-0">

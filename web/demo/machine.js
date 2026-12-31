@@ -45,7 +45,7 @@ export class Machine {
 	json() {
 		const { mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, awaits, wake, name, notes, macs, found, added } = this;
 		const t = this.next ? this.server.target(this.next) : null, i = this.install;
-		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits?.usual ? { ...awaits, loaded: Date.now() - Date.parse(awaits.since) + 1 } : (awaits ?? undefined), wake: wake ?? undefined, found: found ?? undefined, added: added || undefined, off: !this.view && !found && Date.now() - Date.parse(added ? this.answered : last_seen) > 5 * 60_000, needs_key: false,
+		return structuredClone({ mac, hostname, ip, arch, maker, model, serial, last_seen, last, hwtest, name, notes, macs, awaits: awaits ?? undefined, wake: wake ?? undefined, found: found ?? undefined, added: added || undefined, off: !this.view && !found && Date.now() - Date.parse(added ? this.answered : last_seen) > 5 * 60_000, needs_key: false,
 			next: t && { id: this.next, label: t.entry?.name ?? this.next, variant: t.variant?.label, problem: t.problem }, screen: !!this.view?.menu,
 			install: i ? { state: i.state, percent: i.percent, seconds: Math.floor((Date.now() - i.began) / 1000), hostname: i.answers?.hostname, system: i.offer?.systems.find((s) => s.id === i.answers?.image)?.label } : undefined });
 	}
@@ -170,9 +170,9 @@ export class Machine {
 			}
 			await sleep(400);
 			this.last.result = 'loaded';
-			if (this.awaits) Object.assign(this.awaits, { since: now(), usual: 3000 });
+			if (this.awaits) this.awaits.since = now();
 			this.see(null);
-			await sleep(3000);
+			await sleep(1800);
 			this.runs(entry, variant);
 		});
 	}
