@@ -18,7 +18,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-	import NextBoot, { choicesOfAll, chosen as nextOf, save } from '#lib/NextBoot.svelte';
+	import NextBoot, { choicesOfAll, chosen as nextOf, MENU, save } from '#lib/NextBoot.svelte';
 	import NextBootToast from '#lib/NextBootToast.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import ZeroTouch from '#lib/ZeroTouch.svelte';
@@ -125,7 +125,12 @@
 	}
 	const asleep = $derived(chosen.filter(sleeps));
 	// one after the other: 20 power supplies at the same moment are a lot
-	const wake = () => forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { of: chosen.length, inTurn: true });
+	let woke = $state(false); // for 5 s, as on the page of a machine
+	function wake() {
+		woke = true;
+		setTimeout(() => (woke = false), 5000);
+		forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { of: chosen.length, inTurn: true });
+	}
 	async function remove() {
 		await forEach('Delete', doomed, (c) => api.del(`/clients/${c.mac}`).then(() => picked.delete(c.mac)), (who) => [`${who} deleted`]);
 		if (!picked.size) endSelect();
@@ -150,7 +155,10 @@
 {/snippet}
 
 {#snippet nextBoot(rest)}
-	<SearchSelect items={choicesOfAll(chosen)} value="" onpick={setNext} placeholder="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length || !!busy} {...rest} />
+	{@const items = choicesOfAll(chosen)}
+	<!-- what all of them have already, with its × -->
+	{@const value = items.find((t) => t.value !== MENU && chosen.every((c) => nextOf(c) === t.value))?.value ?? ''}
+	<SearchSelect {items} {value} onpick={setNext} onclear={value && (() => setNext(MENU))} clearLabel="Take back the next boot of {count(chosen.length)}" placeholder="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length} {...rest} />
 {/snippet}
 
 {#snippet head(column, width)}
@@ -201,9 +209,10 @@
 					<span class="text-muted-foreground mr-1 text-sm max-sm:hidden">{chosen.length} selected</span>
 					{#each actions as { label, n, variant = 'outline', run } (label)}
 						{#if label === 'Next boot'}
-							<div class="w-34 max-md:hidden">{@render nextBoot({ class: 'phone:h-11 [&_input]:font-medium [&_input]:placeholder:text-foreground' })}</div>
+							<!-- inert: grey for the moment that the others take, it would only flicker -->
+							<div class="w-34 max-md:hidden lg:w-52" inert={!!busy}>{@render nextBoot({ class: 'phone:h-11 transition-none [&_input]:font-medium [&_input]:placeholder:text-foreground' })}</div>
 						{:else}
-							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label} onclick={run}>{label}</Button>
+							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label || (woke && run === wake)} onclick={run}>{label}</Button>
 						{/if}
 					{/each}
 					<DropdownMenu.Root>
@@ -213,7 +222,7 @@
 						<DropdownMenu.Content align="end" class="w-44" onCloseAutoFocus={openNext}>
 							{#each actions as { label, n, variant, run } (label)}
 								{#if variant === 'destructive'}<DropdownMenu.Separator />{/if}
-								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n} onSelect={run}>{label}{#if n && n < chosen.length}<span class="text-muted-foreground ml-auto text-xs">{n} of {chosen.length}</span>{/if}</DropdownMenu.Item>
+								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n || (woke && run === wake)} onSelect={run}>{label}{#if n && n < chosen.length}<span class="text-muted-foreground ml-auto text-xs">{n} of {chosen.length}</span>{/if}</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>

@@ -3,10 +3,10 @@
 	import { clientName, nextProblem } from '#lib/format.js';
 	import NextBootToast from '#lib/NextBootToast.svelte';
 
-	const MENU = ' menu'; // no id has a space
+	export const MENU = ' menu'; // no id has a space
 	// what can boot, made once for all rows
 	const targets = $derived.by(() => {
-		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version));
+		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version) && (!e.systems?.length || e.systems.some((s) => s.picked && s.installed_at)));
 		const items = (e, choices, advanced) =>
 			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: [...(e.tags ?? []), e.id], arch: e.arch, advanced }));
 		// nobody can turn these off: they come first and look alike, the search still knows the category

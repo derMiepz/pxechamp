@@ -15,6 +15,11 @@ var fakeMakers = [fakeClients]string{"bc:24:11", "00:12:fe", "00:1b:21", "00:e0:
 // fakeMAC is the MAC of fake client i.
 func fakeMAC(i int) string { return fmt.Sprintf("%s:fa:ce:%02x", fakeMakers[i], i) }
 
+// fakeRow are more machines, for the search and Select.
+var fakeRow = []string{"lab-1", "lab-2", "lab-3", "lab-4", "lab-5", "lab-6", "lab-7", "lab-8", "office-1", "office-2", "office-3", "office-4", "reception", "workshop"}
+
+func fakeRowMAC(i int) string { return fmt.Sprintf("00:12:fe:fa:cf:%02x", i) }
+
 const (
 	fakeClients = 7
 	clonezilla  = "Clonezilla 3.3.0-33"
@@ -29,6 +34,11 @@ func (app *webApp) countFakeClients() int {
 			n++
 		}
 	}
+	for i := range fakeRow {
+		if app.clients.byMAC[fakeRowMAC(i)] != nil {
+			n++
+		}
+	}
 	return n
 }
 
@@ -37,6 +47,9 @@ func (app *webApp) dropFakeClients() {
 	defer app.clients.mu.Unlock()
 	for i := range fakeClients {
 		app.clients.drop(fakeMAC(i))
+	}
+	for i := range fakeRow {
+		app.clients.drop(fakeRowMAC(i))
 	}
 }
 
@@ -71,6 +84,13 @@ func (app *webApp) addFakeClients() {
 		if c.LastEntry != local && i < fakeClients-1 {
 			fakeLog(cs, &c)
 		}
+		cs.changed(c.MAC)
+	}
+	for i, name := range fakeRow {
+		c := &client{Hostname: name, Model: "Lenovo ThinkCentre M720q", IP: fmt.Sprintf("192.168.1.%d", 101+i), Arch: "efi", LastEntry: local, MAC: fakeRowMAC(i)}
+		c.LastSeen = now.Add(-time.Duration(i+2) * 6 * time.Hour).Unix()
+		c.LastAt = c.LastSeen
+		cs.byMAC[c.MAC] = c
 		cs.changed(c.MAC)
 	}
 	go app.fakeBoot(fakeMAC(fakeClients - 1))
