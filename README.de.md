@@ -112,10 +112,10 @@ sudo ./pxechamp serve
 | **Linux für Server** | Debian (12, 13, testing, sid), Ubuntu Server (22.04, 24.04, 26.04 LTS und die neueste), AlmaLinux (8, 9, 10), Rocky Linux (8, 9, 10), Oracle Linux 10, Proxmox VE, Proxmox Backup Server, Proxmox Mail Gateway, Proxmox Datacenter Manager, TrueNAS, Home Assistant OS |
 | **Linux für den Desktop** | Ubuntu Desktop (26.04 LTS und die neueste), Linux Mint, Fedora (auch Rawhide), openSUSE (Leap, Tumbleweed), KDE neon, CachyOS, EndeavourOS, Manjaro, Bazzite, Nobara, Omarchy |
 | **Noch mehr Linux** | Arch Linux, Artix Linux, Alpine Linux, NixOS, Gentoo, Void Linux, Slackware, Tails, Parrot Security, Kali Linux |
-| **Windows** | Windows 11 Pro, Windows 10 Pro, Windows Server 2025 |
+| **Windows** | Windows 11 Pro, Windows 10 Pro, Windows Server (2025, 2022, 2019) |
 | **BSD** | FreeBSD, OpenBSD, OPNsense |
 | **Rettung** | Kaputtes System starten, SystemRescue (auch mit ZFS), Rescuezilla, Clonezilla, Grml, GParted Live, ZFSBootMenu |
-| **Werkzeuge** | Hardware-Scan, Hardware-Test, Memtest86+, ShredOS, UEFI Shell, FreeDOS, Netzwerk-Info, netboot.xyz |
+| **Werkzeuge** | Hardware-Scan, Hardware-Test, Memtest86+, ShredOS, UEFI Shell, FreeDOS, Netzwerk-Info, netboot.xyz, TempleOS |
 
 ## 📖 Doku
 
