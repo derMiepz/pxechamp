@@ -198,3 +198,36 @@ func TestRealISORules(t *testing.T) {
 		}
 	}
 }
+
+// TestISOForARM: Gentoo packs its kernel, Fedora Workstation has a boot file for PCs beside it.
+func TestISOForARM(t *testing.T) {
+	kernel := make([]byte, 0x300)
+	copy(kernel, "MZ")
+	copy(kernel[56:], "ARMd\x40\x00\x00\x00")
+	packed := &bytes.Buffer{}
+	w := gzip.NewWriter(packed)
+	w.Write(kernel)
+	w.Close()
+	pe := bytes.Clone(kernel)
+	pe[0x3c] = 0x40
+	copy(pe[0x40:], "PE\x00\x00\x64\xaa")
+	for name, kernel := range map[string]string{"plain": string(pe), "packed": packed.String() + strings.Repeat("\x00", 0x300)} {
+		files := liveFiles("")
+		files["live/vmlinuz"] = kernel
+		files["boot/grub/grub.cfg"] = "menuentry 'A system' {\nlinux /live/vmlinuz boot=live\ninitrd /live/initrd.img\n}"
+		info := isoInfo{}
+		if info.inspect(isoOf(files), "x.iso", 1<<30); info.Problem != noARM || !info.known || info.starts() {
+			t.Errorf("%s: %+v", name, info)
+		}
+		// one ISO for both, ARM first in its menu: the system for PCs starts, under its name
+		files["live/pc"] = liveFiles("")["live/vmlinuz"]
+		files["boot/grub/grub.cfg"] += "\nmenuentry 'PC system' {\nlinux /live/pc boot=live\ninitrd /live/initrd.img\n}"
+		both, alone := isoInfo{}, isoInfo{}
+		both.inspect(isoOf(files), "x.iso", 1<<30)
+		files["boot/grub/grub.cfg"] = "menuentry 'PC system' {\nlinux /live/pc boot=live\ninitrd /live/initrd.img\n}"
+		alone.inspect(isoOf(files), "x.iso", 1<<30)
+		if both.Problem != "" || !both.starts() || both.Name != alone.Name || both.Rule != alone.Rule {
+			t.Errorf("%s, for both: %+v, alone %+v", name, both, alone)
+		}
+	}
+}

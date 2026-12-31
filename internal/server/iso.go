@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"cmp"
+	"compress/gzip"
 	"debug/pe"
 	"errors"
 	"fmt"
@@ -205,8 +206,11 @@ func (info *isoInfo) starts() bool {
 const (
 	noNetwork = "Can't start over the network: "
 	noLinux   = noNetwork + "there is no Linux in its boot menu."
+	noARM     = "ARM is currently not supported."
 	gb        = 1 << 30
 )
+
+var errARM = errors.New("it is for ARM computers")
 
 // inspectISO looks into the ISO file f, which has that name.
 func inspectISO(f *os.File, file string) (info isoInfo) {
@@ -237,6 +241,8 @@ func inspectISO(f *os.File, file string) (info isoInfo) {
 	}
 	if err == nil {
 		info.CD, info.Arch, info.Problem = cd, cd.arch(), ""
+	} else if errors.Is(err, errARM) {
+		info.Problem = noARM
 	} else if info.Problem == noLinux {
 		info.Problem = noNetwork + err.Error() + "."
 	}
@@ -258,6 +264,12 @@ func (info *isoInfo) inspect(img fs.FS, file string, size int64) {
 				entries = []bootEntry{m.bootEntry}
 			}
 		}
+	}
+	if n := slices.IndexFunc(entries, func(e bootEntry) bool { // one ISO for both can have ARM first
+		_, err := readKernel(img, e.kernel)
+		return !errors.Is(err, errARM)
+	}); n > 0 {
+		entries = entries[n:]
 	}
 	info.Name, info.Same = isoTitle(img, file, entries)
 	switch {
@@ -288,6 +300,10 @@ func exists(fsys fs.FS, name string) bool {
 // boot finds the rule for the entry e and sets how it starts.
 func (info *isoInfo) boot(img fs.FS, e bootEntry, size int64) {
 	k, err := readKernel(img, e.kernel)
+	if errors.Is(err, errARM) { // some have a boot file for PCs, too (Fedora), but no system for them
+		info.Problem, info.known = noARM, true
+		return
+	}
 	if err != nil {
 		info.Problem = noNetwork + err.Error() + "."
 		return
@@ -474,10 +490,16 @@ func readKernel(img fs.FS, name string) (k kernelInfo, err error) {
 	if _, err := r.ReadAt(h, 0); err != nil {
 		return k, errors.New("its kernel can't be read")
 	}
+	if z, err := gzip.NewReader(io.NewSectionReader(r, 0, 1<<40)); err == nil { // only ARM has it like this (Gentoo)
+		h := make([]byte, 64)
+		if io.ReadFull(z, h); string(h[56:60]) == "ARMd" {
+			return k, errARM
+		}
+	}
 	x86 := string(h[0x202:0x206]) == "HdrS"
 	if p, err := pe.NewFile(io.NewSectionReader(r, 0, 1<<40)); err == nil {
 		if p.Machine == pe.IMAGE_FILE_MACHINE_ARM64 {
-			return k, errors.New("it is for ARM computers")
+			return k, errARM
 		}
 		if o, ok := p.OptionalHeader.(*pe.OptionalHeader64); ok && x86 && p.Machine == pe.IMAGE_FILE_MACHINE_AMD64 {
 			k.arch = []string{"efi"}

@@ -4,6 +4,9 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.
+- CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
+- The container has a title, a description and a licence as labels.
 - New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
 - While a system starts, its page shows a bar until its screen comes.
 - Boot menu: some uploaded pictures were not shown, the menu was plain blue.
