@@ -14,6 +14,8 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 - Your own themes: a CSS file in `custom/themes/` is in the list of themes.
 - Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.
 - Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
+- New images: Windows Server 2022 and 2019, as a trial for 180 days, with **Setup** and **Unattended**.
+- Windows 11, 10 and Server in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
 - An ISO that is broken, or made to do harm, can no longer take gigabytes of memory while PXEChamp looks into it.
 - The installers of Debian and Kali no longer hang at "Checking the Debian archive mirror" when the network announces IPv6 that does
   not work.

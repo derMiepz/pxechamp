@@ -40,6 +40,7 @@ type winInstall struct {
 	languages map[string]string // of its images, by name
 	uefi      bool
 	old       bool   // before 24H2, with drivers.xml
+	oldTrial  bool   // an evaluation before 24H2: with an empty key its setup finds no licence terms
 	url       string // of PXEChamp, as the machine reaches it
 }
 
@@ -91,6 +92,7 @@ func (win *winInstall) systems(w *wim.WIM) (list []installSystem) {
 			continue
 		}
 		win.Server = server
+		win.oldTrial = strings.HasSuffix(i.Edition, "Eval") && i.Build < win24H2
 		if win.languages[i.Name] == "" {
 			win.languages[i.Name] = i.Language
 		}
@@ -269,7 +271,7 @@ func (a *installAnswers) answerFile(w *winInstall, token string) (string, error)
 	}
 	err := template.Must(t.Parse(string(embedded("windows/unattend.xml")))).Execute(&b, map[string]any{
 		"Language": w.languages[a.Image], "Locale": winKeyboards[a.Keymap][0], "Keyboard": winKeyboards[a.Keymap][1], "Timezone": winZones()[a.Timezone],
-		"UEFI": w.uefi, "Drivers": w.old, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
+		"UEFI": w.uefi, "Drivers": w.old, "OldTrial": w.oldTrial, "Server": w.Server, "Disk": strings.TrimPrefix(a.Disk, "Disk "), "Image": a.Image, "Hostname": a.Hostname,
 		"User": a.User, "Password": rand.Text() + "-a1", "FirstLogon": first,
 	})
 	return strings.ReplaceAll(b.String(), "\n", "\r\n"), err

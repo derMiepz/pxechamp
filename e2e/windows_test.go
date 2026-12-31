@@ -24,6 +24,8 @@ import (
 const (
 	winDir     = "/var/tmp/pxechamp-win/entries"
 	server2025 = "windows-server-2025/26100.32230"
+	server2022 = "windows-server-2022/20348.587"
+	server2019 = "windows-server-2019/17763.3650"
 	win11      = "windows-11-pro/26300.10251"
 	win10      = "windows-10-pro/19045.3803"
 )
@@ -56,6 +58,19 @@ func TestWindows10(t *testing.T) {
 			vm, _ := n.windowsSetup(t, logs, win10, arch == "uefi")
 			n.toImagesOld(t, vm, "alt-i") // "I don't have a product key"
 		})
+	}
+}
+
+// TestWindowsOldServers does so with Windows Server 2022 and 2019.
+func TestWindowsOldServers(t *testing.T) {
+	for name, version := range map[string]string{"2022": server2022, "2019": server2019} { // short: the path of a socket has at most 107 characters
+		for _, arch := range []string{"bios", "uefi"} {
+			t.Run(name+"-"+arch, func(t *testing.T) {
+				n, logs := newWindows(t, version)
+				vm, _ := n.windowsSetup(t, logs, version, arch == "uefi")
+				n.toImagesOld(t, vm)
+			})
+		}
 	}
 }
 
@@ -190,6 +205,9 @@ func (n *testnet) toDiskOld(t *testing.T, vm string, line int) {
 
 // newWindowsISO starts pxechamp with an ISO of Windows, and returns its id and what PXEChamp says about it.
 func newWindowsISO(t *testing.T, iso string) (n *testnet, logs *logLines, id, says string) {
+	if _, err := os.Stat(iso); err != nil {
+		t.Skip(err)
+	}
 	n = newTestnet(t)
 	t.Cleanup(func() { exec.Command("sudo", "rm", "-rf", n.path("data")).Run() })
 	if err := os.MkdirAll(n.path("data/custom/isos"), 0o755); err != nil {

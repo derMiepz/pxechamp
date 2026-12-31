@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// TestWindowsUnattended installs Windows 11 Pro and Windows Server 2025 from the web UI, without a key at the machine, until
+// TestWindowsUnattended installs Windows 11 Pro, Windows Server and others from the web UI, without a key at the machine, until
 // the new Windows says that it is there. Then it looks for the password on the disk.
 func TestWindowsUnattended(t *testing.T) {
 	for _, c := range []struct {
@@ -25,14 +25,19 @@ func TestWindowsUnattended(t *testing.T) {
 	}{
 		{"win11", win11, "Windows 11 Pro", "champ", true, true, ""},
 		{"server", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"server2022", server2022, "Windows Server 2022 SERVERSTANDARD", "Administrator", true, false, ""},
+		{"server2019", server2019, "Windows Server 2019 SERVERSTANDARD", "Administrator", true, false, ""},
 		{"server-fr", server2025 + "-fr-fr", "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""}, // its account is Administrateur
 		{"win10", win10, "Windows 10 Pro", "champ", true, false, ""},
 		{"win11-ja", win11 + "-ja-jp", "Windows 11 Pro", "champ", true, false, ""},
 		{"win11-old-pc", win11, "Windows 11 Pro", "champ", true, false, ""},
 		{"iso", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, ""}, // dropped in as one's own
+		{"iso2016", "windows-server-2016/14393.0", "Windows Server 2016 SERVERSTANDARD", "Administrator", true, false, ""},
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false, ""},
 		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, virtioSCSI},
 		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, virtioBlk},
+		{"2022-virtio", server2022, "Windows Server 2022 SERVERSTANDARD", "Administrator", true, false, virtioSCSI},
+		{"2019-bios", server2019, "Windows Server 2019 SERVERSTANDARD", "Administrator", false, false, virtioBlk},
 		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, virtioSCSI},
 		{"win11-proxmox", win11, "Windows 11 Pro", "champ", true, false, "proxmox"},
 		{"server-proxmox", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "proxmox"},
@@ -42,7 +47,7 @@ func TestWindowsUnattended(t *testing.T) {
 			id, _, _ := strings.Cut(c.version, "/")
 			var n *testnet
 			var logs *logLines
-			if c.name == "iso" {
+			if strings.HasPrefix(c.name, "iso") {
 				n, logs, id, _ = newWindowsISO(t, filepath.Join(winDir, c.version, "windows.iso"))
 			} else {
 				n, logs = newWindows(t, c.version)
@@ -83,7 +88,7 @@ func TestWindowsUnattended(t *testing.T) {
 			if image == nil || run == nil || password == "" {
 				t.Fatal("the offer lacks something")
 			}
-			if c.name == "iso" && !strings.Contains(offer, `"image":""`) {
+			if strings.HasPrefix(c.name, "iso") && !strings.Contains(offer, `"image":""`) {
 				t.Errorf("it picks one of the editions in the ISO by itself: %s", offer)
 			}
 			start := time.Now()

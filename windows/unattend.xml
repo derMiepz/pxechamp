@@ -40,7 +40,7 @@
 			</ImageInstall>
 			<UserData>
 				<AcceptEula>true</AcceptEula>
-				<ProductKey><Key></Key><WillShowUI>Never</WillShowUI></ProductKey>
+				<ProductKey>{{if not .OldTrial}}<Key></Key>{{end}}<WillShowUI>Never</WillShowUI></ProductKey>
 			</UserData>
 		</component>
 	</settings>
