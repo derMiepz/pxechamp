@@ -68,7 +68,7 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string) {
 			t.Fatalf("%v %s", err, out)
 		}
 	}
-	system := regexp.MustCompile(`"next":"` + id + `/unattended","image":("[^"]*"),"label":"` + label + `"`).FindStringSubmatch(plans)
+	system := regexp.MustCompile(`"next":"` + id + `/unattended","image":("[^"]*"),"label":"` + label + ` \(Unattended\)"`).FindStringSubmatch(plans)
 	if system == nil {
 		t.Fatalf("no %s: %.600s", label, plans)
 	}

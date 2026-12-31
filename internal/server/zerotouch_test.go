@@ -280,7 +280,7 @@ func TestZeroTouchRefused(t *testing.T) {
 	known()
 	allow()
 	cl().plan.until = time.Now()
-	menu("a day later", "PC1", "24 hours")
+	menu("a day later", "PC1", "in time")
 	allow()
 	cl().plan.until = time.Now()
 	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"next":null`) // also without a boot
@@ -643,4 +643,44 @@ func TestPlanOtherMachine(t *testing.T) {
 	ts.boots(t, mac1, "PC2")
 	ts.want(t, c, "GET", planPath, "", 200, `"`+mac1+`":{"disks":[]`)
 	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 422, "not known yet")
+}
+
+// The hours count for new plans. Those that wait keep their time.
+func TestPlanHours(t *testing.T) {
+	ts, c := newPlanApp(t)
+	left := func() time.Duration {
+		ts.app.clients.mu.Lock()
+		defer ts.app.clients.mu.Unlock()
+		return time.Until(ts.app.clients.byMAC[mac1].plan.until).Round(time.Hour)
+	}
+	set := func(hours, status int, want string) {
+		t.Helper()
+		ts.want(t, c, "PUT", "/api/settings", fmt.Sprintf(`{"update_time":"04:00","menu_timeout":5,"zero_touch_hours":%d}`, hours), status, want)
+	}
+	plan := func(want time.Duration) {
+		t.Helper()
+		ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
+		if got := left(); got != want*time.Hour {
+			t.Errorf("it waits for %v", got)
+		}
+	}
+	plan(24)
+	for _, hours := range []int{-1, 0, 721} {
+		set(hours, 400, "1 to 720 hours")
+	}
+	set(720, 204, "")
+	if got := left(); got != 24*time.Hour {
+		t.Errorf("the one that waits has %v now", got)
+	}
+	plan(720)
+	set(1, 204, "")
+	plan(1)
+}
+
+// The list says of which kind a system is, the plan of the machine only its name.
+func TestPlanKinds(t *testing.T) {
+	ts, c := newPlanApp(t)
+	ts.want(t, c, "GET", planPath, "", 200, `"label":"Debian 13 (Quick install)"`)
+	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"plan":{"system":"Debian 13",`)
 }

@@ -27,6 +27,7 @@
 
 	const system = $derived(offer?.systems.find((s) => `${s.next} ${s.image}` === form?.system));
 	const windows = $derived(system?.windows);
+	const hours = $derived(data.settings?.zero_touch_hours);
 	const own = $derived(!!system?.disk); // an answer file: it has all the answers
 	const scripts = $derived((!windows && offer?.defaults.scripts) || []);
 	const keymaps = $derived(keymapItems(system?.keymaps));
@@ -75,8 +76,7 @@
 			if (!name || names.has(name)) for (let n = i + 1; !name || names.has(name) || taken.has(name); n++) name = `pc-${n}`;
 			names.add(name);
 			const { disks = [], at = null } = offer.machines[c.mac] ?? {};
-			const good = disks.filter((d) => !d.bad);
-			return { ...c, hostname: name, disks, at, disk: disks.length === 1 && good.length === 1 ? good[0].key : '' };
+			return { ...c, hostname: name, disks, at, disk: only(disks) };
 		});
 	}
 
@@ -86,7 +86,7 @@
 		data.clients;
 		if (waits)
 			api.get('/install/plans').then(({ machines }) => {
-				for (const r of rows) if (!r.disks.length && machines[r.mac]?.disks.length) Object.assign(r, machines[r.mac]);
+				for (const r of rows) if (!r.disks.length && machines[r.mac]?.disks.length) Object.assign(r, machines[r.mac], { disk: only(machines[r.mac].disks) });
 			}, () => {});
 	});
 
@@ -105,6 +105,8 @@
 		}
 	}
 
+	const wraps = '*:[span]:last:shrink *:[span]:last:whitespace-normal'; // a long name in an open list, on a phone
+	const only = (disks) => (disks.length === 1 && !disks[0].bad ? disks[0].key : ''); // nothing to pick with a single disk
 	const diskOf = (r) => r.disks.find((d) => d.key === r.disk);
 	const holds = (d) => (d.has ? (d.has.length ? `Holds ${d.has.join(', ')}` : 'Empty') : 'Nobody has looked what is on it');
 	const titles = $derived(form ? rows.map((r) => r.title) : machines.map(clientName)); // without those that were left out
@@ -192,7 +194,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{review ? `Erase ${rows.length === 1 ? 'this disk' : `these ${rows.length} disks`}?` : `Install ${titles.length === 1 ? titles[0] : `${titles.length} machines`}`}</Dialog.Title>
 			<Dialog.Description>
-				{review ? `${system.label} installs itself at the next boot within 24 hours. Nobody is asked again.` : 'Nobody has to answer at the machine.'}
+				{review ? `${system.label} installs itself at the next boot within ${hours === 1 ? 'an hour' : `${hours} hours`}. Nobody is asked again.` : 'Nobody has to answer at the machine.'}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if form && !offer.systems.length}
@@ -232,9 +234,9 @@
 						<Field.Label for="zt-system">System</Field.Label>
 						<Select.Root type="single" bind:value={form.system} onValueChange={() => (errors = {})}>
 							<Select.Trigger id="zt-system" class="phone:h-11! w-full">{system?.label ?? 'Pick one'}</Select.Trigger>
-							<Select.Content>
+							<Select.Content class="max-w-(--bits-select-anchor-width)">
 								{#each offer.systems as s (`${s.next} ${s.image}`)}
-									<Select.Item value={`${s.next} ${s.image}`} label={s.label} disabled={!!s.bad}>{s.label}{s.bad ? `: ${s.bad}` : ''}</Select.Item>
+									<Select.Item value={`${s.next} ${s.image}`} label={s.label} disabled={!!s.bad} class={wraps}>{s.label}{s.bad ? `: ${s.bad}` : ''}</Select.Item>
 								{/each}
 							</Select.Content>
 						</Select.Root>
@@ -304,11 +306,11 @@
 										<Field.Label for="zt-disk-{r.mac}" class="text-xs">Disk to erase</Field.Label>
 										<Select.Root type="single" bind:value={r.disk} onValueChange={() => delete errors[`disk ${r.mac}`]}>
 											<Select.Trigger id="zt-disk-{r.mac}" class="phone:h-11! w-full min-w-0" aria-invalid={!!errors[`disk ${r.mac}`]}>
-												<span class="truncate">{diskOf(r)?.text ?? `Pick one of ${r.disks.length} disks`}</span>
+												<span class="truncate">{diskOf(r)?.text ?? (r.disks.length === 1 ? 'Pick a disk' : `Pick one of ${r.disks.length} disks`)}</span>
 											</Select.Trigger>
-											<Select.Content>
+											<Select.Content class="max-w-(--bits-select-anchor-width)">
 												{#each r.disks as d, i (i)}
-													<Select.Item value={d.key} label={d.text} disabled={!!d.bad}>
+													<Select.Item value={d.key} label={d.text} disabled={!!d.bad} class={wraps}>
 														<span class="grid min-w-0"><span>{d.text}</span><span class="text-muted-foreground text-xs">{d.bad || holds(d)}</span></span>
 													</Select.Item>
 												{/each}
@@ -319,7 +321,7 @@
 								{:else}
 									<p class={errors[`disk ${r.mac}`] ? 'text-destructive' : 'text-muted-foreground'}>
 										Its disks are not known yet.
-										{#if scan}<Button variant="link" size="sm" class="phone:h-11 h-auto px-0 underline" onclick={() => look(r)}>Start the Hardware scan</Button>
+										{#if scan}<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => look(r)}>Start the Hardware scan</Button>
 										{:else}Add <a href="/images/hardware" class="underline underline-offset-4">Hardware scan</a> and start it there once.{/if}
 									</p>
 								{/if}

@@ -779,7 +779,7 @@ else need=$(qemu-img info --output=json /image/file | sed -n 's/.*"virtual-size"
 	done
 	case $may in
 	yes) ;;
-	no) fail "It was taken back in the web UI. Nothing was erased." ;;
+	no) fail "It was cancelled in the web UI. Nothing was erased." ;;
 	*) fail "PXEChamp does not answer. Nothing was erased." ;;
 	esac
 }

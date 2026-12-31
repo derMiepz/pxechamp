@@ -865,8 +865,8 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 				system.Scripts, system.Token = append(system.Scripts, plainText(name, 64)), sha(token)
 			}
 		}
-		if i.plan != nil && (state == "done" || state == "failed") { // nobody may look before tomorrow
-			i.until = time.Now().Add(planLives)
+		if i.plan != nil && (state == "done" || state == "failed") {
+			i.until = time.Now().Add(passwordLives)
 		}
 		if state == "done" && i.offer.Windows == nil && i.offer.system(i.image).ID != "" {
 			if err := setSetting(app.db, "installed_last", i.image); err != nil {

@@ -27,9 +27,18 @@ import (
 // zeroTouch is the setting for all of it, off until somebody turns it on.
 func zeroTouch(db *sql.DB) bool { return settingOr(db, "zero_touch", "false") == "true" }
 
+// planHours is the setting Plans end after: so long a machine may start and install itself.
+func planHours(db *sql.DB) int {
+	h, err := strconv.Atoi(settingOr(db, "zero_touch_hours", "24"))
+	if err != nil {
+		return 24
+	}
+	return h
+}
+
 const (
-	planLives = 24 * time.Hour
-	planOff   = "Zero touch is off in the settings"
+	passwordLives = 24 * time.Hour // after the end, however long plans wait: nobody may look before tomorrow
+	planOff       = "Zero touch is off in the settings"
 )
 
 // the drivers of some disks need a moment: so long an installer has the same disks before it goes by itself
@@ -312,7 +321,7 @@ func partSize(s string) (bytes, off float64) {
 func (p *plan) refuses(c *client) string {
 	switch {
 	case time.Now().After(p.until):
-		return "it did not start within 24 hours"
+		return "it did not start in time"
 	case p.boot != 0:
 		return "the machine restarted before the installation began"
 	case p.mac != c.MAC:
@@ -414,7 +423,7 @@ func (i *installRun) stops() bool {
 // takeBackPlan ends the plan of c, also in the installer that has just come up there. False: it erases the disk already.
 // The caller holds the mu of the clients.
 func (app *webApp) takeBackPlan(c *client) bool {
-	if c.taken != nil && !c.taken.stop("somebody took it back") && app.installs.erases(c.MAC) {
+	if c.taken != nil && !c.taken.stop("somebody cancelled it") && app.installs.erases(c.MAC) {
 		return false
 	}
 	c.plan, c.taken, c.stopped = nil, nil, ""
@@ -537,13 +546,14 @@ func (o installOffer) disk(name string) installDisk {
 type planSystem struct {
 	Next    string      `json:"next"`  // what the machine boots for it
 	Image   string      `json:"image"` // for the installer
-	Label   string      `json:"label"`
+	Label   string      `json:"label"` // with its kind
 	Arch    []string    `json:"arch"`
 	Windows *winInstall `json:"windows,omitempty"`
 	Disk    string      `json:"disk,omitempty"` // that an own answer file names
 	Bad     string      `json:"bad,omitempty"`  // why it can not be picked
 	Keymaps []string    `json:"keymaps"`
 
+	name  string // where the kind is clear
 	offer installOffer
 }
 
@@ -558,7 +568,7 @@ func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error)
 	}
 	for _, s := range linux.Systems {
 		if t, _ := app.target("quick-install", ""); t.problem == "" {
-			list = append(list, planSystem{Next: "quick-install", Image: s.ID, Label: s.Label, Keymaps: linux.Keymaps, offer: linux})
+			list = append(list, planSystem{Next: "quick-install", Image: s.ID, Label: s.Label + " (Quick install)", name: s.Label, Keymaps: linux.Keymaps, offer: linux})
 		}
 	}
 	for _, e := range app.upd.list() {
@@ -580,11 +590,12 @@ func (app *webApp) planSystems(d installDefaults) (list []planSystem, err error)
 			if !strings.Contains(label, e.Name) {
 				label = e.Name + ": " + label
 			}
-			list = append(list, planSystem{Next: next, Image: s.ID, Label: label, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
+			list = append(list, planSystem{Next: next, Image: s.ID, Label: label + " (Unattended)", name: label, Arch: e.Arch, Windows: o.Windows, Keymaps: o.Keymaps, offer: o})
 		}
 		for _, f := range d.AnswerFiles {
 			disk, bad := f.onlyDisk()
-			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, Label: e.Name + ", answer file " + f.Name, Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
+			label := e.Name + " (Unattended, " + f.Name + ")"
+			list = append(list, planSystem{Next: next, Image: ownFile + f.ID, Label: label, name: label, Arch: e.Arch, Windows: o.Windows, Disk: disk, Bad: bad, Keymaps: o.Keymaps, offer: o})
 		}
 	}
 	return list, nil
@@ -762,6 +773,7 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusConflict, planOff)
 		return
 	}
+	hours := planHours(app.db)
 	for _, m := range in.Machines {
 		no := func(field, text string) { errs.add(field+" "+m.MAC, errors.New(text)) }
 		c := cs.find(parseMAC(m.MAC))
@@ -779,7 +791,7 @@ func (app *webApp) handlePlan(w http.ResponseWriter, r *http.Request) {
 		if app.installs.busy(c.MAC, c.menuAt) || time.Since(c.installer) < 10*time.Minute {
 			no("machine", "an installation runs there")
 		}
-		p := &plan{system: system.Label, answers: in.installAnswers, defaults: system.offer.Defaults, until: time.Now().Add(planLives),
+		p := &plan{system: system.name, answers: in.installAnswers, defaults: system.offer.Defaults, until: time.Now().Add(time.Duration(hours) * time.Hour),
 			mac: c.MAC, machine: machineID{c.Model, c.Serial, c.ID}}
 		plans[c.MAC] = p
 		disks := c.pickable()
