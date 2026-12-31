@@ -76,15 +76,17 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string, key3 boo
 	}
 	api(t, "POST", "/install/plans", `{"confirm":true,"next":"`+id+`/unattended","image":`+system[1]+`,"user":"`+user+`","timezone":"Europe/Vienna","keymap":"de","machines":[{"mac":"`+mac+`","hostname":"winzero","disk":`+key[1]+`}]}`)
 	if key3 {
+		// what is on the empty disk. Windows gives a disk without a signature one as soon as it starts: 4 bytes at 440
 		disk := func() string {
-			out, err := exec.Command("sudo", "du", "-k", n.path("pc11.img")).CombinedOutput() // what was ever written to it
+			out, err := exec.Command("sudo", "sh", "-c", `du -k "$1" | cut -f 1; cmp -l "$1" /dev/zero 2>/dev/null | head -n 20 | awk '$1 < 441 || $1 > 444'`, "sh", n.path("pc11.img")).CombinedOutput()
 			if err != nil {
 				t.Fatalf("%v %s", err, out)
 			}
-			return string(out)
+			return strings.TrimSpace(string(out))
 		}
-		empty := disk()
-		t.Logf("before: %s", empty)
+		if s := disk(); s != "0" {
+			t.Fatalf("the disk is not empty: %s", s)
+		}
 		n.monitor(t, vm, "system_reset")
 		n.installState(t, vm, mac, "auto", 15*time.Minute)
 		n.keyAtThree(t, vm, mac)
@@ -100,10 +102,8 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string, key3 boo
 		if sum() != before {
 			t.Error("the disk with data has changed")
 		}
-		if now := disk(); now != empty {
-			t.Errorf("something was written to the disk: %q, before %q", now, empty)
-			out, _ := exec.Command("sudo", "sh", "-c", `filefrag -v "$1"; cmp -l "$1" /dev/zero 2>/dev/null | head -c 20000 | head -n 400`, "sh", n.path("pc11.img")).CombinedOutput()
-			t.Logf("%s", out)
+		if s := disk(); s != "0" && s != "4" {
+			t.Errorf("something was written to the disk: %s", s)
 		}
 		return
 	}
