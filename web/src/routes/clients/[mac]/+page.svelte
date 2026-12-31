@@ -231,7 +231,8 @@
 			{#if c.plan}
 				<Card.Description>
 					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
-					<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
+					<!-- as the words around it, a Button makes the line higher on a phone. after: for a finger -->
+					<button type="button" class="text-link focus-visible:ring-ring/50 relative rounded-sm underline underline-offset-2 outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-3" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</button>
 				</Card.Description>
 			{:else if c.install?.stops}
 				<Card.Description class="grid justify-items-start gap-2">
