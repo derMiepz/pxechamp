@@ -206,7 +206,7 @@ func (info *isoInfo) starts() bool {
 const (
 	noNetwork = "Can't start over the network: "
 	noLinux   = noNetwork + "there is no Linux in its boot menu."
-	noARM     = "ARM is currently not supported. Take the x86-64 (amd64) ISO."
+	noARM     = "ARM is currently not supported."
 	gb        = 1 << 30
 )
 
