@@ -221,12 +221,12 @@
 			{#if c.plan}
 				<Card.Description>
 					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
-					<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => run(() => setNextBoot(c.mac, null), `${name} installs nothing`)}>Take back</Button>
+					<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
 				</Card.Description>
 			{:else if c.install?.stops}
 				<Card.Description class="grid justify-items-start gap-2">
 					Installs itself. This erases the disk in a moment.
-					<Button variant="destructive" class="max-sm:h-12 max-sm:w-full" onclick={() => run(() => setNextBoot(c.mac, null), 'Stopped. Nothing was erased.')}>Stop</Button>
+					<Button variant="destructive" class="max-sm:h-12 max-sm:w-full" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
 				</Card.Description>
 			{:else if c.stopped}
 				<Card.Description class="text-destructive break-words">Did not install itself: {c.stopped}.</Card.Description>

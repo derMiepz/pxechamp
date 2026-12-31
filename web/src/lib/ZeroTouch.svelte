@@ -27,6 +27,7 @@
 
 	const system = $derived(offer?.systems.find((s) => `${s.next} ${s.image}` === form?.system));
 	const windows = $derived(system?.windows);
+	const hours = $derived(data.settings?.zero_touch_hours);
 	const own = $derived(!!system?.disk); // an answer file: it has all the answers
 	const scripts = $derived((!windows && offer?.defaults.scripts) || []);
 	const keymaps = $derived(keymapItems(system?.keymaps));
@@ -195,7 +196,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{review ? `Erase ${rows.length === 1 ? 'this disk' : `these ${rows.length} disks`}?` : `Install ${titles.length === 1 ? titles[0] : `${titles.length} machines`}`}</Dialog.Title>
 			<Dialog.Description>
-				{review ? `${system.label} installs itself at the next boot within 24 hours. Nobody is asked again.` : 'Nobody has to answer at the machine.'}
+				{review ? `${system.label} installs itself at the next boot within ${hours === 1 ? 'an hour' : `${hours} hours`}. Nobody is asked again.` : 'Nobody has to answer at the machine.'}
 			</Dialog.Description>
 		</Dialog.Header>
 		{#if form && !offer.systems.length}
