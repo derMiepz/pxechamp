@@ -45,6 +45,29 @@ func TestDemoRoutes(t *testing.T) {
 	}
 }
 
+// GitHub Pages has no fallback, so each page of the demo is a file. Its build makes one for each fixed route, for one
+// with a part in [] web/demo/plugin.js has to know the addresses.
+func TestDemoPages(t *testing.T) {
+	plugin, err := os.ReadFile("web/demo/plugin.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	filepath.WalkDir("web/src/routes", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || !strings.HasPrefix(d.Name(), "+page.") || !strings.Contains(name, "[") {
+			return err
+		}
+		n++
+		if route := strings.TrimPrefix(filepath.Dir(name), "web/src/routes"); !bytes.Contains(plugin, []byte("'"+route+"':")) {
+			t.Errorf("web/demo/plugin.js has no addresses for %s", route)
+		}
+		return nil
+	})
+	if n == 0 {
+		t.Fatal("no routes")
+	}
+}
+
 // Nothing of the demo gets into the web UI of the binary.
 func TestDemoStaysOut(t *testing.T) {
 	fs.WalkDir(webFS, ".", func(name string, d fs.DirEntry, err error) error {
@@ -73,7 +96,7 @@ func TestDemoRecordings(t *testing.T) {
 }
 
 // TestDemoState writes what a new installation answers to GET /api/state and /api/v1/images, with the versions of the
-// recorded upstreams, into DEMO_STATE for scripts/demo.sh.
+// recorded upstreams and the names of the languages, into DEMO_STATE for scripts/demo.sh.
 func TestDemoState(t *testing.T) {
 	file := os.Getenv("DEMO_STATE")
 	if file == "" {
@@ -100,7 +123,7 @@ func TestDemoState(t *testing.T) {
 			}
 		}
 	}
-	state["versions"], state["signed"] = versions, signed
+	state["versions"], state["signed"], state["language_names"] = versions, signed, languageNames
 	out, _ := json.Marshal(state)
 	if err := os.WriteFile(file, out, 0o644); err != nil {
 		t.Fatal(err)

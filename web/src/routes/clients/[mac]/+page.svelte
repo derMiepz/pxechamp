@@ -3,7 +3,7 @@
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { data, load, reloadClients, run } from '#lib/store.svelte.js';
+	import { data, load, reloadClients, run, setNextBoot } from '#lib/store.svelte.js';
 	import { api } from '#lib/api.js';
 	import { NETWORK_FIRST, ago, archs, atScreen, clientName, dateTime, formatTime, installStates, networkLate, scriptsText } from '#lib/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -30,6 +30,16 @@
 	const mac = $derived(page.params.mac?.toLowerCase()); // it may have booted from another network card since
 	const c = $derived(data.clients.find((x) => x.mac === mac) ?? data.clients.find((x) => x.macs.includes(mac)));
 	const name = $derived(c && clientName(c));
+
+	// the seconds until it erases its disk. The server tells them with each event, they go on here
+	let left = $state(0);
+	$effect(() => {
+		const n = (left = c?.install?.left ?? 0);
+		if (!n) return;
+		const end = Date.now() + n * 1000;
+		const tick = setInterval(() => (left = Math.max(0, Math.ceil((end - Date.now()) / 1000))), 200);
+		return () => clearInterval(tick);
+	});
 
 	// "2 min ago" moves on
 	$effect(() => {
@@ -218,6 +228,19 @@
 			<Card.Action>
 				<Button variant="ghost" size="icon-sm" class="phone:size-11" aria-label="Delete {name}" title="Delete" onclick={() => (removing = true)}><TrashIcon /></Button>
 			</Card.Action>
+			{#if c.plan}
+				<Card.Description>
+					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
+					<Button variant="link" class="phone:h-11 h-auto border-0 px-0 underline" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
+				</Card.Description>
+			{:else if c.install?.stops}
+				<Card.Description class="grid justify-items-start gap-2">
+					<p>Installs {c.install.system}. Erases {c.install.erases} {#if left}in <span class="text-destructive font-medium whitespace-nowrap tabular-nums">{left} s</span>.{:else if c.install.state === 'auto'}now.{:else}when the image is loaded.{/if}</p>
+					<Button variant="destructive" class="max-sm:h-12 max-sm:w-full" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
+				</Card.Description>
+			{:else if c.stopped}
+				<Card.Description class="text-destructive break-words">Did not install itself: {c.stopped}.</Card.Description>
+			{/if}
 			<!-- the card Last boot stays where it is and has the reason -->
 			{#if failed}<Card.Description><a href="#last-boot" class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">{outcome[0]}: {c.last.label}</a></Card.Description>{/if}
 			{#if scriptsFailed}<Card.Description><a href={scriptsHere ? '#log' : '#history'} onclick={showScripts} class="text-destructive phone:py-2 inline-block break-words underline underline-offset-4">Post-install scripts: {scriptsText(details.installed.scripts)}</a></Card.Description>{/if}

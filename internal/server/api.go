@@ -234,6 +234,8 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("POST /api/v1/machines/{mac}/now", a.protect(app.handleBootNow))
 	api.HandleFunc("POST /api/v1/machines/{mac}/restart", a.protect(app.handleRestart))
 	api.HandleFunc("POST /api/v1/machines/{mac}/wake", a.protect(app.handleWake))
+	api.HandleFunc("GET /api/install/plans", a.protect(app.handlePlanOffer))
+	api.HandleFunc("POST /api/install/plans", a.protect(app.handlePlan))
 	api.HandleFunc("GET /api/install/{mac}", a.protect(app.handleInstallStatus))
 	api.HandleFunc("PUT /api/install/{mac}", a.protect(app.handleInstallAnswers))
 	api.HandleFunc("GET /api/install/defaults", a.protect(app.handleInstallDefaults))
@@ -299,7 +301,8 @@ type entryJSON struct {
 	Note         string         `json:"note,omitempty"`          // to know before turning it on
 	Login        string         `json:"login,omitempty"`
 	Languages    []string       `json:"languages,omitempty"` // to pick one of
-	Language     string         `json:"language,omitempty"`  // the picked one
+	Language     string         `json:"language,omitempty"`  // the picked one, or the first
+	Added        []languageJSON `json:"added,omitempty"`     // the languages that are on
 	Problem      string         `json:"problem,omitempty"`   // on and downloaded, but not in the menu
 	Warning      string         `json:"warning,omitempty"`   // in the menu, but not right for every machine
 	SecureBoot   bool           `json:"secure_boot"`         // starts with Secure Boot on
@@ -330,7 +333,11 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := []entryJSON{}
-	for _, e := range menuOrder(app.upd.list()) {
+	all := app.upd.list()
+	for _, e := range menuOrder(all) {
+		if e.ID != e.base() { // it is below its image
+			continue
+		}
 		// the state of the files it boots; nothing while it is off, even when another one keeps them
 		var st entryState
 		if states[e.ID].Enabled {
@@ -354,12 +361,18 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 		j := entryJSON{ID: e.ID, Name: e.Name, Category: e.Category, Tags: e.Tags, Always: e.Always, Arch: e.Arch, Files: e.files(), Downloads: e.downloads(), Kernel: e.takesArgs(),
 			DownloadSize: e.Size, Note: e.Note, Login: e.Login, SecureBoot: e.signed(app.about.Data), Screen: cmp.Or(e.Screen, "no"), entryState: st, InstalledAt: unixTime(st.InstalledAt), CheckedAt: unixTime(st.CheckedAt)}
 		j.Languages, j.Language = e.Languages, states[e.ID].language(e)
+		if e.Languages != nil {
+			app.addLanguages(&j, spoken(all, states, e), states)
+			st = j.entryState
+		}
 		if !st.Enabled && e.system == nil && installed(app.about.Data, e.files()) != "" { // another image has loaded them
 			j.DownloadSize = 0
 		}
 		winThere := e.Windows && st.Enabled && (st.Version != "" || e.iso != nil)
-		if err := app.windowsProblem(e); err != nil && winThere {
-			j.Problem = err.Error()
+		for _, o := range append([]*Entry{e}, spoken(all, states, e)...) {
+			if err := app.windowsProblem(o); err != nil && winThere {
+				j.Problem = err.Error()
+			}
 		}
 		if e.plugin {
 			j.Own, j.Warning = "plugin", e.warning
@@ -384,32 +397,42 @@ func (app *webApp) handleImages(w http.ResponseWriter, r *http.Request) {
 				j.Systems = append(j.Systems, s)
 			}
 		}
-		choices, def := e.choices(app.about.Data)
+		langs := []*Entry{e}
+		if on := startable(all, states, e, app.about.Data); len(on) > 0 {
+			langs = on
+		}
+		choices, def := allChoices(langs, states, app.about.Data)
 		for _, c := range choices {
-			if i := (menuItem{e.ID + "/" + c.id, c.name}); def < 0 {
+			if i := (menuItem{c.id, c.name}); def < 0 {
 				j.Advanced = append(j.Advanced, i)
 			} else if len(choices) > 1 {
 				j.Variants = append(j.Variants, i)
 			}
 		}
-		run, prog := app.upd.status(e.files())
-		switch {
-		case !st.Enabled:
-			j.Status = "off"
-		case run != "":
-			j.Status, j.Progress = run, prog
-		case !e.wanted(states[e.ID]):
-			j.Status = "pick"
-		case st.Error != "":
-			j.Status = "failed"
-		case st.Version == "" && j.Downloads:
-			j.Status = "pending"
-		default:
-			j.Status = "ok"
+		if j.Status == "" { // not that of a language
+			j.Status, j.Progress = app.imageStatus(e, st, states[e.ID])
 		}
 		entries = append(entries, j)
 	}
 	writeJSON(w, map[string]any{"images": entries, "isos": app.isos.list(), "plugins": app.plugins.faults()})
+}
+
+// imageStatus returns the status of e and the progress of its update. st: with the state of the files it boots.
+func (app *webApp) imageStatus(e *Entry, st, own entryState) (string, *progressEvent) {
+	run, prog := app.upd.status(e.files())
+	switch {
+	case !st.Enabled:
+		return "off", nil
+	case run != "":
+		return run, prog
+	case !e.wanted(own):
+		return "pick", nil
+	case st.Error != "":
+		return "failed", nil
+	case st.Version == "" && e.downloads():
+		return "pending", nil
+	}
+	return "ok", nil
 }
 
 // handleState answers what else the web UI shows, for it alone: the settings and the server.
@@ -519,9 +542,14 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 		Add     string   `json:"add"`    // or one more, or one less: two clicks at once lose none
 		Remove  string   `json:"remove"`
 
-		Language string `json:"language"` // of a Windows
+		Language       string `json:"language"`        // of a Windows: one more, or the first while it is off
+		RemoveLanguage string `json:"remove_language"` // but not the last one
 	}
 	if e == nil || !readJSON(w, r, &req) {
+		return
+	}
+	if e.ID != e.base() {
+		problem(w, http.StatusNotFound, "no image "+e.ID)
 		return
 	}
 	if req.Language != "" {
@@ -529,11 +557,16 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 			problem(w, http.StatusBadRequest, e.Name+" is not there in the language "+req.Language)
 			return
 		}
-		states, err := loadStates(app.db)
-		if err == nil && states[e.ID].language(e) != req.Language {
-			err = app.upd.speak(e, req.Language)
+		if err := app.upd.speak(e, req.Language); err != nil {
+			internal(w, err)
+			return
 		}
-		if err != nil {
+	}
+	if req.RemoveLanguage != "" {
+		if err := app.upd.forget(e, req.RemoveLanguage); errors.As(err, &refused{}) {
+			problem(w, http.StatusConflict, err.Error())
+			return
+		} else if err != nil {
 			internal(w, err)
 			return
 		}
@@ -583,7 +616,7 @@ func (app *webApp) handleEntry(w http.ResponseWriter, r *http.Request) {
 			problem(w, http.StatusBadRequest, e.Name+" is in the menu as long as its ISO is there")
 			return
 		}
-		if err := app.upd.setEnabled(e.ID, *req.Enabled); err != nil {
+		if err := app.upd.turn(e, *req.Enabled); err != nil {
 			internal(w, err)
 			return
 		}
@@ -597,17 +630,23 @@ func (app *webApp) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	states, err := loadStates(app.db)
+	on := []*Entry{e}
+	if e.Languages != nil && e.ID == e.base() {
+		on = spoken(app.upd.list(), states, e)
+	}
 	switch {
 	case err != nil:
 		internal(w, err)
 	case !e.downloads():
 		problem(w, http.StatusBadRequest, e.Name+" has nothing to download")
-	case !states[e.ID].Enabled:
+	case len(on) == 0 || !states[on[0].ID].Enabled:
 		problem(w, http.StatusConflict, e.Name+" is off: turn it on first")
-	case !e.wanted(states[e.ID]):
+	case !on[0].wanted(states[on[0].ID]):
 		problem(w, http.StatusConflict, e.Name+" has no system picked: pick one first")
 	default:
-		app.upd.enqueue(e.ID)
+		for _, o := range on {
+			app.upd.enqueue(o.ID)
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -626,6 +665,8 @@ type settings struct {
 	Machines    bool   `json:"automatic_scan"`    // also while nobody has Add machine open (find.go)
 	ScanEvery   int    `json:"scan_every"`        // seconds
 	NoTPM       bool   `json:"windows_no_tpm"`    // Windows 11 leaves out checks of the PC (windowsFS)
+	ZeroTouch   bool   `json:"zero_touch"`        // machines may be installed with nobody there (zerotouch.go)
+	PlanHours   int    `json:"zero_touch_hours"`  // so long they may start for it
 }
 
 func settingOr(db *sql.DB, key, def string) string {
@@ -640,7 +681,7 @@ func loadSettings(db *sql.DB) (settings, error) {
 	p, err2 := strconv.Atoi(settingOr(db, "windows_port", "445"))
 	k, err3 := strconv.Atoi(settingOr(db, "keep_logs", "30"))
 	machines, every := automaticScan(db)
-	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), noTPM(db)}, errors.Join(err, err2, err3)
+	return settings{settingOr(db, "update_time", "04:00"), t, settingOr(db, "interface", ""), p, secureBoot(db), linuxScreen(db), settingOr(db, "web_address", ""), lookForReleases(db), k, machines, int(every.Seconds()), noTPM(db), zeroTouch(db), planHours(db)}, errors.Join(err, err2, err3)
 }
 
 // secureBoot is the setting Secure Boot, on until somebody turns it off.
@@ -663,7 +704,7 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 		internal(w, err)
 		return
 	}
-	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, NoTPM: old.NoTPM}
+	s := settings{WindowsPort: old.WindowsPort, SecureBoot: old.SecureBoot, LinuxScreen: old.LinuxScreen, WebAddress: old.WebAddress, Releases: old.Releases, KeepLogs: old.KeepLogs, Machines: old.Machines, ScanEvery: old.ScanEvery, NoTPM: old.NoTPM, ZeroTouch: old.ZeroTouch, PlanHours: old.PlanHours}
 	if !readJSON(w, r, &s) {
 		return
 	}
@@ -683,6 +724,9 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	case s.ScanEvery < 30 || s.ScanEvery > 86400:
 		problem(w, http.StatusBadRequest, "PXEChamp looks for machines every 30 to 86400 seconds")
 		return
+	case s.PlanHours < 1 || s.PlanHours > 720:
+		problem(w, http.StatusBadRequest, "plans of zero touch end after 1 to 720 hours")
+		return
 	case s.Interface != old.Interface && app.flagIface != "":
 		problem(w, http.StatusConflict, "the interface is set with --interface, so it can't be changed here")
 		return
@@ -701,11 +745,17 @@ func (app *webApp) handleSettings(w http.ResponseWriter, r *http.Request) {
 	for k, v := range map[string]string{"update_time": s.UpdateTime,
 		"menu_timeout": strconv.Itoa(s.MenuTimeout), "interface": s.Interface, "windows_port": strconv.Itoa(s.WindowsPort), "secure_boot": strconv.FormatBool(s.SecureBoot),
 		"linux_screen": strconv.FormatBool(s.LinuxScreen), "web_address": s.WebAddress, "look_for_releases": strconv.FormatBool(s.Releases), "keep_logs": strconv.Itoa(s.KeepLogs),
-		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "windows_no_tpm": strconv.FormatBool(s.NoTPM)} {
-		if err := setSetting(app.db, k, v); err != nil {
-			internal(w, err)
-			return
+		"automatic_scan": strconv.FormatBool(s.Machines), "scan_every": strconv.Itoa(s.ScanEvery), "windows_no_tpm": strconv.FormatBool(s.NoTPM), "zero_touch": strconv.FormatBool(s.ZeroTouch), "zero_touch_hours": strconv.Itoa(s.PlanHours)} {
+		if err = setSetting(app.db, k, v); err != nil {
+			break
 		}
+	}
+	if !s.ZeroTouch { // also when something could not be saved
+		app.dropPlans()
+	}
+	if err != nil {
+		internal(w, err)
+		return
 	}
 	if s.KeepLogs != old.KeepLogs {
 		app.clients.mu.Lock()

@@ -4,7 +4,7 @@
 	// ?tab=install, ?tab=console, nothing for the screen. All of it can fill the window.
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { atScreen, clientName, noQuick } from '#lib/format.js';
 	import { freeSpace } from '#lib/freespace.svelte.js';
@@ -93,7 +93,7 @@
 	// all of it in sight, for who looks at it, waits for it or came for it
 	async function look(wants) {
 		await tick();
-		if (!wants || large || !card) return;
+		if (!wants || large || !card || c.install?.stops) return; // Cancel is on top of the page
 		const { top, bottom } = card.getBoundingClientRect();
 		if (top < 0 || bottom > innerHeight) card.scrollIntoView({ behavior: 'smooth' });
 	}
@@ -109,6 +109,8 @@
 		if (!room || tab === 'install') return false;
 		return (tab === 'console' ? terminal : screen)?.focus() !== false;
 	}
+	// from Ctrl+K, also when this is the page already
+	afterNavigate(({ to, type }) => type === 'goto' && to.url.searchParams.get('tab') === 'console' && c.awaits?.here && choose('console'));
 	function choose(value) {
 		clearTimeout(timer);
 		tab = value;

@@ -1,9 +1,12 @@
 // What runs on the machines of the demo. Each has show(), what the page gets as the screen (console.go), and key() for
 // what somebody types. Up to changed() nobody sees a change.
 import { Desktop } from './desktop.js';
+import { keymapItems } from '../src/lib/keymaps.js';
+import { WindowsSetup } from './windows.js';
 import { BLUE, GOLD, GREEN, GREY, RED, Shell, Term, WHITE, cellsOf, paint, rowOf } from './shell.js';
 
 const COLS = 160, ROWS = 50;
+export const gb = (n) => `${Math.round(n / 1e9)} GB`;
 const text = (rows, x = 0, y = 0, tty = 1) => ({ cols: COLS, rows: Array.from({ length: ROWS }, (_, i) => rows[i] ?? ''), x, y, linux: { tty, graphics: false } });
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -178,6 +181,10 @@ class Debian extends Linux {
 	}
 }
 
+// a number as install.sh draws the seconds
+const digits = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71111', '75757', '75717'];
+const bigDigits = (n) => [0, 1, 2, 3, 4].map((y) => [...String(n)].map((d) => [4, 2, 1].map((x) => (digits[d][y] & x ? '██' : '  ')).join('')).join('  '));
+
 // Quick install, drawn as install.sh does. m.install is how far it is, for the web UI too
 class Quick extends Linux {
 	at = 0;
@@ -199,11 +206,18 @@ class Quick extends Linux {
 		if (i.state === 'waiting') {
 			const d = o.disks[0];
 			const home = o.systems[0].whole;
-			const facts = home ? { Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}` } : { System: system, Disk: `${d.name}  ${Math.round(d.size / 1e9)} GB  ${d.model}`, Name: i.proposed, User: o.image.split('-')[0], Password: o.password || 'saved in the web UI', 'SSH keys': o.defaults.key_list?.length || 'none', Network: 'DHCP', 'Time zone': 'Europe/Berlin', Keyboard: 'English (US)' };
+			const facts = home ? { Disk: `${d.name}  ${gb(d.size)}  ${d.model}` } : { System: system, Disk: `${d.name}  ${gb(d.size)}  ${d.model}`, Name: i.proposed, User: o.image.split('-')[0], Password: o.password || 'saved in the web UI', 'SSH keys': o.defaults.key_list?.length || 'none', Network: 'DHCP', 'Time zone': 'Europe/Berlin', Keyboard: 'English (US)' };
 			const rows = [...this.box(paint(WHITE, home ? system : 'PXEChamp Quick install'), `${home ? '' : `${system}, `}IP ${this.m.ip}`), ''];
 			for (const [k, v] of Object.entries(facts)) rows.push(`  ${k.padEnd(10)} ${paint(WHITE, v)}`);
 			rows.push('', ...['Install', 'Stop'].map((l, n) => (n === this.at ? paint(GOLD, '> ' + l) : '  ' + l)), '', home ? '  Up and Down, Enter' : '  Up and Down, Enter. Or answer in the web UI.');
 			return text(rows, 0, rows.length - 4 + this.at);
+		}
+		if (i.state === 'auto') {
+			const { system, hostname, disk, answers: a } = i.plan, left = this.m.left();
+			const rows = [...this.box(paint(WHITE, 'PXEChamp Quick install'), `${system}, IP ${this.m.ip}`), ''];
+			for (const [k, v] of Object.entries({ System: system, Disk: `${a.disk}  ${disk}`, Name: hostname, User: a.user, 'Time zone': a.timezone, Keyboard: keymapItems([a.keymap])[0].label })) rows.push(`  ${k.padEnd(10)} ${paint(WHITE, v)}`);
+			rows.push('', ...bigDigits(left).map((l) => '  ' + paint(GOLD, l)), '', paint(GOLD, `  Erases ${a.disk}, ${disk}`), paint(WHITE, `  in ${left} s. Press any key to cancel.`));
+			return text(rows, 0, rows.length);
 		}
 		if (i.state === 'done')
 			return text([...this.box(`${system} is on ${i.answers.disk}, in ${i.took} seconds.`, '', 'Let the machine boot from its disk.', ...(o.systems[0].whole ? ['Some minutes later, open http://homeassistant.local'] : [])), `  It restarts in ${i.left}`], 18, o.systems[0].whole ? 6 : 5);
@@ -214,6 +228,7 @@ class Quick extends Linux {
 	}
 	main(keys) {
 		const i = this.m.install;
+		if (i?.state === 'auto') return this.m.cancel();
 		if (i?.state !== 'waiting') return;
 		if (keys === '\x1b[A') this.at = 0;
 		else if (keys === '\x1b[B') this.at = 1;
@@ -284,14 +299,14 @@ class HardwareInfo extends Linux {
 	}
 	main(keys) {
 		if (/r/i.test(keys)) this.m.restart();
-		else if (/o/i.test(keys)) this.m.see(null);
+		else if (/o/i.test(keys)) this.m.turnOff();
 	}
 }
 
 // an image that was not recorded
 class Missing extends Linux {
 	first() {
-		return text(['', `  ${paint(WHITE, this.m.last.label)} runs here on a real machine.`, '', '  The demo has no recording of it. Pick one of these above, then Reboot:', '', ...['Debian Trixie', 'Linux Mint', 'Quick install', 'Hardware test', 'Arch Linux'].map((n) => `  ${paint(BLUE, '•')} ${n}`)], 0, 11);
+		return text(['', `  ${paint(WHITE, this.m.last.label)} runs here on a real machine.`, '', '  The demo has no recording of it. Pick one of these above, then Reboot:', '', ...['Debian Trixie', 'Linux Mint', 'Quick install', 'Windows Unattended', 'Hardware test', 'Arch Linux'].map((n) => `  ${paint(BLUE, '•')} ${n}`)], 0, 11);
 	}
 	main() {}
 }
@@ -304,6 +319,7 @@ export function startSystem(m, entry, variant, changed, test) {
 		s.start?.(...args);
 		return s;
 	};
+	if (entry.tags?.includes('windows')) return make(WindowsSetup, variant === 'unattended');
 	if (entry.id === 'hwinfo') return make(HardwareInfo);
 	if (entry.files === 'quick-install') return make(Quick);
 	if (entry.id === 'hwtest') return make(Hardware, { '1-min': 1, '5-min': 5, '1-h': 60, '8-h': 480 }[variant] ?? 20, test);

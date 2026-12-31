@@ -88,6 +88,7 @@ func fakeProfile(now time.Time) profile {
 	return profile{
 		Boots:     []bootedImage{{"Quick install", "installed", ago(3)}, {"Debian Trixie 13.8 · Rescue mode", "loaded", ago(9)}, {clonezilla, "broken", ago(30)}},
 		Installed: &installedOS{System: "Debian 13", Hostname: "nas", At: ago(3)},
+		Disks:     &knownDisks{ago(1), []installDisk{{"nvme0n1", 1000204886016, "Samsung SSD 980 1TB nvme", "S649FAKE1", []string{"nvme0n1p1 512M vfat", "nvme0n1p2 931G ext4 root"}, []string{"002538B9115B01AA"}}, {"sda", 4000787030016, "WDC WD40EFRX-68N sata", "WD-FAKE2", nil, nil}}},
 		Hardware: &hardware{ago(1), []hardwareRow{{"CPU", "Intel(R) Xeon(R) E-2224 CPU @ 3.40GHz, 4 cores, 4 threads"}, {"RAM", "32 GB, 2 of 4 slots used"},
 			{"RAM slots", "PROC 1 DIMM 1: 16 GB DDR4 2666 MT/s, HPE 879507-B21"}, {"RAM slots", "PROC 1 DIMM 2: empty"}, {"RAM slots", "PROC 1 DIMM 3: 16 GB DDR4 2666 MT/s, HPE 879507-B21"}, {"RAM slots", "PROC 1 DIMM 4: empty"},
 			{"Disks", "nvme0n1: 1.0 TB Samsung SSD 980 1TB"}, {"Disks", "sda: 4.0 TB WDC WD40EFRX-68N32N0, hard disk"}, {"Graphics", "Matrox Electronics Systems Ltd. MGA G200eH3"},

@@ -21,6 +21,7 @@
 	import { data } from '#lib/store.svelte.js';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { guessKeymap, keymapItems } from '#lib/keymaps.js';
+	import { browserZone } from '#lib/zones.js';
 
 	// step: where it is, for the card around it (MachineCard.svelte)
 	// name: what the tab says
@@ -28,26 +29,13 @@
 	let { c, details, onscripts, step = $bindable(''), name = $bindable('') } = $props();
 	const mac = $derived(c.mac);
 
-	// browsers may know a zone by its old name (Asia/Calcutta), the list has the new one
-	const canonical = (timeZone) => {
-		try {
-			return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
-		} catch {
-			return '';
-		}
-	};
-	function browserZone(zones) {
-		const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		return zones.includes(here) ? here : (zones.find((z) => canonical(z) === here) ?? '');
-	}
-
 	let status = $state(null); // GET /install/MAC, or { state: 'starting' }
 	let offer = $state(null);
 	let form = $state(null);
 	let proposed = ''; // the random password, '' = there is a saved one
 	let seen = ''; // the disks and the one that somebody picked by hand, both as they were (JSON)
 	let picked = '';
-	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them after 5 minutes
+	let secret = $state(null); // { user, password } at the end, kept here: the server forgets them after 5 minutes, after zero touch the next day
 	let visible = $state(false); // the random password, on a stream nobody shall see it
 	let review = $state(false); // the last question, below the overview
 	let last = $state(); // its element
@@ -172,7 +160,7 @@
 
 	let card = $state();
 	const shown = $derived(status?.state ?? '');
-	const steps = { waiting: 'overview', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
+	const steps = { waiting: 'overview', auto: 'run', answered: 'run', started: 'run', loading: 'run', writing: 'run', finishing: 'run' };
 	$effect(() => {
 		step = shown === 'starting' && late ? 'late' : shown === 'none' ? (secret ? 'end' : 'lost') : (steps[shown] ?? shown);
 	});
@@ -440,15 +428,15 @@
 	{/if}
 {:else if status.state !== 'waiting' && installStates[status.state]}
 	<Card.Header>
-		<Card.Title class="text-xl">Installing {status.hostname}</Card.Title>
-		<Card.Description>{installStates[status.state]}{status.percent ? ` · ${status.percent} %` : ''}</Card.Description>
+		<Card.Title class="text-xl">{status.state === 'auto' ? installStates.auto : `Installing ${status.hostname}`}</Card.Title>
+		<Card.Description>{status.state === 'auto' ? 'This erases the disk.' : installStates[status.state]}{status.percent ? ` · ${status.percent} %` : ''}</Card.Description>
 	</Card.Header>
 	<Card.Content><Progress value={status.percent} aria-label={installStates[status.state]} /></Card.Content>
 {:else if status.state === 'done'}
 	<Card.Header>
 		<Card.Title class="text-xl">{status.hostname} is installed</Card.Title>
 		{#if secret}
-			<Card.Description>Note down the password: after 5 minutes it is gone when you leave this page.</Card.Description>
+			<Card.Description>Note down the password: after {status?.planned ? 'a day' : '5 minutes'} it is gone when you leave this page.</Card.Description>
 		{:else if status.page}
 			<Card.Description>In a few minutes, go on at <a href={status.page} target="_blank" rel="noreferrer" class="text-foreground underline">{status.page.replace('http://', '')}</a></Card.Description>
 		{:else if !status.user}

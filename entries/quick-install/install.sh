@@ -81,7 +81,7 @@ done
 now=$IPV4ADDR/$prefix gateway=${IPV4GATEWAY#0.0.0.0} dns=${IPV4DNS0#0.0.0.0} address=
 mac=$(cat "/sys/class/net/$DEVICE/address") # the card that the machine booted from
 
-# disks: a line each, name|bytes|model|serial number
+# disks: a line each, name|bytes|model|serial number|what Windows tells in its place for many NVMe disks
 bytes() { echo $(($(cat "/sys/block/$1/size") * 512)); }
 gb() { awk "BEGIN {printf \"%.0f GB\", $1 / 1e9}"; }
 clean() { tr '\n|' '  ' | tr -cd '\040-\176' | tr -s ' ' | sed 's/^ //; s/ $//'; }
@@ -94,8 +94,9 @@ disks() {
 			lsblk -dno SERIAL "/dev/$d"
 			cat "/sys/block/$d/serial" 2>/dev/null # VirtIO
 			tail -c +5 "/sys/block/$d/device/vpd_pg80" 2>/dev/null # of SATA and SAS, lsblk has that of NVMe
-		} | clean)
-		echo "$d|$(bytes "$d")|$(lsblk -dno MODEL,TRAN "/dev/$d" | clean)|$serial"
+		} | tr -cd '\n\040-\176' | awk 'NF {print; exit}' | clean) # with udev lsblk has it, too
+		ids=$(cat "/sys/block/$d/nguid" "/sys/block/$d/eui" 2>/dev/null | tr -cd '0-9a-fA-F\n' | grep '[1-9a-fA-F]' | clean)
+		echo "$d|$(bytes "$d")|$(lsblk -dno MODEL,TRAN "/dev/$d" | clean)|$serial|$ids"
 	done
 }
 # has DISK: what is on it, a line for each partition or file system. Nothing at all only when it is
@@ -242,7 +243,63 @@ row() { # ID LABEL VALUE
 	[ -z "$3" ] || printf '\033[%d;14H%s%.*s\033[0m' "$n" "$c$v" $((left - 13)) "$3"
 }
 show_password() { case $secret in random) echo "$password" ;; saved) echo "saved in the web UI" ;; *) echo "as typed" ;; esac; }
+# paint_plan: what goes on by itself, for somebody who stands here
+paint_plan() {
+	n=5
+	IFS='|' read -r p_disk p_image p_name p_user p_zone p_keymap <<-END
+		$plan
+	END
+	row - System "$(echo "$systems" | awk -F '|' -v i="$p_image" '$1 == i {print $2}')"
+	row - Disk "$(about "$(echo "$table" | grep "^$p_disk|" | head -n 1)")"
+	row - Name "$p_name"
+	row - User "$p_user"
+	row - "Time zone" "$p_zone"
+	row - Keyboard "$(sed -n "s/^$p_keymap //p" /layouts)"
+	for i in $(seq $((n + 1)) 23); do put "$i" '' ''; done
+	p_held=$(has "$p_disk")
+	[ -z "$p_held" ] || put $((n + 2)) '' "  $p_disk holds:"
+	n=$((n + 2))
+	echo "$p_held" | head -n 3 | while read -r i; do n=$((n + 1)) && put "$n" '' "    $i"; done
+	i=${cols:-80} # the whole line: nothing is beside it, and the name of a disk can be long
+	printf '\033[22;1H%s%-*.*s\033[0m' "$esc[1m$ink" "$i" "$i" "  Erases ${erases:-$p_disk}"
+	shown=
+	count
+}
+# count: the seconds that are left, big. From the clock, as the loop is not exact
+clock() { read -r now _ </proc/uptime && now=${now%.*}${now#*.}; }
+count() {
+	clock
+	i=$(((end - now + 99) / 100))
+	[ "$i" -ge 0 ] || i=0
+	[ "$i" != "$shown" ] || return
+	shown=$i
+	awk -v s="$(printf %3d "$i")" -v ink="$ink" 'BEGIN {
+		split("75557 26227 71747 71717 55711 74717 74757 71111 75757 75717", font, " ")
+		for (y = 1; y <= 5; y++) {
+			line = ""
+			for (i = 1; i <= 3; i++) {
+				c = substr(s, i, 1)
+				b = c == " " ? 0 : substr(font[c + 1], y, 1)
+				for (x = 4; x >= 1; x /= 2) line = line (int(b / x) % 2 ? "\033[7m  \033[27m" : "  ")
+				line = line "  "
+			}
+			if (substr(s, 1, 1) == " ") line = substr(line, 9)
+			printf "\033[%d;3H\033[1m%s%s\033[0m", 16 + y, ink, line
+		}
+	}'
+	put 23 "$esc[1m" "  in $i s. Press any key to cancel."
+}
+# take_left: what the server says is right. A second more or less is the way there
+take_left() {
+	erases=$(get "$1" erases | head -n 1)
+	i=$(get "$1" left | head -n 1)
+	fits "$i" '0|[1-9][0-9]{0,2}' || return
+	clock
+	i=$((now + i * 100 - end))
+	[ "$i" -ge -100 ] && [ "$i" -le 100 ] || end=$((end + i))
+}
 paint() {
+	[ "$state" != auto ] || [ -z "$plan" ] || { paint_plan; return; }
 	n=5
 	[ "$whole" ] || row system System "$name" # it is an image of its own
 	if [ "$disk" ]; then row disk Disk "$(about "$line")"
@@ -282,6 +339,7 @@ side() {
 	case $state in
 	open) set -- "The web UI has the questions now," "answer them there." "" ;;
 	conflict) set -- "Two installers say that they are" "this machine, so the web UI" "answers neither of them." ;;
+	auto) set -- "Nobody has to answer: somebody" "did that in the web UI." "" ;;
 	keyboard) set -- "Somebody goes on here, so the" "web UI starts nothing any more." "" ;;
 	*) set -- "Or scan the code to go on with" "your phone: all of this, and" "how far it is." ;;
 	esac
@@ -428,18 +486,43 @@ fetch() {
 fetched() { [ "$(cat /run/image 2>/dev/null)" = "$image" ]; } # or tried: while somebody reads the overview, once is enough
 
 look
-note='' mine='' web=
+note='' mine='' web='' said=''
 state=waiting
+stops="Installs by itself in a moment. Press any key to cancel."
+end=0 shown='' erases='' polled=
+[ -z "$(get "$saved" auto)" ] || state=auto said=$stops note=$stops
+plan=$(get "$saved" plan | head -n 1) # disk|system|name|user|time zone|keyboard
+take_left "$saved"
+i=$(echo "$plan" | cut -d '|' -f 2)
+! fits "$i" '[a-z0-9.-]+' || ! echo "$systems" | grep -q "^$i|" || use "$i" # so this one loads
+[ "$state" != auto ] || drain # before the screen says that a key stops it: none is thrown away after that
 draw
-drain
+[ "$state" = auto ] || drain
 while :; do
-	if ! IFS= read -r -s -n 1 -t 2 k; then
+	wait=2
+	[ "$state" != auto ] || { # until the next second, and it asks at once: the time counts from there
+		clock
+		i=$(((end - now) % 100))
+		[ "$i" -gt 5 ] || i=50
+		[ "$polled" ] || i=5
+		wait=$(printf '0.%02d' "$i")
+	}
+	if ! IFS= read -r -s -n 1 -t "$wait" k; then
+		[ "$state" != auto ] || {
+			[ -z "$plan" ] || count
+			[ "$shown" = 0 ] || [ "$polled" != 1 ] || { polled=2; continue; } # every other second
+			polled=1
+		}
 		new=$(disks) # a driver or a slow disk may come later
+		[ "$state" != auto ] || ! read -r -t 0 || continue # a key: first of all
 		[ "$new" = "$table" ] && web=$(server "") || web=$(server "disks=$(offer "$new")")
 		before=$state state=$(get "$web" state | head -n 1)
+		[ "$state" != start ] || [ "$before" != auto ] || ! read -r -t 0 || fail "Somebody pressed a key. Nothing was erased."
 		[ "$state" != start ] || break # its disk is one of the old table, which the page has shown
-		[ "$new" = "$table" ] || {
-			table=$new
+		text=$(get "$web" note)
+		[ "$state" != auto ] || { text=$stops plan=$(get "$web" plan | head -n 1); take_left "$web"; }
+		[ "$new" = "$table" ] && [ "$text" = "$said" ] || {
+			table=$new said=$text note=$text
 			look
 			paint
 		}
@@ -448,6 +531,14 @@ while :; do
 		[ "$state" = "$before" ] || side
 		continue
 	fi
+	[ "$state" != auto ] || { # whoever stands here comes first
+		claim || break
+		sleep 1
+		drain
+		said='' note="Cancelled. Nothing was erased."
+		draw
+		continue
+	}
 	case $k in
 	"$esc")
 		read -r -s -n 1 -t 1 _ && read -r -s -n 1 -t 1 k
@@ -478,10 +569,12 @@ while :; do
 	draw
 done
 
+auto=
 wait= # for somebody who has read the password: it is on this screen and nowhere else
 if [ "$web" ]; then
 	one() { get "$web" "$1" | head -n 1; }
 	keymap=$(one keymap) image=$(one image) disk=$(one disk) hostname=$(one hostname) user=$(one user) hash=$(one hash) keys=$(get_keys "$web")
+	auto=$(one auto) # nobody is here
 	address=$(one address) gateway=$(one gateway) dns=$(one dns) timezone=$(one timezone) scripts=$(get_scripts "$web")
 	wrong="The answers from the web UI do not look right. Nothing was erased."
 	fits "$image" '[a-z0-9.-]+' && fits "$disk" '[a-z0-9]+' && fits "$hostname" "$ok_name" || fail "$wrong"
@@ -729,6 +822,19 @@ else need=$(qemu-img info --output=json /image/file | sed -n 's/.*"virtual-size"
 # write, when it is still the disk that was picked
 [ "$(disks | grep "^$disk|")" = "$line" ] && [ "$(has "$disk")" = "$held" ] || fail "$disk is not the disk that you picked any more. Nothing was erased."
 [ "$picked" ] || [ "$(disks | wc -l)" = 1 ] || fail "There is another disk now, so pick the one to install on. Nothing was erased."
+[ -z "$auto" ] || [ "$(disks)" = "$table" ] || fail "The machine has other disks now. Nothing was erased."
+[ -z "$auto" ] || { # somebody may have taken it back while the image came
+	for _ in 1 2 3 4 5; do
+		may=$(get "$(server erase=1)" erase)
+		[ -z "$may" ] || break
+		sleep 2
+	done
+	case $may in
+	yes) ;;
+	no) fail "It was cancelled in the web UI. Nothing was erased." ;;
+	*) fail "PXEChamp does not answer. Nothing was erased." ;;
+	esac
+}
 gone=$(parts == | guids) hint=
 # shellcheck disable=SC2046
 wipefs -af $(lsblk -nrpo NAME "/dev/$disk" | sed 1d) "/dev/$disk" >/dev/null 2>/run/write.log || fail "$disk is in use. $(cat /run/write.log)"

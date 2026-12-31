@@ -36,6 +36,9 @@ func (c *console) restart() (string, error) {
 
 // handleRestart restarts a machine. Its wish stays until the boot menu takes it.
 func (app *webApp) handleRestart(w http.ResponseWriter, r *http.Request) {
+	if app.planNeedsLogin(w, r) {
+		return
+	}
 	mac := parseMAC(r.PathValue("mac"))
 	c, cs := app.consoles.linux()[mac], app.clients
 	cs.mu.Lock()

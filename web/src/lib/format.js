@@ -77,6 +77,7 @@ export const installStates = {
 	starting: 'Booting',
 	conflict: 'Two installers say that they are this machine',
 	waiting: 'Waiting for answers',
+	auto: 'Installs itself in a moment',
 	answered: 'Waiting for the machine',
 	started: 'Starting',
 	loading: 'Loading the image',
@@ -113,6 +114,9 @@ export function startsUntil(c) {
 	if (!loads && !(c.awaits && !c.awaits.seen) && c.install?.state !== 'starting' && c.found?.state !== 'starting') return 0;
 	return Math.max(...[c.last?.at, !loads && c.awaits?.since].map((t) => Date.parse(t) || 0)) + 2 * 60_000;
 }
+
+// it has no connection and starts nothing: it may be off, so it can be woken
+export const sleeps = (c) => !connected(c) && startsUntil(c) < Date.now();
 
 // Home Assistant OS starts the small Linux of Quick install, but is an image of its own: its disk is picked at its
 // screen, and nothing calls it Quick install

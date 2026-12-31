@@ -2,7 +2,8 @@
 // next, the pointer and what is typed in the terminal are drawn here. It goes out as tiles, as from a machine.
 import { GREEN, GREY, Shell, Term, paint } from './shell.js';
 
-const W = 1280, H = 800, TILE = 64;
+export const W = 1280, H = 800;
+const TILE = 64;
 const files = import.meta.glob('./recorded/*.webp', { eager: true, query: '?url', import: 'default' });
 const loaded = {};
 const load = (name) => (loaded[name] ??= fetch(files[`./recorded/${name}.webp`]).then((r) => r.blob()).then((b) => createImageBitmap(b)));
@@ -93,17 +94,21 @@ export class Desktop {
 			this.draw();
 		}
 	}
-	// the message with the tiles that differ from what somebody has seen, null: there are none
 	tiles(seen) {
-		const out = [W & 255, W >> 8, H & 255, H >> 8], across = W / TILE;
-		for (let n = 0; n < across * Math.ceil(H / TILE); n++) {
-			const x = (n % across) * TILE, y = Math.floor(n / across) * TILE, high = Math.min(TILE, H - y);
-			if (seen && same(this.pix, seen, x, y, high)) continue;
-			out.push(n & 255, n >> 8, 1);
-			pack(this.pix, x, y, high, out);
-		}
-		return out.length > 4 ? new Uint8Array(out) : null;
+		return tilesOf(this.pix, seen);
 	}
+}
+
+// the message with the tiles of pix that differ from what somebody has seen, null: there are none
+export function tilesOf(pix, seen) {
+	const out = [W & 255, W >> 8, H & 255, H >> 8], across = W / TILE;
+	for (let n = 0; n < across * Math.ceil(H / TILE); n++) {
+		const x = (n % across) * TILE, y = Math.floor(n / across) * TILE, high = Math.min(TILE, H - y);
+		if (seen && same(pix, seen, x, y, high)) continue;
+		out.push(n & 255, n >> 8, 1);
+		pack(pix, x, y, high, out);
+	}
+	return out.length > 4 ? new Uint8Array(out) : null;
 }
 
 function same(a, b, x, y, high) {

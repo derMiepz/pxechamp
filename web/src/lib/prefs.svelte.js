@@ -4,6 +4,8 @@
 //   auto: the browser's language/region | de: 15.11.2026, 14:30, Monday
 //   uk: 15/11/2026, 14:30, Monday | us: 11/15/2026, 2:30 PM, Sunday | iso: 2026-11-15, 14:30, Monday
 
+import { theme } from 'mode-watcher';
+
 const KEY = 'pxechamp-prefs';
 const defaults = { region: 'auto', sort: '-boot' }; // sort: of the machines (sortClients in format.js), with a minus from the end
 
@@ -29,8 +31,13 @@ export const themes = [
 // with those of the user, CSS files on the server (data.themes)
 export const allThemes = (own) => [...themes, ...own.map((t) => ({ value: `custom/${t.name}`, label: t.name.slice(0, -4) }))];
 
-// the theme that the settings only show while the mouse is on it, null = the chosen one
+// the theme that a list only shows while the mouse is on it, null = the chosen one. showTheme() without one goes back to that
 export const peek = $state({ theme: null });
+export function showTheme(value = null) {
+	peek.theme = value;
+	value ??= theme.current || 'default';
+	document.documentElement.dataset.theme = value === 'default' ? '' : value;
+}
 
 // locale for Intl (null = formatted by hand), first day of the week (0 = Sunday, 1 = Monday)
 // and how the hour is written (04:00 vs 4:00 AM)

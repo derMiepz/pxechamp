@@ -92,6 +92,7 @@ func (app *webApp) handleHardware(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	cs.setDisks(c, readDiskIDs(string(body)))
 	if c.Hardware != nil {
 		h.keep(c.Hardware, told)
 	}

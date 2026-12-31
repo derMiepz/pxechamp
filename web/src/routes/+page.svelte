@@ -1,19 +1,29 @@
 <script>
 	// Machines, the start page: the machines that booted from the network or that somebody added, what they booted,
 	// and what each boots next time. Kept current by the client events of the store.
-	import { data, reloadClients } from '#lib/store.svelte.js';
-	import { ago, clientName, matches, nextProblem, sortClients } from '#lib/format.js';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { toast } from 'svelte-sonner';
+	import { api } from '#lib/api.js';
+	import { data, load, reloadClients } from '#lib/store.svelte.js';
+	import { ago, clientName, installStates, matches, nextProblem, sleeps, sortClients } from '#lib/format.js';
 	import { prefs, setPref } from '#lib/prefs.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
-	import NextBoot from '#lib/NextBoot.svelte';
+	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
+	import NextBoot, { choicesOfAll, chosen as nextOf, save } from '#lib/NextBoot.svelte';
+	import NextBootToast from '#lib/NextBootToast.svelte';
+	import SearchSelect from '#lib/SearchSelect.svelte';
+	import ZeroTouch from '#lib/ZeroTouch.svelte';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
+	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -30,13 +40,15 @@
 	const by = $derived(prefs.sort.replace('-', '')), down = $derived(prefs.sort[0] === '-');
 	const sortBy = (column) => setPref('sort', (column === by ? !down : column === 'boot') ? `-${column}` : column);
 
-	// no row moves while a field is in use: that would take its focus
-	let inUse = $state(false);
-	let order = [];
+	// no row moves while a field is in use, that would take its focus, or while one selects. New ones come last
+	let inUse = $state(false), selecting = $state(false);
+	let order = [], orderedBy;
+	const place = (c) => (order.indexOf(c.mac) + 1 || order.length + 1);
 	const clients = $derived.by(() => {
-		if (inUse) return data.clients.toSorted((a, b) => order.indexOf(a.mac) - order.indexOf(b.mac));
+		if ((inUse || selecting) && orderedBy === prefs.sort) return data.clients.toSorted((a, b) => place(a) - place(b));
 		const sorted = sortClients(data.clients, prefs.sort);
 		order = sorted.map((c) => c.mac);
+		orderedBy = prefs.sort;
 		return sorted;
 	});
 
@@ -49,12 +61,101 @@
 
 	let adding = $state(false);
 
+	// Select: what one does with several at once. Only what the list shows counts
+	const picked = new SvelteSet(); // MACs
+	const chosen = $derived(selecting ? shown.filter((c) => picked.has(c.mac)) : []);
+	let last = ''; // the MAC clicked last: with Shift all from there get the same
+	function pick(c, shift) {
+		const on = !picked.has(c.mac), to = shown.indexOf(c), from = shift ? shown.findIndex((o) => o.mac === last) : -1;
+		for (const { mac } of from < 0 ? [c] : shown.slice(Math.min(from, to), Math.max(from, to) + 1)) on ? picked.add(mac) : picked.delete(mac);
+		last = c.mac;
+	}
+	// the box would turn itself over, and nothing else
+	const onSpace = (ev) => ev.key === ' ' && (ev.preventDefault(), ev.currentTarget.click());
+	function pickAll(ev) {
+		ev.preventDefault(); // the box only shows it
+		const all = chosen.length === shown.length;
+		for (const { mac } of shown) all ? picked.delete(mac) : picked.add(mac);
+	}
+	function endSelect() {
+		selecting = false;
+		picked.clear();
+		last = '';
+	}
+	// before a popup gets the key and is gone
+	function onkeydowncapture(ev) {
+		if (ev.key !== 'Escape' || !selecting || document.querySelector(':is([role=dialog], [role=menu], [role=listbox])[data-state=open]')) return;
+		if (search && ev.target.type === 'search') search = '';
+		else endSelect();
+	}
+
+	const count = (n) => `${n} machine${n === 1 ? '' : 's'}`;
+	const names = (list) => list.slice(0, 5).map((c) => c.name || c.hostname || c.model || c.mac).join(', ') + (list.length > 5 ? ` and ${list.length - 5} more` : '');
+	let busy = $state('');
+	// act for each of list, then one toast: done(who) are its text and options. of: how many were selected
+	async function forEach(label, list, act, done, { of = list.length, inTurn = false } = {}) {
+		busy = label;
+		const failed = [];
+		const one = (c) => act(c).catch((e) => failed.push({ c, e }));
+		if (inTurn) for (const c of list) await one(c);
+		else await Promise.all(list.map(one));
+		await load().catch(() => {});
+		busy = '';
+		if (failed.some(({ e }) => e.status === 401)) return; // the login shows instead
+		const well = list.length - failed.length;
+		const [text, options] = done(well === of ? count(of) : `${well} of ${count(of)}`);
+		if (!failed.length) return toast.success(text, options);
+		const why = Object.entries(Object.groupBy(failed, ({ e }) => e.message)).map(([text, of]) => `${names(of.map(({ c }) => c))}: ${text}`);
+		toast.warning(text, { ...options, description: why.join('. '), duration: 10_000 });
+	}
+
+	let installing = $state(false), deleting = $state(false), doomed = $state.raw([]);
+	let choosing = $state(false), field = $state(null); // on a phone the list of Next boot has the head for itself
+	function openNext(ev) {
+		if (!choosing) return;
+		ev.preventDefault();
+		const input = field.querySelector('input');
+		input.focus();
+		input.click(); // as a finger does
+	}
+	function setNext(id) {
+		choosing = false;
+		const t = choicesOfAll(chosen).find((t) => t.value === id);
+		forEach('Next boot', t.who.filter((c) => nextOf(c) !== id), (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant } }], { of: chosen.length });
+	}
+	const asleep = $derived(chosen.filter(sleeps));
+	// one after the other: 20 power supplies at the same moment are a lot
+	const wake = () => forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { of: chosen.length, inTurn: true });
+	async function remove() {
+		await forEach('Delete', doomed, (c) => api.del(`/clients/${c.mac}`).then(() => picked.delete(c.mac)), (who) => [`${who} deleted`]);
+		if (!picked.size) endSelect();
+	}
+	const actions = $derived([
+		...(data.settings?.zero_touch ? [{ label: 'Install', n: chosen.length, variant: 'default', run: () => (installing = true) }] : []),
+		{ label: 'Next boot', n: chosen.length, run: () => (choosing = true) },
+		{ label: 'Wake up', n: asleep.length, run: wake },
+		{ label: 'Delete', n: chosen.length, variant: 'destructive', run: () => ((doomed = chosen), (deleting = true)) }
+	]);
+
+	// how an installation goes
+	const ends = { done: 'Installed', failed: 'Installation failed' };
+	const going = (c) => ends[c.install?.state] ?? (installStates[c.install?.state] ? `${installStates[c.install.state]}${c.install.percent ? `, ${c.install.percent} %` : ''}` : '');
+
 	// a triangle next to the image; the client's page says more
 	const warnings = { broken: 'Boot failed', skipped: 'Skipped' };
 </script>
 
+{#snippet allBox()}
+	<Checkbox aria-label="Select all" checked={!!shown.length && chosen.length === shown.length} indeterminate={!!chosen.length && chosen.length < shown.length} onclick={pickAll} onkeydown={onSpace} />
+{/snippet}
+
+{#snippet nextBoot(rest)}
+	<SearchSelect items={choicesOfAll(chosen)} value="" onpick={setNext} placeholder="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length || !!busy} {...rest} />
+{/snippet}
+
 {#snippet head(column, width)}
 	<Table.Head class={width} aria-sort={column === by ? (down ? 'descending' : 'ascending') : undefined}>
+		{#if selecting && column === 'name'}<span class="mr-2 inline-flex align-middle">{@render allBox()}</span>{/if}
 		<button
 			type="button"
 			class="hover:text-muted-foreground focus-visible:ring-ring/50 phone:h-11 -mx-1 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1 outline-none focus-visible:ring-3"
@@ -69,12 +170,57 @@
 
 <svelte:head><title>Machines · PXEChamp</title></svelte:head>
 
+<svelte:window {onkeydowncapture} />
+
+<ConfirmDialog bind:open={deleting} title="Delete {count(doomed.length)}?" keep="Cancel" onconfirm={remove}>
+	{names(doomed)}. What PXEChamp knows about {doomed.length === 1 ? 'it' : 'them'} is deleted.
+</ConfirmDialog>
+<ZeroTouch bind:open={installing} machines={chosen} ondone={endSelect} />
 {#if data.loaded}
 	<AddMachine bind:open={adding} />
-	<Card.Root>
-		<Card.Header>
-			<Card.Title>Machines</Card.Title>
-			<Card.Action><Button variant="outline" class="phone:h-11" onclick={() => (adding = true)}><PlusIcon /> Add machine</Button></Card.Action>
+	<!-- while one selects, the head with the buttons stays in sight -->
+	<Card.Root class={selecting && 'overflow-visible'}>
+		<Card.Header class={selecting && 'bg-card sticky top-0 z-20 -mt-(--card-spacing) -mb-3 pt-(--card-spacing) pb-3 shadow-[0_1px_0_var(--color-border)] max-sm:gap-0'}>
+			<Card.Title class={[selecting && 'max-sm:hidden', choosing && 'max-md:hidden']}>Machines</Card.Title>
+			{#if selecting}
+				<!-- a phone has no head of the table -->
+				<label class={['flex min-h-11 items-center gap-2 sm:hidden', choosing && 'hidden']}>{@render allBox()} {chosen.length} selected</label>
+			{/if}
+			{#if choosing}
+				<!-- its list opens when the menu is gone, and without the keyboard the buttons are back -->
+				<div
+					bind:this={field}
+					class="col-span-full md:hidden"
+					onfocusout={(ev) => (choosing = ev.currentTarget.contains(ev.relatedTarget))}
+				>
+					{@render nextBoot({ class: 'phone:h-11', onclose: () => (choosing = false) })}
+				</div>
+			{/if}
+			<Card.Action class={['flex items-center gap-2', choosing && 'max-md:hidden']}>
+				{#if selecting}
+					<span class="text-muted-foreground mr-1 text-sm max-sm:hidden">{chosen.length} selected</span>
+					{#each actions as { label, n, variant = 'outline', run } (label)}
+						{#if label === 'Next boot'}
+							<div class="w-34 max-md:hidden">{@render nextBoot({ class: 'phone:h-11 [&_input]:font-medium [&_input]:placeholder:text-foreground' })}</div>
+						{:else}
+							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label} onclick={run}>{label}</Button>
+						{/if}
+					{/each}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger>
+							{#snippet child({ props })}<Button {...props} variant="outline" class="phone:h-11 md:hidden" disabled={!chosen.length || !!busy} loading={!!busy}>Actions <ChevronDownIcon /></Button>{/snippet}
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content align="end" class="w-44" onCloseAutoFocus={openNext}>
+							{#each actions as { label, n, variant, run } (label)}
+								{#if variant === 'destructive'}<DropdownMenu.Separator />{/if}
+								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n} onSelect={run}>{label}{#if n && n < chosen.length}<span class="text-muted-foreground ml-auto text-xs">{n} of {chosen.length}</span>{/if}</DropdownMenu.Item>
+							{/each}
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
+				{/if}
+				{#if data.clients.length}<Button variant="outline" class="phone:h-11" onclick={() => (selecting ? endSelect() : (selecting = true))}>{selecting ? 'Cancel' : 'Select'}</Button>{/if}
+				{#if !selecting}<Button variant="outline" class="phone:h-11" onclick={() => (adding = true)}><PlusIcon /> Add machine</Button>{/if}
+			</Card.Action>
 		</Card.Header>
 		<Card.Content>
 			{#if data.clients.length > MANY}
@@ -115,14 +261,18 @@
 								<!-- the model, or for an unknown machine the maker of its network card -->
 								{@const what = c.name ? c.hostname || c.model : c.hostname ? c.model : !c.model && c.maker}
 								<!-- the name's link covers the row (after:), what else can be used lies above it (z-10) -->
-								<Table.Row class="{old(c) ? 'text-muted-foreground' : ''} relative has-aria-expanded:bg-transparent max-sm:flex max-sm:flex-col max-sm:gap-2.5 max-sm:px-2 max-sm:py-2.5">
+								<Table.Row data-state={picked.has(c.mac) ? 'selected' : undefined} onclick={(ev) => selecting && pick(c, ev.shiftKey)} class="{old(c) ? 'text-muted-foreground' : ''} {selecting ? 'cursor-pointer select-none' : ''} relative has-aria-expanded:bg-transparent max-sm:flex max-sm:flex-col max-sm:gap-2.5 max-sm:px-2 max-sm:py-2.5">
 									<Table.Cell class="py-2.5 whitespace-normal max-sm:p-0 max-sm:pr-6">
-										<p class="flex font-medium">
-											<a href="/clients/{c.mac}" class="truncate after:ring-ring/50 outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-3 focus-visible:after:ring-inset"><span class="relative z-10" title={clientName(c)}>{clientName(c)}</span></a>
+										<p class="flex items-center font-medium">
+											{#if selecting}
+												<!-- it only shows it: the click goes on to the row -->
+												<Checkbox class="mr-3" aria-label="Select {clientName(c)}" checked={picked.has(c.mac)} onclick={(ev) => ev.preventDefault()} onkeydown={onSpace} />
+											{/if}
+											<a href="/clients/{c.mac}" inert={selecting} class="truncate after:ring-ring/50 outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-3 focus-visible:after:ring-inset"><span class="relative z-10" title={clientName(c)}>{clientName(c)}</span></a>
 										</p>
 										<!-- above the name's link for its title, so it is the same link once more -->
-										{#if what}<p class="text-muted-foreground truncate text-xs max-lg:hidden"><a href="/clients/{c.mac}" title={what} tabindex="-1" class="relative z-10">{what}</a></p>{/if}
-										<p class="text-muted-foreground text-xs lg:hidden">{c.mac} · {ip}</p>
+										{#if what}<p class={['text-muted-foreground truncate text-xs max-lg:hidden', selecting && 'pl-7']}><a href="/clients/{c.mac}" inert={selecting} title={what} tabindex="-1" class="relative z-10">{what}</a></p>{/if}
+										<p class={['text-muted-foreground text-xs lg:hidden', selecting && 'pl-7']}>{c.mac} · {ip}</p>
 									</Table.Cell>
 									<Table.Cell class="py-2.5 max-lg:hidden">
 										<p>{ip}</p>
@@ -142,7 +292,7 @@
 												{/if}
 											</div>
 											<p class="text-muted-foreground text-xs">
-												{c.screen ? 'boot menu open' : `${c.last.result === 'loading' ? 'loading, ' : ''}${ago(c.last.at)}`}
+												{going(c) || (c.screen ? 'boot menu open' : `${c.last.result === 'loading' ? 'loading, ' : ''}${ago(c.last.at)}`)}
 											</p>
 										{:else if c.added}
 											<p class="text-muted-foreground">Not booted yet</p>
@@ -155,12 +305,14 @@
 									</Table.Cell>
 									<Table.Cell class="py-2.5 pr-12 whitespace-normal max-sm:p-0">
 										<!-- with a mouse the box does not show, so its text stands below the heading -->
-										<div class="relative z-10 flex items-center gap-2 sm:[@media(hover:hover)]:-ml-2.75">
+										<div inert={selecting} class="relative z-10 flex items-center gap-2 sm:[@media(hover:hover)]:-ml-2.75">
 											<span class="text-muted-foreground text-xs sm:hidden">Next</span>
 											<NextBoot {c} quiet />
 										</div>
+										{#if c.plan}<p class="text-muted-foreground mt-1 truncate text-xs">Installs {c.plan.system} by itself</p>
+										{:else if c.stopped}<p class="text-destructive mt-1 text-xs">Did not install itself: {c.stopped}</p>{/if}
 										{#if c.next?.problem}<p class="text-warning mt-1 text-xs sm:hidden">{nextProblem(c)}</p>{/if}
-										<ChevronRightIcon class="text-muted-foreground pointer-events-none absolute top-3 right-2 size-4 sm:top-1/2 sm:-translate-y-1/2" />
+										{#if !selecting}<ChevronRightIcon class="text-muted-foreground pointer-events-none absolute top-3 right-2 size-4 sm:top-1/2 sm:-translate-y-1/2" />{/if}
 									</Table.Cell>
 								</Table.Row>
 							{/each}
