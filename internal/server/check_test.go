@@ -140,6 +140,12 @@ func (s *watchOutput) Write(p []byte) (int, error) {
 	return s.b.Write(p)
 }
 
+func (s *watchOutput) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
 // next waits for want and forgets what came before it.
 func (s *watchOutput) next(t *testing.T, want string) {
 	t.Helper()
@@ -154,7 +160,7 @@ func (s *watchOutput) next(t *testing.T, want string) {
 		s.mu.Unlock()
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("no %q in\n%s", want, s.b.String())
+	t.Fatalf("no %q in\n%s", want, s)
 }
 
 func TestCheckWatch(t *testing.T) {
@@ -176,7 +182,7 @@ func TestCheckWatch(t *testing.T) {
 		out.next(t, "downloads it\n")
 		writePlugin(t, data, "mine", map[string]string{".entry.yaml.swp": "vim"})
 		time.Sleep(50 * time.Millisecond)
-		if s := out.b.String(); s != "" {
+		if s := out.String(); s != "" {
 			t.Errorf("checked again for the file of an editor: %s", s)
 		}
 		writePlugin(t, data, "mine", map[string]string{"entry.yaml": ownYAML})
