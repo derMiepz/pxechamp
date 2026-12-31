@@ -251,6 +251,7 @@
 
 {#snippet region()}
 	<ToggleGroup.Root
+		id="region"
 		type="single"
 		variant="outline"
 		size="sm"
@@ -347,7 +348,7 @@
 	<Button variant="outline" href="/docs?tab=tokens">Manage tokens <ArrowRightIcon /></Button>
 {/snippet}
 {#snippet secureBootKey()}
-	<Fingerprint />
+	<div id="secure-boot-key"><Fingerprint /></div>
 {/snippet}
 {#snippet interfaceControl()}
 	<Select.Root type="single" bind:value={form.interface}>
@@ -420,7 +421,7 @@
 		<Card.Content class="divide-y">
 			{@render row('keep-logs', 'Keep logs for', 'What your machines did at each start. 20 MiB at most, then the oldest go.', keepLogsControl)}
 			{@render row('', 'Logs of the machines', `${bytes(data.about.logs)} now.`, deleteLogsControl)}
-			<Fold title="Server log" titleClass="text-sm leading-none" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} class="pt-4">
+			<Fold id="server-log" title="Server log" titleClass="text-sm leading-none" description="Since PXEChamp was started, 500 lines at most." open={logOpen} onchange={(open) => (logOpen = open)} class="pt-4">
 				<div class="pt-4">
 					<SystemLog url="/api/log" name="pxechamp" label="Server log" noAnswer="PXEChamp did not answer." bad={/ level=(WARN|ERROR) /} />
 				</div>
@@ -435,7 +436,7 @@
 		<Card.Description>Click a picture to turn it on or off. PNG, 1024&nbsp;×&nbsp;768.</Card.Description>
 		<Card.Action>
 			<input type="file" accept="image/png" multiple hidden bind:this={fileInput} onchange={uploadPictures} />
-			<Button variant="outline" loading={uploading} onclick={() => fileInput.click()}><PlusIcon /> Add picture</Button>
+			<Button id="add-picture" variant="outline" loading={uploading} onclick={() => fileInput.click()}><PlusIcon /> Add picture</Button>
 		</Card.Action>
 	</Card.Header>
 	<Card.Content>

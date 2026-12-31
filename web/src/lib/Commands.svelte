@@ -5,7 +5,7 @@
 	import { setMode, setTheme, theme } from 'mode-watcher';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
-	import { clientName, connected, matches } from '#lib/format.js';
+	import { clientName, connected, matches, sortClients } from '#lib/format.js';
 	import { allThemes } from '#lib/prefs.svelte.js';
 	import { data, run } from '#lib/store.svelte.js';
 	import { choices, chosen, setNext } from '#lib/NextBoot.svelte';
@@ -24,8 +24,10 @@
 	let went = false; // to another page, which gets the keyboard
 
 	const pages = { Machines: '/', Images: '/images', 'Quick install': '/install', Windows: '/images/windows', Settings: '/settings', Docs: '/docs', API: '/docs?tab=api', Tokens: '/docs?tab=tokens' };
-	const settings = { 'Update time': 'update-time', 'Menu timeout': 'menu-timeout', Interface: 'interface', 'Address of the web UI': 'web-address', 'Screen of Linux and Windows Setup': 'linux-screen',
-		'Secure Boot': 'secure-boot', 'Windows share port': 'windows-port', 'Keep logs for': 'keep-logs', 'Look for new versions of PXEChamp': 'look-for-releases', Password: 'current' };
+	// each with its id there, TestCommands compares both
+	const settings = { 'Date & time': 'region', 'Update time': 'update-time', 'Menu timeout': 'menu-timeout', Interface: 'interface', 'Automatic scan': 'automatic-scan', 'Scan interval': 'scan-every',
+		'Address of the web UI': 'web-address', 'Screen of Linux and Windows Setup': 'linux-screen', 'Secure Boot': 'secure-boot', 'Secure Boot key': 'secure-boot-key', 'Windows share port': 'windows-port',
+		'Keep logs for': 'keep-logs', 'Server log': 'server-log', 'Splash pictures': 'add-picture', Password: 'current', 'Look for new versions of PXEChamp': 'look-for-releases' };
 
 	async function go(href, id) {
 		went = true;
@@ -38,19 +40,21 @@
 	}
 	const nextBoots = (c) => ({
 		title: `Next boot of ${clientName(c)}`,
-		items: () => choices(c).map((t) => ({ label: t.variant ? `${t.label} · ${t.variant}` : t.label, more: t.category, tags: t.tags, on: t.value === chosen(c), run: () => setNext(c, t.value) }))
+		items: () => choices(c).map((t) => ({ id: t.value, label: t.variant ? `${t.label} · ${t.variant}` : t.label, more: t.category, tags: t.tags, on: t.value === chosen(c), run: () => setNext(c, t.value) }))
 	});
 	const themeStep = {
 		title: 'Theme',
-		items: () => allThemes(data.themes).map((t) => ({ label: t.label, theme: t, on: t.value === (theme.current || 'default'), run: () => setTheme(t.value === 'default' ? '' : t.value) }))
+		items: () => allThemes(data.themes).map((t) => ({ id: t.value, label: t.label, theme: t, on: t.value === (theme.current || 'default'), run: () => setTheme(t.value === 'default' ? '' : t.value) }))
 	};
 
-	// label, more: on the right, also for the search. run: what it does, then: the list that it opens
+	// by name: the list must not move while somebody picks
+	const machines = $derived(sortClients(data.clients, 'name'));
+	// label, more: on the right, also for the search. run: what it does, then: the list that it opens. id: where two can have one label
 	const groups = $derived.by(() => {
 		if (step) return [{ heading: step.title, items: step.items() }];
 		const all = [
 			{ heading: 'Pages', items: Object.entries(pages).map(([label, href]) => ({ label, Icon: ArrowRightIcon, run: () => go(href) })) },
-			{ heading: 'Machines', items: data.clients.map((c) => ({ label: clientName(c), more: c.ip, tags: [c.mac, c.hostname, c.model], Icon: MonitorIcon, run: () => go(`/clients/${c.mac}`) })) }
+			{ heading: 'Machines', items: machines.map((c) => ({ id: c.mac, label: clientName(c), more: c.ip, tags: [c.mac, c.hostname, c.model], Icon: MonitorIcon, run: () => go(`/clients/${c.mac}`) })) }
 		];
 		if (!search.trim()) return all;
 		return [
@@ -58,11 +62,11 @@
 			{
 				heading: 'Actions',
 				items: [
-					...data.clients.map((c) => ({ label: `Next boot of ${clientName(c)}`, more: c.next?.label, tags: [c.mac, c.ip], Icon: ArrowRightIcon, then: nextBoots(c) })),
-					...data.clients.filter((c) => !connected(c)).map((c) => ({ label: `Wake up ${clientName(c)}`, tags: [c.mac, c.ip], Icon: PowerIcon, run: () => run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${clientName(c)}`) }))
+					...machines.map((c) => ({ id: `next ${c.mac}`, label: `Next boot of ${clientName(c)}`, more: c.next?.label, tags: [c.mac, c.ip], Icon: ArrowRightIcon, then: nextBoots(c) })),
+					...machines.filter((c) => !connected(c)).map((c) => ({ id: `wake ${c.mac}`, label: `Wake up ${clientName(c)}`, tags: [c.mac, c.ip], Icon: PowerIcon, run: () => run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${clientName(c)}`) }))
 				]
 			},
-			{ heading: 'Images', items: data.entries.filter((e) => e.enabled).map((e) => ({ label: e.name, more: e.version, tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })) },
+			{ heading: 'Images', items: data.entries.filter((e) => e.enabled).map((e) => ({ id: e.id, label: e.name, more: e.version, tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })) },
 			{
 				heading: 'Settings',
 				items: [
@@ -86,13 +90,13 @@
 		ev.preventDefault();
 		step = null;
 	}
-	const key = (g, i, n) => `${g.heading} ${n} ${i.label}`;
+	const key = (g, i) => `${g.heading} ${i.id ?? i.label}`;
 	let list = $state(null), at = $state('');
 	$effect(() => {
 		search, step;
 		tick().then(() => {
 			if (list) list.scrollTop = 0;
-			at = found.length ? key(found[0], found[0].items[0], 0) : '';
+			at = found.length ? key(found[0], found[0].items[0]) : '';
 		});
 	});
 	// ready for the next time
@@ -116,8 +120,8 @@
 				{#if !found.length}<p class="py-6 text-center text-sm" role="status">Nothing found.</p>{/if}
 				{#each found as g (g.heading)}
 					<Command.Group heading={g.heading}>
-						{#each g.items as i, n (n)}
-							<Command.Item value={key(g, i, n)} data-checked={!!i.on} class="phone:min-h-11" onSelect={() => pick(i)}>
+						{#each g.items as i (key(g, i))}
+							<Command.Item value={key(g, i)} data-checked={!!i.on} class="phone:min-h-11" onSelect={() => pick(i)}>
 								{#if i.theme}<ThemeSwatch theme={i.theme} />{:else if i.entry}<EntryIcon e={i.entry} />{:else if i.Icon}<i.Icon />{/if}
 								<span class="flex-1 truncate">{i.label}{i.then ? ' …' : ''}</span>
 								{#if i.more}<span class="text-muted-foreground shrink-0 text-xs">{i.more}</span>{/if}
