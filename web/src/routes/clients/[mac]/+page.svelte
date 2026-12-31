@@ -231,8 +231,8 @@
 			</Card.Action>
 			{#if c.plan}
 				<Card.Description>
-					Installs {c.plan.system} at its next boot, until {dateTime(c.plan.until)}. Erases {c.plan.disk}.
-					<TextButton onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</TextButton>
+					Installs {c.plan.system} at its next boot. <TextButton onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</TextButton><br />
+					Erases {c.plan.disk}. Ends {dateTime(c.plan.until)}.
 				</Card.Description>
 			{:else if c.install?.stops}
 				<Card.Description class="grid justify-items-start gap-2">
