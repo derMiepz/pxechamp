@@ -7,6 +7,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Commands from '#lib/Commands.svelte';
 	import AddWindows from '#lib/AddWindows.svelte';
 	import Logo from '#lib/Logo.svelte';
 	import Login from '#lib/Login.svelte';
@@ -16,6 +17,7 @@
 	import BookTextIcon from '@lucide/svelte/icons/book-text';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
+	import SearchIcon from '@lucide/svelte/icons/search';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import ZapIcon from '@lucide/svelte/icons/zap';
 
@@ -24,12 +26,33 @@
 	const settings = $derived(page.url.pathname.startsWith('/settings'));
 	const settingsTitle = $derived(data.upgrade ? `Settings, PXEChamp ${data.upgrade.version} is out` : 'Settings');
 
+	let commands = $state(false);
+	function onkeydown(ev) {
+		// the screen and the console of a machine have taken it already
+		if (ev.defaultPrevented || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== 'k') return;
+		if (!commands && document.querySelector('[role=dialog], [role=alertdialog]')) return; // a question comes first
+		ev.preventDefault();
+		commands = !commands;
+	}
+
 	// the main pages as links next to the logo, docs and settings as buttons on the right
 	const mainPages = [
 		{ href: '/', label: 'Machines', icon: MonitorIcon, active: (p) => p === '/' || p.startsWith('/clients/') },
 		{ href: '/images', label: 'Images', icon: DiscIcon, active: (p) => p.startsWith('/images') },
 		{ href: '/install', label: 'Quick', title: 'Quick install', icon: ZapIcon, active: (p) => p.startsWith('/install') }
 	];
+
+	const extras = {
+		cats: () => import('#lib/cats/Cats.svelte'),
+		weeb: () => import('#lib/weeb/Weeb.svelte'),
+		win98: () => import('#lib/win98/Win98.svelte')
+	};
+
+	// a theme of the user, a file on the server
+	const ownTheme = $derived.by(() => {
+		const own = data.themes.find((t) => `custom/${t.name}` === (peek.theme ?? theme.current));
+		return own && `/api/themes/${encodeURIComponent(own.name)}?v=${own.version}`;
+	});
 
 	// the link of the server log, /#setup=1234-5678: its code leaves the address bar and the history at once
 	let setupCode = $state('');
@@ -47,13 +70,15 @@
 </script>
 
 <!-- the link in a tab that is open already loads nothing anew -->
-<svelte:window onhashchange={takeCode} />
+<svelte:window onhashchange={takeCode} onkeydown={(ev) => data.auth?.authenticated && onkeydown(ev)} />
 
-<!-- the friends of the theme Weeb, loaded only with it -->
+<svelte:head>{#if ownTheme}<link rel="stylesheet" href={ownTheme} />{/if}</svelte:head>
+
+<!-- what a theme has besides its colors, loaded only with it -->
 {#snippet friends()}
-	{#if [theme.current, peek.theme].includes('weeb')}
-		{#await import('#lib/weeb/Weeb.svelte') then { default: Weeb }}<Weeb />{/await}
-	{/if}
+	{#each new Set([theme.current, peek.theme].filter((t) => extras[t])) as t (t)}
+		{#await extras[t]() then { default: Extra }}<Extra />{/await}
+	{/each}
 {/snippet}
 
 <ModeWatcher />
@@ -65,6 +90,7 @@
 	{:else if needsLogin()}
 		<main class="p-6"><Login>{@render friends()}</Login></main>
 	{:else if data.auth}
+		<Commands bind:open={commands} />
 		<!-- the same width on every page, so the header stays put -->
 		<main class="mx-auto flex max-w-5xl flex-col gap-6 p-6">
 			<header class="flex items-center justify-between gap-2">
@@ -98,6 +124,7 @@
 					</nav>
 				</div>
 				<div class="flex gap-2">
+					<Button variant="ghost" size="icon" title="Search (Ctrl+K)" aria-label="Search" onclick={() => (commands = true)}><SearchIcon /></Button>
 					<Button
 						variant={docs ? 'secondary' : 'ghost'}
 						href="/docs"

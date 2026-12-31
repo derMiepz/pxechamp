@@ -20,8 +20,14 @@ export const themes = [
 	{ value: 'catppuccin', label: 'Catppuccin', light: ['#e6e9ef', '#8839ef'], dark: ['#181825', '#cba6f7'] },
 	{ value: 'zed', label: 'Zed', light: ['#fafafa', '#5c78e2'], dark: ['#282c33', '#74ade8'] },
 	{ value: 'ayu', label: 'Zed (Ayu)', light: ['#fcfcfc', '#3b9ee5'], dark: ['#242835', '#72cffe'] },
+	{ value: 'monokai', label: 'Monokai', light: ['#f3f1e8', '#4a7300'], dark: ['#1e1f1a', '#a6e22e'] },
+	{ value: 'win98', label: 'Windows 98', light: ['#c0c0c0', '#000080'], dark: ['#2d2d30', '#8ab4f8'] },
+	{ value: 'cats', label: 'Cats', light: ['#fbeedd', '#b04a0c'], dark: ['#17161f', '#ffb35c'] },
 	{ value: 'weeb', label: 'Weeb', light: ['#ffeaf4', '#d6297f'], dark: ['#150b2b', '#ff6ec0'] }
 ];
+
+// with those of the user, CSS files on the server (data.themes)
+export const allThemes = (own) => [...themes, ...own.map((t) => ({ value: `custom/${t.name}`, label: t.name.slice(0, -4) }))];
 
 // the theme that the settings only show while the mouse is on it, null = the chosen one
 export const peek = $state({ theme: null });

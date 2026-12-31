@@ -1,0 +1,8 @@
+name: Windows Server 2019
+category: install
+tags: [windows, server]
+arch: [bios, efi]
+windows: true
+size: 5700000000
+note: 180-day evaluation, the full version with your own key
+languages: [de-de, en-us, es-es, fr-fr, it-it, ja-jp, ru-ru, zh-cn]

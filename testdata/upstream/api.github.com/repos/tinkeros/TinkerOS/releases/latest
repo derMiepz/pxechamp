@@ -1,0 +1,30 @@
+{
+ "tag_name": "5.25.2",
+ "assets": [
+  {
+   "name": "TinkerOS_5.25.2.ISO",
+   "browser_download_url": "https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_5.25.2.ISO",
+   "digest": "sha256:0af3a85762e66365dcca4af65e097a52d7ff8c75eaf7318fca0fe9c0234a9713"
+  },
+  {
+   "name": "TinkerOS_MemDisk_5.25.2.ISO.C",
+   "browser_download_url": "https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_MemDisk_5.25.2.ISO.C",
+   "digest": "sha256:4d26b8bba24ce039b22af73d61e0b277e6f4ef54e1350c117467dd399f14bebc"
+  },
+  {
+   "name": "TinkerOS_MemDisk_Appendable_5.25.2.ISO.C",
+   "browser_download_url": "https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_MemDisk_Appendable_5.25.2.ISO.C",
+   "digest": "sha256:1b4773829b70ff5cbf1ed083f63d578c1413958eab51a78086987a00d0b8cf51"
+  },
+  {
+   "name": "TinkerOS_USB_5.25.2_Ramdisk.img",
+   "browser_download_url": "https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_USB_5.25.2_Ramdisk.img",
+   "digest": "sha256:844a85853b9e9a2092c42711a5c45eb1a6c46006d2d7378b9850db6bc8eb2e8c"
+  },
+  {
+   "name": "TinkerOS_USB_5.25.2_ThumbDrive.img",
+   "browser_download_url": "https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_USB_5.25.2_ThumbDrive.img",
+   "digest": "sha256:1c2475acd904f97553df9bae7210e7084d95c70ea5c71db81d147cd2a409f312"
+  }
+ ]
+}

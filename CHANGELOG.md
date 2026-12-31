@@ -9,6 +9,21 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
   24 hours and for one start. The list shows how far each is.
 - The Hardware scan and Quick install also tell the serial numbers of the disks and what is on them.
 - Windows Unattended waits 90 minutes for the new Windows before it says that there is no word from it. Before, it was 45.
+- An ISO for ARM computers: the page says that ARM is not supported. Fedora Workstation for ARM was offered as if it could start.
+- CONTRIBUTING.md, and a template for pull requests: they say which AI model has helped.
+- The container has a title, a description and a licence as labels.
+- New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
+- While a system starts, its page shows a bar until its screen comes.
+- Boot menu: some uploaded pictures were not shown, the menu was plain blue.
+- Theme Weeb: no coloured frame around a screen that fills the window.
+- New themes: Monokai, Windows 98 and Cats.
+- New picture for the boot menu: Cats.
+- Settings: the page always has the theme that is chosen, also when the mouse moves on quickly.
+- Your own themes: a CSS file in `custom/themes/` is in the list of themes.
+- Ctrl+K, or the magnifying glass: go to a page, a machine, an image or a setting, pick the next boot, wake a machine up.
+- Next boot: Hardware scan and Hardware test are below one heading, **Hardware**, as in the boot menu.
+- New images: Windows Server 2022 and 2019, as a trial for 180 days, with **Setup** and **Unattended**.
+- Windows 11, 10 and Server in other languages: 38 of them, 8 for Server. Pick one when you add the image, or later on its page.
 - An ISO that is broken, or made to do harm, can no longer take gigabytes of memory while PXEChamp looks into it.
 - The installers of Debian and Kali no longer hang at "Checking the Debian archive mirror" when the network announces IPv6 that does
   not work.

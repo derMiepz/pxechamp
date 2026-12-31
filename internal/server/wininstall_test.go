@@ -207,3 +207,14 @@ func must(f fs.File, err error) fs.File {
 	}
 	return f
 }
+
+// TestOldTrialKey: only an evaluation from before 24H2 gets no key at all.
+func TestOldTrialKey(t *testing.T) {
+	a := installAnswers{Keymap: "de", Timezone: "Europe/Berlin", Disk: "Disk 0", User: "Administrator"}
+	for _, old := range []bool{true, false} {
+		got, err := a.answerFile(&winInstall{Server: true, languages: map[string]string{"": "en-US"}, oldTrial: old}, "token")
+		if err != nil || strings.Contains(got, "<Key></Key>") == old || !strings.Contains(got, "<WillShowUI>Never</WillShowUI></ProductKey>") {
+			t.Errorf("old trial %v: %v\n%s", old, err, got)
+		}
+	}
+}

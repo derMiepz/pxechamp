@@ -56,6 +56,7 @@ var notPublic = map[string]string{
 	"POST /api/upgrade/look":                 "belongs to the settings",
 	"GET /api/log":                           "what happens on the server, and who uses it",
 	"POST /api/splash":                       "settings",
+	"GET /api/themes/{name}":                 "settings",
 	"GET /api/splash/{name}":                 "settings",
 	"PUT /api/splash/{name}":                 "settings",
 	"DELETE /api/splash/{name}":              "settings",

@@ -134,6 +134,7 @@ address by itself.
 | `modules` | the name of an archive made of the `*.udeb` files in the download |
 | `windows` | `true`: the download is a Windows ISO |
 | `freebsd` | `true`: the download is a FreeBSD ISO that loads itself |
+| `tinkeros` | `true`: `tinkeros.iso` is TinkerOS for memdisk and gets the Doom in `doom.tar.gz` |
 
 ## resolve.js
 

@@ -1,0 +1,195 @@
+/* The shapes of the theme Cats, loaded by Cats.svelte. The colors are in themes.css, the pictures are ours.
+   Everything hangs on data-theme: another theme that is only looked at in the settings shows without it. */
+:root:not([data-theme='cats']) :is(.cat, .cat-tree) {
+	display: none;
+}
+
+/* the round letters of the headings, latin only */
+@font-face {
+	font-family: 'Fredoka';
+	src: url('@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2') format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+
+/* A picture has six layers of 800 x 616 points, --u is the size of a point: tail, iris, pupils, the rest of the cat with
+   holes for the eyes, closed eyes, and the cat curled up. The rest is there twice: only the back breathes, behind the still
+   one, which fades out into it behind the head and above the belly. Its belly is at 500, what hangs over the board is below that.
+   --cat-u and the room for it are in themes.css */
+.cat {
+	--u: var(--cat-u);
+	position: absolute;
+	top: 3.5rem;
+	left: max(0.6rem + 30%, 14rem);
+	z-index: 1;
+	width: calc(800 * var(--u));
+	height: calc(500 * var(--u));
+	pointer-events: none;
+}
+/* the board under it. The post goes down behind the cards to the end of the page, with one more board near the ground */
+.cat::before, .cat-tree::before {
+	content: '';
+	position: absolute;
+	top: 100%;
+	left: -2%;
+	width: 98%;
+	height: 0.75rem;
+	border-radius: 0.375rem;
+	background: linear-gradient(var(--board-light) 0.25rem, var(--board) 0);
+}
+.cat-tree {
+	--post: 1.25rem;
+	position: absolute;
+	z-index: -1;
+	top: calc(3.5rem + 500 * var(--cat-u) + 0.5rem);
+	bottom: 0;
+	left: max(0.6rem + 30%, 14rem);
+	width: calc(800 * var(--cat-u));
+	pointer-events: none;
+	background:
+		linear-gradient(var(--board-light) 0.25rem, var(--board) 0) 46% 100% / 70% 0.75rem no-repeat,
+		repeating-linear-gradient(var(--rope) 0 0.375rem, var(--rope-dark) 0.375rem 0.5rem) 46% 0 / var(--post) 100% no-repeat;
+}
+.cat-tree::before {
+	top: calc(100% - 9rem);
+}
+:root[data-theme='cats'] {
+	--board: #c08d61;
+	--board-light: #dcae80;
+	--rope: #e3c79f;
+	--rope-dark: #c9a676;
+	&.dark {
+		--board: #6f4a30;
+		--board-light: #93674a;
+		--rope: #a98357;
+		--rope-dark: #7d5c39;
+	}
+}
+.cat i {
+	position: absolute;
+	inset: 0 auto auto 0;
+	width: 100%;
+	height: calc(616 * var(--u));
+	background: var(--cat) 0 calc(var(--i) * -616 * var(--u)) / 100% auto no-repeat;
+}
+.cat .tail {
+	--i: 0;
+	transform-origin: calc(var(--tail-x) * var(--u)) calc(var(--tail-y) * var(--u));
+}
+.cat .iris {
+	--i: 1;
+}
+/* turned by next to nothing: Firefox moves it in whole pixels otherwise. The same for the back */
+.cat .pupils {
+	--i: 2;
+	transform: translate(calc(var(--x) * var(--u)), calc(var(--y) * var(--u))) rotate(0.02deg);
+	will-change: transform;
+}
+.cat :is(.back, .body) {
+	--i: 3;
+}
+.cat .back {
+	clip-path: inset(0 0 23.4% 54%);
+	transform-origin: 50% 81.2%;
+}
+.cat .body {
+	mask-image: linear-gradient(to right, #000 55%, #0000 63%), linear-gradient(to top, #000 26.3%, #0000 36%);
+}
+.cat .lids {
+	--i: 4;
+}
+.cat:not(.petted) .lids {
+	opacity: 0;
+}
+.cat.asleep {
+	& :is(.back, .body) {
+		--i: 5;
+	}
+	& i:not(.back, .body) {
+		display: none;
+	}
+}
+/* what one can click, nothing of the card */
+.cat b {
+	position: absolute;
+	inset: 0 12% 0 3%;
+	pointer-events: auto;
+	user-select: none;
+}
+.cat span {
+	position: absolute;
+	left: 101%;
+	color: var(--muted-foreground);
+	font-family: 'Fredoka', var(--font-sans);
+	font-size: 0.875rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+@media (width < 40rem) {
+	.cat {
+		left: 2rem;
+	}
+	.cat-tree {
+		display: none; /* text is as wide as the page here */
+	}
+}
+
+:root[data-theme='cats'] {
+	& body::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		background: url(./paw.svg);
+		opacity: 0.16;
+	}
+	&.dark body::before {
+		opacity: 0.09;
+	}
+	& [data-slot='card']:not([role='dialog'] *) {
+		box-shadow: 0 0 0 1px var(--border), 0 3px 0 1px color-mix(in oklab, var(--border) 60%, transparent);
+	}
+	& :is(h1, h2, h3, [data-slot='card-title'], [data-slot='empty-title'], [data-slot$='dialog-title'], [data-slot='collapsible-trigger'] .text-base) {
+		font-family: 'Fredoka', var(--font-sans);
+		font-weight: 600;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.cat .back {
+		animation: cat-breath 3s ease-in-out infinite alternate;
+	}
+	.cat .tail {
+		animation: cat-tail 1.9s ease-in-out infinite alternate;
+	}
+	.cat.petted .tail {
+		animation-duration: 4s;
+	}
+	.cat:not(.petted, .asleep) .lids {
+		animation: cat-blink 5.5s infinite;
+	}
+}
+@keyframes cat-breath {
+	from {
+		transform: rotate(0.02deg);
+	}
+	to {
+		transform: rotate(0.02deg) scaleY(1.025);
+	}
+}
+@keyframes cat-tail {
+	from {
+		transform: rotate(-8deg);
+	}
+	to {
+		transform: rotate(9deg);
+	}
+}
+@keyframes cat-blink {
+	0%, 96%, 99.2%, 100% {
+		opacity: 0;
+	}
+	96.6%, 98.6% {
+		opacity: 1;
+	}
+}

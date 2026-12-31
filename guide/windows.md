@@ -1,8 +1,8 @@
 # Windows
 
-Install **Windows 11 Pro**, **Windows 10 Pro** or **Windows Server 2025** without a USB stick, at the machine or in the
+Install **Windows 11 Pro**, **Windows 10 Pro** or **Windows Server 2025, 2022 or 2019** without a USB stick, at the machine or in the
 [web UI](clients.md#screen). Bring your own licence. Windows 10 and 11 also run without a key,
-not activated. Windows Server 2025 is a trial for 180 days, longer with your own key. The machine needs 4 GB of RAM.
+not activated. Windows Server is a trial for 180 days, longer with your own key. The machine needs 4 GB of RAM.
 
 When you add one, pick its language. To change it later, open its page under **Images**: it is downloaded again.
 

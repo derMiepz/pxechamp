@@ -109,10 +109,11 @@
 		background-size: 28px 28px, auto, auto;
 		background-attachment: fixed;
 	}
-	& [data-slot='card'] {
+	/* the box of a machine that fills the window has no edges */
+	& [data-slot='card']:not([role='dialog'] *) {
 		box-shadow: 0 0 0 2px var(--border), 0 6px 0 2px color-mix(in oklab, var(--border) 45%, transparent);
 	}
-	&.dark [data-slot='card'] {
+	&.dark [data-slot='card']:not([role='dialog'] *) {
 		box-shadow: 0 0 0 1px #ff6ec080, 0 0 24px #ff6ec026;
 	}
 	& :is(h1, h2, h3, [data-slot='card-title'], [data-slot='empty-title'], [data-slot$='dialog-title'], [data-slot='collapsible-trigger'] .text-base) {

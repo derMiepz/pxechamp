@@ -120,8 +120,11 @@ func (app *webApp) loadingFor(mac string) ([]byte, error) {
 	if name == "" {
 		name = app.randomSplash()
 	}
-	return paint(app.splashFile(name), url, name != "Weeb") // there she sits on the roof
+	return paint(app.splashFile(name), url, hasPixie(name))
 }
+
+// hasPixie: in Weeb she sits on the roof already, in Cats she would sit on the cats.
+func hasPixie(name string) bool { return name != "Weeb" && name != "Cats" }
 
 // textMode: a machine with so many columns is in text mode, as without a monitor. The smallest picture leaves 84.
 func textMode(cols int) bool { return cols == 80 || cols == 100 }
@@ -195,9 +198,7 @@ func paint(pic []byte, url string, pixie bool) ([]byte, error) {
 		}
 		draw.Draw(to, img.Bounds().Add(at), img, image.Point{}, draw.Over)
 	}
-	var b bytes.Buffer
-	err = png.Encode(&b, to)
-	return b.Bytes(), err
+	return encodePNG(to)
 }
 
 func paintCode(to draw.Image, url string) error {

@@ -58,7 +58,7 @@ func readCD(r io.ReaderAt, size int64) (cd *isoCD, image *io.SectionReader, err 
 		return nil, nil, errors.New("its boot catalog can't be read")
 	}
 	cd = &isoCD{}
-	platform := b[1]
+	platform, arm := b[1], false
 	for n := 32; n < len(b); n += 32 {
 		e := b[n : n+32]
 		at := int64(le.Uint32(e[8:])) * isoSector
@@ -85,6 +85,10 @@ func readCD(r io.ReaderAt, size int64) (cd *isoCD, image *io.SectionReader, err 
 		if media == 4 && diskHasEFI(image) || media == 0 && fatHas(io.NewSectionReader(r, at, size-at), "EFI", "BOOT", "BOOTX64.EFI") {
 			cd.UEFI = "{{.URL}}/" + file
 		}
+		arm = arm || media == 0 && fatHas(io.NewSectionReader(r, at, size-at), "EFI", "BOOT", "BOOTAA64.EFI")
+	}
+	if len(cd.arch()) == 0 && arm {
+		return nil, nil, errARM
 	}
 	if len(cd.arch()) == 0 {
 		return nil, nil, errors.New("its boot program is neither for BIOS nor for 64-bit UEFI")

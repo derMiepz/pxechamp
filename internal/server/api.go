@@ -121,6 +121,9 @@ func newWebApp(ab about, entries []*Entry, password string) (*webApp, error) {
 		return nil, err
 	}
 	upd.gone = cs.takeBack
+	if err := os.MkdirAll(themeDir(ab.Data), 0o755); err != nil { // there to copy into
+		slog.Error("theme", "err", err)
+	}
 	app := &webApp{db: db, auth: a, about: ab, upd: upd, clients: cs, isos: newISOs(db, ab.Data, upd), plugins: newPlugins(ab.Data, upd, entries), consoles: cs.consoles, installs: installs{runs: map[string]*installRun{}, gave: map[string]int64{}}, port: port, share: newWinShare(ab.Data),
 		screenKey: sshKeyFile(ab.Data, screenKeyFile, "the screen of Linux can not be shown"),
 		sshHost:   sshKeyFile(ab.Data, sshHostFile, "nobody can log in from a terminal"),
@@ -252,6 +255,7 @@ func (app *webApp) register(mux *http.ServeMux) {
 	api.HandleFunc("GET /api/splash/{name}", a.protect(app.handleSplashGet))
 	api.HandleFunc("PUT /api/splash/{name}", a.protect(app.handleSplash))
 	api.HandleFunc("DELETE /api/splash/{name}", a.protect(app.handleSplashDelete))
+	api.HandleFunc("GET /api/themes/{name}", a.protect(app.handleTheme))
 	app.registerISOs(api)
 	app.registerToolFiles(api)
 	app.registerDrivers(api)
@@ -433,7 +437,7 @@ func (app *webApp) handleState(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string]any{
 		"server": map[string]any{"listen": app.about.Listen, "data": app.about.Data, "pxe": app.about.PXE, "net": app.net.Load(), "base": app.net.Load().base, "interfaces": interfaces()},
-		"free":   free, "total": total, "logs": logs, "settings": s, "splash": app.splashList(), "secure_boot_key": fingerprint, "upgrade": app.upgradeState(),
+		"free":   free, "total": total, "logs": logs, "settings": s, "splash": app.splashList(), "themes": themes(app.about.Data), "secure_boot_key": fingerprint, "upgrade": app.upgradeState(),
 		"build": map[string]any{"version": version(), "commit": c, "time": buildTime, "dev": devBuild},
 	})
 }
@@ -765,7 +769,7 @@ const (
 
 // builtinSplash are the built-in pictures (scripts/splash.sh). An upload always ends in .png,
 // so the names cannot clash.
-var builtinSplash = []string{"Midnight", "Champ", "Network", "Weeb"}
+var builtinSplash = []string{"Midnight", "Champ", "Network", "Weeb", "Cats"}
 
 var splashName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.png$`)
 
@@ -945,7 +949,7 @@ func (app *webApp) handleSplashGet(w http.ResponseWriter, r *http.Request) {
 	}
 	// as a machine shows it, but without the QR code: that leads to the page that asks
 	if q := r.URL.Query(); q.Has("menu") || q.Has("loading") {
-		b, err := paint(app.splashFile(name), "", q.Has("loading") && name != "Weeb")
+		b, err := paint(app.splashFile(name), "", q.Has("loading") && hasPixie(name))
 		if err != nil {
 			internal(w, err)
 			return

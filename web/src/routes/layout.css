@@ -23,6 +23,12 @@
 	}
 }
 
+/* a bar without an end (Screen.svelte) */
+@keyframes through {
+	from { transform: translateX(-100%); }
+	to { transform: translateX(300%); }
+}
+
 /* --link: text color of links, primary unless a theme sets one (Champ light: the gold is too pale for text) */
 :root {
 	--link: var(--primary);

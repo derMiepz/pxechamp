@@ -42,7 +42,7 @@ func (upstream) RoundTrip(r *http.Request) (*http.Response, error) {
 		p = filepath.Join(p, "index.html")
 	}
 	rec := httptest.NewRecorder()
-	if to := redirects[r.URL.Host+r.URL.Path+"?"+r.URL.Query().Get("linkid")]; to != "" {
+	if to := redirects[r.URL.Host+r.URL.Path+"?"+r.URL.Query().Get("linkid")+r.URL.Query().Get("LinkID")+strings.TrimPrefix(r.URL.Query().Get("culture"), "en-us")]; to != "" {
 		rec.Header().Set("Location", to)
 		rec.WriteHeader(http.StatusFound)
 	} else if r.Method == http.MethodHead && strings.HasSuffix(p, ".iso") {
@@ -59,15 +59,25 @@ func (upstream) RoundTrip(r *http.Request) (*http.Response, error) {
 
 const evalISO = "https://software-static.download.prss.microsoft.com/dbazure/26100.32230.260111-0550.lt_release_svc_refresh_SERVER_EVAL_x64FRE_"
 
+// The older ones of the Evaluation Center.
+const (
+	eval2022 = "https://software-static.download.prss.microsoft.com/sg/download/888969d5-f34g-4e03-ac9d-1f9786c66749/"
+	eval2019 = "https://software-static.download.prss.microsoft.com/dbazure/988969d5-f34g-4e03-ac9d-1f9786c66749/"
+)
+
 // The catalogue in testdata was made by the packer of internal/cab, with a few lines like the
 // ones of Microsoft.
 const catalogueESD = "http://dl.delivery.mp.microsoft.com/files/CLIENTCONSUMER_RET_x64FRE_"
 
-// redirects of the upstreams, by HOST/PATH?linkid
+// redirects of the upstreams, by HOST/PATH?linkid and the culture, when that is not en-us
 var redirects = map[string]string{
 	"http.kali.org/dists/kali-rolling/main/installer-amd64/current/images/SHA256SUMS?": "https://http.kali.org/dists/kali-dev/main/installer-amd64/20261221+kali1+b1/images/SHA256SUMS",
 	"go.microsoft.com/fwlink/?2345730":                                                 evalISO + "en-us.iso",
 	"go.microsoft.com/fwlink/?2345827":                                                 evalISO + "de-de.iso",
+	"go.microsoft.com/fwlink/p/?2195280":                                               eval2022 + "SERVER_EVAL_x64FRE_en-us.iso",
+	"go.microsoft.com/fwlink/p/?2195280ru-ru":                                          eval2022 + "SERVER_EVAL_x64FRE_ru-ru.iso",
+	"go.microsoft.com/fwlink/p/?2195167":                                               eval2019 + "17763.3650.221105-1748.rs5_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso",
+	"go.microsoft.com/fwlink/p/?2195167it-it":                                          eval2019 + "7763.3650.221105-1748.rs5_release_svc_refresh_SERVER_EVAL_x64FRE_it-it.iso",
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -131,6 +141,7 @@ func TestResolveEntries(t *testing.T) {
 		"parrot":              "7.5 https://deb.parrot.sh/parrot/iso/7.5/Parrot-security-7.5_amd64.iso 37336807e077fa709fb4d8db75ada9dce0316b64e0badb046d21e0e99c369f97",
 		"tails":               "7.19.1 https://download.tails.net/tails/stable/tails-amd64-7.19.1/tails-amd64-7.19.1.iso 26722e1b1505997e10a661834f3c7d9c26b9da2970abae4fc27f6b97f2b29c0e",
 		"freedos":             "1.4 https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/distributions/1.4/FD14-LiveCD.zip 2020ff6bb681967fd6eff8f51ad2e5cd5ab4421165948cef4246e4f7fcaf6339",
+		"tinkeros":            "5.25.2 https://github.com/tinkeros/TinkerOS/releases/download/5.25.2/TinkerOS_MemDisk_5.25.2.ISO.C 4d26b8bba24ce039b22af73d61e0b277e6f4ef54e1350c117467dd399f14bebc",
 		"memtest":             "9.20 https://memtest.org/download/v9.20/mt86plus_9.20.binaries.zip https://memtest.org/download/v9.20/sha256sum.txt",
 		"zfsbootmenu":         "3.1.0 https://github.com/zbm-dev/zfsbootmenu/releases/download/v3.1.0/zfsbootmenu-recovery-x86_64-v3.1.0-linux6.12.tar.gz 01d7836a523245e394f8b938ea45b48fb809281e7c2f85fc2b7bf2665161f4d8",
 		"fedora":              "45 https://download.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-netinst-x86_64-45-1.4.iso https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-45-1.4-x86_64-CHECKSUM https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/iso/Fedora-Everything-45-1.4-x86_64-CHECKSUM",
@@ -143,6 +154,8 @@ func TestResolveEntries(t *testing.T) {
 		"rockylinux-9":        "9.9 https://dl.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-x86_64-boot.iso 2fda244142dcf746dcbfb476acd66f3ca757081edfa560f907c125142c47617c",
 		"rockylinux-8":        "8.10 https://dl.rockylinux.org/pub/rocky/8/isos/x86_64/Rocky-8.10-x86_64-boot.iso 5987b4b0bdbb3189e91248353d45e0bf37f05747b0ba746664a2d1e8e7936ed7",
 		"windows-server-2025": "26100.32230 " + evalISO + "en-us.iso",
+		"windows-server-2022": "20348.587 " + eval2022 + "SERVER_EVAL_x64FRE_en-us.iso",
+		"windows-server-2019": "17763.3650 " + eval2019 + "17763.3650.",
 		"windows-10-pro":      "19045.3803 http://dl.delivery.mp.microsoft.com/filestreamingservice/files/f7d48c2e-eb2c-4f13-97e1-45a08c90bcfe/19045.3803.",
 		"windows-11-pro":      "26300.10251 " + catalogueESD + "en-us.esd 1111111111111111111111111111111111111111111111111111111111111111",
 
@@ -188,6 +201,9 @@ func TestResolveLanguage(t *testing.T) {
 	for id, want := range map[string]string{
 		"windows-10-pro": "19045.3803-ja-jp http://dl.delivery.mp.microsoft.com/filestreamingservice/files/",
 		server2025:       "26100.32230-de-de https://",
+		// Microsoft's label of the one and the name of the other are wrong
+		"windows-server-2022": "20348.587-ru-ru https://",
+		"windows-server-2019": "17763.3650-it-it https://",
 	} {
 		sel, _ := selectEntries(entries, []string{id})
 		e := *sel[0]
