@@ -36,6 +36,8 @@ func TestWindowsUnattended(t *testing.T) {
 		{"core-bios", server2025, "Windows Server 2025 SERVERSTANDARDCORE", "Administrator", false, false, ""},
 		{"win11-virtio", win11, "Windows 11 Pro", "champ", true, false, virtioSCSI},
 		{"server-virtio", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, virtioBlk},
+		{"2022-virtio", server2022, "Windows Server 2022 SERVERSTANDARD", "Administrator", true, false, virtioSCSI},
+		{"2019-bios", server2019, "Windows Server 2019 SERVERSTANDARD", "Administrator", false, false, virtioBlk},
 		{"win10-virtio", win10, "Windows 10 Pro", "champ", true, false, virtioSCSI},
 		{"win11-proxmox", win11, "Windows 11 Pro", "champ", true, false, "proxmox"},
 		{"server-proxmox", server2025, "Windows Server 2025 SERVERSTANDARD", "Administrator", true, false, "proxmox"},
