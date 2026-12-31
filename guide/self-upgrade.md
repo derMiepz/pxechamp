@@ -17,7 +17,4 @@ Examples:
   pxechamp self-upgrade --check
 ```
 
-You can also upgrade in the [web UI](web.md#settings).
-
-Restart `pxechamp serve` afterwards. If the new one does not start, rename
-`pxechamp.old` beside it back to `pxechamp`.
+Restart `pxechamp serve` afterwards. If the new one does not start, rename `pxechamp.old` beside it back to `pxechamp`.
