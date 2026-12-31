@@ -125,6 +125,54 @@ func TestWindowsUnattended(t *testing.T) {
 	}
 }
 
+// TestWindowsLanguages has a Windows 11 in English and German: the submenu, the setup of the English one, then the German one
+// Unattended up to its desktop.
+func TestWindowsLanguages(t *testing.T) {
+	german := win11 + "-de-de"
+	if _, err := os.Stat(filepath.Join(winDir, german)); err != nil {
+		t.Skip(err)
+	}
+	n, logs := newWindows(t, win11)
+	id, v, _ := strings.Cut(german, "/")
+	dir := n.path("data/entries/" + id + ".de-de")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.Symlink(filepath.Join(winDir, german), filepath.Join(dir, v))
+	os.Symlink(v, dir+"/current")
+	n.api(t, "PUT", "/entries/"+id, `{"language":"de-de"}`) // its update fails without internet, and it stays in the menu
+
+	vm, ip := n.clientHW(t, true, 4096, "e1000e", append([]string{"-cpu", "host", "-smp", "4"}, n.pc11(t, false)...)...)
+	mac := fmt.Sprintf("52:54:00:99:00:%02x", macs.Load())
+	menu := fetched(ip, "/client/next", "200")
+	logs.wait(t, "menu", 180*time.Second, menu)
+	time.Sleep(2 * time.Second)
+	items := menuItems(get(t, "/boot.ipxe"), "efi")
+	n.sendkeys(t, vm, append(slices.Repeat([]string{"down"}, slices.Index(items, id)-slices.Index(items, "local")), "ret")...)
+	time.Sleep(2 * time.Second)
+	t.Log(n.screendump(t, vm, vm+"-submenu"))
+	n.sendkeys(t, vm, "ret")
+	n.waitScreen(t, vm, 10*time.Minute, setupShown)
+	n.still(t, vm, 10*time.Second)
+	t.Log(n.screendump(t, vm, vm+"-setup"))
+	if s := n.api(t, "GET", "/v1/machines", ""); !strings.Contains(s, ` · English (Setup)"`) {
+		t.Errorf("setup: %s", s)
+	}
+
+	n.api(t, "PUT", "/v1/machines/"+mac, `{"next":"`+id+`.de-de/unattended"}`)
+	n.monitor(t, vm, "system_reset")
+	offer := n.installState(t, vm, mac, "waiting", 15*time.Minute)
+	if !strings.Contains(offer, `"keymap":"de"`) {
+		t.Errorf("not the German one: %s", offer)
+	}
+	run := regexp.MustCompile(`"id":"(\w+)"`).FindStringSubmatch(offer)
+	password := regexp.MustCompile(randomPassword).FindString(offer)
+	n.api(t, "PUT", "/install/"+mac, fmt.Sprintf(`{"id":"%s","confirm":true,"image":"Windows 11 Pro","disk":"Disk 0","hostname":"winbox","user":"champ","password":"%s","timezone":"Europe/Vienna","keymap":"de"}`, run[1], password))
+	n.installState(t, vm, mac, "done", 90*time.Minute)
+	time.Sleep(3 * time.Minute) // the first sign-in goes on
+	t.Log(n.screendump(t, vm, vm+"-desktop"))
+}
+
 // oldCPU says that it is an AMD FX of 2012, which Windows 11 does not support. For a host with an AMD CPU: WinPE hangs when the
 // maker is another one.
 const oldCPU = "host,family=21,model=2,stepping=0"

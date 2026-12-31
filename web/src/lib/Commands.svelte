@@ -8,6 +8,7 @@
 	import { cut } from '#lib/commands.js';
 	import { addISOs, addLink } from '#lib/isos.svelte.js';
 	import { bytes, clientName, connected, matches, sortClients } from '#lib/format.js';
+	import { versionText } from '#lib/image.js';
 	import { allThemes, prefs, showTheme } from '#lib/prefs.svelte.js';
 	import { addImage, data, run } from '#lib/store.svelte.js';
 	import { choices, chosen, setNext } from '#lib/NextBoot.svelte';
@@ -114,7 +115,7 @@
 				...Object.entries(cards).flatMap(([on, titles]) => titles.map((label) => ({ id: `${on} ${label}`, label, more: on, typed: true, Icon: ArrowRightIcon, run: () => goCard(on, label) })))
 			],
 			Images: [
-				...added.map((e) => ({ id: e.id, label: e.name, more: e.version, tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })),
+				...added.map((e) => ({ id: e.id, label: e.name, more: versionText(e), tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })),
 				...others.map((e) => ({ id: `add ${e.id}`, label: `Add ${e.name}`, more: e.download_size && bytes(e.download_size), tags: [e.category, e.id, ...(e.tags ?? [])], typed: true, entry: e, run: () => ((went = !!e.languages), addImage(e)) }))
 			],
 			Settings: [

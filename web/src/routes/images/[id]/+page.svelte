@@ -5,21 +5,20 @@
 	import { untrack } from 'svelte';
 	import { api } from '#lib/api.js';
 	import { addImage, asked, data, load, run, updateNow } from '#lib/store.svelte.js';
-	import { ago, bytes, dateTime, languageItems } from '#lib/format.js';
-	import { isBusy, percent, progressText } from '#lib/image.js';
+	import { ago, bytes, dateTime } from '#lib/format.js';
+	import { isBusy, percent, progressText, wasThere } from '#lib/image.js';
 	import BackLink from '#lib/BackLink.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import EditText from '#lib/EditText.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
+	import Languages from '#lib/Languages.svelte';
 	import OwnBadge from '#lib/OwnBadge.svelte';
-	import SearchSelect from '#lib/SearchSelect.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
-	import DownloadIcon from '@lucide/svelte/icons/download';
 	import DiscIcon from '@lucide/svelte/icons/disc-3';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RefreshIcon from '@lucide/svelte/icons/refresh-cw';
@@ -44,7 +43,7 @@
 		if (!e) return [];
 		if (isBusy(e)) return [progressText(e)];
 		if (e.problem) return ['Not in the menu', e.problem, 'text-destructive'];
-		if (e.status === 'failed') return [e.version ? 'Update failed, the old version stays' : 'Download failed', e.error, 'text-destructive'];
+		if (e.status === 'failed') return [wasThere(e) ? 'Update failed, the old version stays' : 'Download failed', e.error, 'text-destructive'];
 		if (e.status === 'pending') return ['Not downloaded', '', 'text-warning'];
 		return ['In the menu'];
 	});
@@ -70,14 +69,6 @@
 	async function rename(name) {
 		await api.put(isoPath, { name });
 		await load().catch(() => {}); // it is saved
-	}
-
-	// a Windows: the picked one shows until the reload brings it
-	let language = $state(''), changing = $state(false);
-	const languages = $derived(languageItems(e?.languages ?? []));
-	async function changeLanguage() {
-		await run(() => api.put(`/entries/${id}`, { language }));
-		language = '';
 	}
 
 	// another image in the menu that boots the same files: they stay, and so does their download
@@ -156,7 +147,7 @@
 					{#if same}{@render row('Same system', same.name, same.enabled ? 'Is in the menu, too, and keeps itself current.' : 'In Add image, and keeps itself current. An ISO stays as it is.')}{/if}
 				{/if}
 				{#if e.downloads}
-					{@render row('Version', e.version || '–')}
+					{#if !(e.added?.length > 1)}{@render row('Version', e.version || '–')}{/if}
 					{@render row('Size', e.version ? bytes(e.size) : '–')}
 					{@render row('Last update', when(e.installed_at))}
 					{@render row('Last check', when(e.checked_at))}
@@ -175,26 +166,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	{#if e.languages}
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>Language</Card.Title>
-				<Card.Description>Another language downloads this Windows again.</Card.Description>
-			</Card.Header>
-			<Card.Content>
-				<SearchSelect items={languages} value={language || e.language} onpick={(l) => l !== e.language && ((language = l), (changing = true))} aria-label="Language" />
-			</Card.Content>
-		</Card.Root>
-		<ConfirmDialog
-			bind:open={() => changing, (open) => ((changing = open), open || (language = ''))}
-			title="Change to {languages.find((l) => l.value === language)?.label}?"
-			confirm="Download"
-			keep="Cancel"
-			variant="default"
-			Icon={DownloadIcon}
-			onconfirm={changeLanguage}>Downloads about {bytes(e.download_size)}. Until then the one that is there stays, then it is deleted.</ConfirmDialog
-		>
-	{/if}
+	{#if e.languages}<Languages {e} />{/if}
 
 	{#if e.kernel}
 		<Card.Root>

@@ -134,7 +134,11 @@ func (p *plugins) scan() {
 	}
 }
 
-func (p *plugins) isBuiltIn(id string) bool { return hasEntry(p.builtIn, id) }
+// isBuiltIn: the ID is taken, also by a language of a Windows.
+func (p *plugins) isBuiltIn(id string) bool {
+	e := p.upd.entry(id)
+	return hasEntry(p.builtIn, id) || e != nil && !e.plugin
+}
 
 func hasEntry(entries []*Entry, id string) bool {
 	return slices.ContainsFunc(entries, func(e *Entry) bool { return e.ID == id })

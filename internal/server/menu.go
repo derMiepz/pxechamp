@@ -140,7 +140,7 @@ type menuOptions struct {
 // menuOrder sorts entries as the menu and the web UI list them: by category, then by name (or sort),
 // upper and lower case alike.
 func menuOrder(entries []*Entry) []*Entry {
-	return slices.SortedFunc(slices.Values(entries), func(a, b *Entry) int {
+	return slices.SortedStableFunc(slices.Values(entries), func(a, b *Entry) int {
 		return cmp.Or(slices.Index(categories, a.Category)-slices.Index(categories, b.Category), strings.Compare(strings.ToLower(cmp.Or(a.Sort, a.Name)), strings.ToLower(cmp.Or(b.Sort, b.Name))))
 	})
 }
@@ -160,13 +160,19 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		if e.missing(data) {
 			continue
 		}
+		langs := []*Entry{e}
+		if e.Languages != nil {
+			if langs = startable(entries, opt.States, e, data); langs[0] != e { // it is in the row of the first
+				continue
+			}
+		}
 		label := e.Name
 		if e.downloads() {
 			v := installed(data, e.files())
 			if v == "" {
 				continue
 			}
-			if e.Uses == "" && !e.systems() { // else it is the version of another image, or of several systems
+			if e.Uses == "" && !e.systems() && len(langs) == 1 { // else it is the version of another image, or of several systems or languages
 				label += " " + v
 			}
 		}
@@ -194,7 +200,7 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		if e.CustomFiles {
 			lines = loadCustom + lines
 		}
-		choices, def := e.choices(data)
+		choices, def := allChoices(langs, opt.States, data)
 		if e.Category != group {
 			group = e.Category
 			items = append(items, "item --gap", "item --gap "+strings.ToUpper(group[:1])+group[1:])
@@ -235,8 +241,11 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 		}
 		var picks, boots []string
 		for _, c := range choices {
-			id := e.ID + "/" + c.id
-			lines, _ := e.ipxe(url+c.dir, strings.TrimSpace(c.args+" "+st.Args)) // the same template as above
+			from := url
+			if c.of != e {
+				from = base + "/files/" + c.of.ID
+			}
+			lines, _ := e.ipxe(from+c.dir, strings.TrimSpace(c.args+" "+st.Args)) // the same template as above
 			if unsigned {
 				lines = notSigned + lines
 			}
@@ -244,19 +253,19 @@ func writeMenu(w io.Writer, ip net.IP, base string, entries []*Entry, data strin
 			if scan >= 0 {
 				name = "Test " + name
 			}
-			picks, boots = append(picks, item(id+" "+name)), append(boots, ":"+id+"\n"+lines)
+			picks, boots = append(picks, item(c.id+" "+name)), append(boots, ":"+c.id+"\n"+lines)
 		}
 		switch {
 		case len(choices) == 0 || def < 0:
 			sections = append(sections, ":"+e.ID+"\n"+lines)
 		case len(choices) == 1:
-			sections = append(sections, ":"+e.ID+"\nset target "+e.ID+"/"+choices[0].id+"\n"+startPicked)
+			sections = append(sections, ":"+e.ID+"\nset target "+choices[0].id+"\n"+startPicked)
 		case scan >= 0:
 			items[scan] = "item /hardware Hardware ${} >"
 			picks = append(append([]string{"item hwinfo Show hardware"}, picks...), line[1:]...)
-			sections = append(sections, submenu("/hardware", "/hardware", "Hardware", e.ID+"/"+choices[def].id, picks))
+			sections = append(sections, submenu("/hardware", "/hardware", "Hardware", choices[def].id, picks))
 		default: // it waits for a key: a next boot has to name the choice (target in clients.go)
-			sections = append(sections, submenu(e.ID, e.ID, label, e.ID+"/"+choices[def].id, picks))
+			sections = append(sections, submenu(e.ID, e.ID, label, choices[def].id, picks))
 		}
 		if def < 0 {
 			sections = append(sections, submenu("/page/"+e.ID, e.ID, label, e.ID, append([]string{"item " + e.ID + " Start normally"}, picks...)))
