@@ -76,6 +76,7 @@ paths:
       responses:
         "204": {description: Set}
         "400": {$ref: "#/components/responses/Refused"}
+        "409": {description: Too late for `next`. The machine installs itself and erases its disk already.}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -274,13 +275,16 @@ components:
           type: object
           description: Quick install or Windows Unattended, only while it is on this machine
           properties:
-            state: {type: string, description: "starting, conflict, waiting, keyboard, answered, started, loading, writing, finishing, done or failed", example: writing}
+            state: {type: string, description: "starting, conflict, waiting, auto (it installs itself in a moment), keyboard, answered, started, loading, writing, finishing, done or failed", example: writing}
             percent: {type: integer, example: 40}
             seconds: {type: integer, description: Since it began to start, example: 30}
             hostname: {type: string, example: nas}
             system: {type: string, example: Debian 13}
             text: {type: string, description: Why it failed, example: ""}
             unattended: {type: boolean, description: It is Windows Unattended, example: false}
+            stops: {type: boolean, description: It installs itself and has erased nothing yet. An empty `next` stops it, example: false}
+            erases: {type: string, description: "With stops: this disk", example: 256 GB Samsung SSD 860 S3Z1NB0K}
+            left: {type: integer, description: "With auto: the seconds until it erases the disk", example: 23}
         hwtest: {$ref: "#/components/schemas/HardwareTest", description: The last hardware test}
         awaits:
           type: object
@@ -312,6 +316,15 @@ components:
           properties:
             at: {type: string, format: date-time, example: "2027-01-15T14:28:00Z"}
             came: {type: string, description: "network: it asked for the network, disk: it started from its disk. Empty: not yet", example: network}
+        plan:
+          type: object
+          description: "It installs itself at its next boot, allowed in the web UI. A token can't start it then: 409"
+          properties:
+            system: {type: string, example: Debian 13}
+            hostname: {type: string, description: Of the new system, example: pc-1}
+            disk: {type: string, description: That gets erased, example: 500 GB Samsung SSD 870 S5Y1NX0T}
+            until: {type: string, format: date-time, example: "2027-01-16T14:28:00Z"}
+        stopped: {type: string, description: Why it did not install itself, example: the machine booted from another network card}
     Details:
       type: object
       properties:

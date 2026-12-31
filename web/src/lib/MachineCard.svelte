@@ -93,7 +93,7 @@
 	// all of it in sight, for who looks at it, waits for it or came for it
 	async function look(wants) {
 		await tick();
-		if (!wants || large || !card) return;
+		if (!wants || large || !card || c.install?.stops) return; // Cancel is on top of the page
 		const { top, bottom } = card.getBoundingClientRect();
 		if (top < 0 || bottom > innerHeight) card.scrollIntoView({ behavior: 'smooth' });
 	}

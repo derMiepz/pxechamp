@@ -62,10 +62,16 @@ type installRun struct {
 	scripts  string // lines for install.sh, those that are always on: the same
 	boot     int64  // the start of the machine for which it gets them, 0 = it does not
 	password string // the random one that the web UI proposes, and shows again at the end
+
+	made   time.Time
+	still  time.Time // since when it shows the disks that it has, zero = its screen is not there yet
+	plan   *plan     // it goes by itself (zerotouch.go), nil = it asks
+	note   string    // why it did not, for its screen
+	serial string    // of the machine
 }
 
 // installStatus is what the web UI shows. State: none, conflict (two say that they are this machine),
-// waiting, keyboard (somebody goes on at the machine), answered, started, loading, writing, done, failed.
+// waiting, auto (it goes by itself in a moment), keyboard (somebody goes on at the machine), answered, started, loading, writing, done, failed.
 type installStatus struct {
 	ID       string        `json:"id"` // of this start of the installer and its disks: answers for another one are refused
 	State    string        `json:"state"`
@@ -75,6 +81,7 @@ type installStatus struct {
 	Address  string        `json:"address"`
 	User     string        `json:"user,omitempty"`     // both only at the end, and only when
 	Password string        `json:"password,omitempty"` // the password is a random one
+	Planned  bool          `json:"planned,omitempty"`  // by zero touch: the password stays for a day
 	Page     string        `json:"page,omitempty"`     // where the new system goes on in the browser
 	Offer    *installOffer `json:"offer,omitempty"`
 }
@@ -145,7 +152,8 @@ type installDisk struct {
 	Size   int64    `json:"size"`
 	Model  string   `json:"model"`
 	Serial string   `json:"serial"`
-	Has    []string `json:"has"` // the partitions and file systems on it, none: it is empty for sure
+	Has    []string `json:"has"`           // the partitions and file systems on it, none: it is empty for sure
+	IDs    []string `json:"ids,omitempty"` // the EUI-64 and the NGUID of an NVMe disk, which Windows tells as its serial number
 }
 
 type installAnswers struct {
@@ -607,7 +615,7 @@ func (l *installs) find(mac string) (run *installRun, conflict bool) {
 		if waits {
 			waiting++
 		}
-		if run == nil || waits || run.status.State != "waiting" && i.until.After(run.until) {
+		if run == nil || waits || run.status.State != "waiting" && i.made.After(run.made) {
 			run = i
 		}
 	}
@@ -624,7 +632,10 @@ type installNow struct {
 	Percent int    `json:"percent"`
 	Seconds int    `json:"seconds,omitempty"` // since it began to start
 
-	Unattended bool `json:"unattended,omitempty"` // it is a Windows
+	Unattended bool   `json:"unattended,omitempty"` // it is a Windows
+	Stops      bool   `json:"stops,omitempty"`      // it installs itself, and has not erased anything yet
+	Erases     string `json:"erases,omitempty"`     // then: this disk
+	Left       int    `json:"left,omitempty"`       // in so many seconds, 0 = when the image is loaded
 
 	// for the message on every page when it is through
 	Hostname string `json:"hostname,omitempty"`
@@ -641,8 +652,15 @@ func (l *installs) now(mac string) *installNow {
 	case conflict:
 		return &installNow{State: "conflict"}
 	case run != nil:
-		s := run.status
-		return &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil}
+		s := run.shown()
+		n := &installNow{State: s.State, Percent: s.Percent, Hostname: s.Hostname, Text: s.Text, System: run.offer.system(run.image).Label, Unattended: run.offer.Windows != nil, Stops: run.stops()}
+		if n.Stops {
+			n.System, n.Erases = run.plan.system, run.plan.disk.about()
+		}
+		if n.Stops && s.State == "auto" {
+			n.Left = run.left()
+		}
+		return n
 	}
 	return nil
 }
@@ -677,8 +695,12 @@ func (o installOffer) system(id string) installSystem {
 //     for every installation, an empty line and the QR code
 //   - only the token (and its disks, when they have changed), again and again while it waits: state=waiting, open (somebody has the page
 //     in the web UI open), conflict, keyboard, start and the answers, or gone
-//   - keyboard=1: somebody goes on at the machine. The answers all the same when the web UI was first
+//     With auto come the seconds left, the disk that it erases, and what the plan does: plan=disk|system|name|user|time zone|keyboard,
+//     for a Windows installs=its name
+//   - keyboard=1: somebody goes on at the machine. The answers all the same when the web UI was first. In Windows Setup there is
+//     nothing to go on with: it waits for the web UI then
 //   - start=SYSTEM, hostname, address: the installation starts from the keyboard
+//   - erase=1: one that goes by itself asks once more: erase=yes or no
 //   - state, percent, text: how the installation goes
 //
 // There is no login here, so the hash of the saved password and the post-install scripts are given out as
@@ -702,8 +724,16 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("new") != "" {
 		app.clients.installerCame(mac)
 	}
+	var stopped *installRun
+	plan := app.clients.takePlan(mac, boot, r.PostFormValue("new") != "")
+	if boot != 0 && r.PostForm.Has("disks") {
+		app.clients.knowsDisks(mac, readDisks(r))
+	}
 	done, system := "", installedOS{} // the MAC, at the end
 	defer func() {
+		if i := stopped; i != nil {
+			app.clients.planStopped(i.offer.MAC, i.note)
+		}
 		if done != "" { // after the other lock
 			app.clients.installed(done, system, r.PostFormValue("network") == "late")
 		}
@@ -720,10 +750,12 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		l.room()
 		if i != nil || offer.MAC == "" || len(l.runs) >= maxInstalls {
 			http.Error(w, "no MAC, a used token, or too many machines wait", http.StatusServiceUnavailable)
 			return
 		}
+		_, serial, _ := readMachine(r.PostFormValue("machine"))
 		code, err := qrcode.Text(app.webURL() + "/install/" + offer.MAC)
 		d, err2 := loadInstallDefaults(app.db)
 		last, err3 := getSetting(app.db, "installed_last")
@@ -734,7 +766,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		if offer.Image == "" && offer.system(last).ID != "" {
 			offer.Image = last
 		}
-		i = &installRun{until: time.Now().Add(installWaits), offer: offer, token: token, status: installStatus{ID: rand.Text(), State: "waiting"}}
+		i = &installRun{made: time.Now(), plan: plan, serial: serial, until: time.Now().Add(installWaits), offer: offer, token: token, status: installStatus{ID: rand.Text(), State: "waiting"}}
 		for _, s := range offer.Systems {
 			fmt.Fprintf(w, "system=%s|%s\n", s.ID, s.Label)
 			if s.Whole {
@@ -748,6 +780,9 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 			if d.Saved {
 				io.WriteString(w, "password=saved\n")
 			}
+		}
+		if plan != nil {
+			io.WriteString(w, "auto=1\n"+i.planLines())
 		}
 		fmt.Fprintf(w, "image=%s\nuser=%s\nkeymap=%s\ntimezone=%s\n", offer.Image, d.User, d.Keymap, d.Zone)
 		for _, s := range d.Scripts {
@@ -765,12 +800,27 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s := &i.status
-	before, percent := s.State, s.Percent
-	switch state := r.PostFormValue("state"); {
-	case s.State == "answered":
+	before, percent, still := s.State, s.Percent, i.still
+	start := func() {
 		io.WriteString(w, "state=start\n"+i.answers)
 		s.State, i.answers, i.until = "started", "", time.Now().Add(i.kept())
+	}
+	switch state := r.PostFormValue("state"); {
+	case r.PostForm.Has("erase"):
+		io.WriteString(w, i.mayErase())
+	case s.State == "answered":
+		start()
 	case s.State == "waiting" && r.PostFormValue("keyboard") != "":
+		if i.plan != nil {
+			i.note, stopped = "somebody pressed a key at the machine", i
+			i.plan.stop(i.note)
+			i.plan = nil
+		}
+		if i.offer.Windows != nil {
+			i.until = time.Now().Add(installWaits)
+			fmt.Fprintf(w, "state=waiting\nnote=Not by itself: %s\n", i.note)
+			break
+		}
 		s.State, i.until, i.password = "keyboard", time.Now().Add(installKept), ""
 	case s.State == "keyboard" && r.PostFormValue("start") != "":
 		i.image, i.until = r.PostFormValue("start"), time.Now().Add(installKept)
@@ -787,16 +837,39 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "state=keyboard\n")
 	case s.State == "waiting":
 		if r.PostForm.Has("disks") { // others than before: nobody confirms what is not on the page
-			i.offer.Disks, s.ID = readDisks(r), rand.Text()
+			i.offer.Disks, s.ID, i.still = readDisks(r), rand.Text(), time.Now()
+		}
+		if i.still.IsZero() { // from now on somebody can read there that a key stops it
+			i.still = time.Now()
 		}
 		i.until = time.Now().Add(installWaits)
 		state = "waiting"
 		if _, conflict := l.find(i.offer.MAC); conflict {
 			state = "conflict"
+			if i.plan != nil {
+				i.plan, i.note, stopped = nil, "two installers say that they are this machine", i
+			}
+		} else if i.plan != nil && i.plan.stopped() != "" { // the machine knows it already
+			i.note, i.plan = i.plan.stopped(), nil
+		} else if i.plan != nil && time.Since(i.still) < planSettles {
+			state = "auto"
+		} else if i.plan != nil {
+			if err := app.startPlan(i); err == nil {
+				start()
+				break
+			} else {
+				i.plan, i.note, stopped = nil, err.Error(), i
+			}
 		} else if time.Since(i.asked) < installWaits {
 			state = "open"
 		}
 		fmt.Fprintf(w, "state=%s\n", state)
+		if state == "auto" {
+			io.WriteString(w, i.planLines())
+		}
+		if i.note != "" {
+			fmt.Fprintf(w, "note=Not by itself: %s\n", i.note)
+		}
 	case state == "password" && i.secret != "":
 		io.WriteString(w, passwordScript(i.offer.Windows.url, token, i.secret))
 		return
@@ -810,6 +883,9 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 				system.Scripts, system.Token = append(system.Scripts, plainText(name, 64)), sha(token)
 			}
 		}
+		if i.plan != nil && (state == "done" || state == "failed") {
+			i.until = time.Now().Add(passwordLives)
+		}
 		if state == "done" && i.offer.Windows == nil && i.offer.system(i.image).ID != "" {
 			if err := setSetting(app.db, "installed_last", i.image); err != nil {
 				slog.Error("quick install", "err", err)
@@ -818,7 +894,7 @@ func (app *webApp) handleInstaller(w http.ResponseWriter, r *http.Request) {
 	default:
 		io.WriteString(w, "state=gone\n")
 	}
-	if s.State != before || s.Percent != percent {
+	if s.State != before || s.Percent != percent || i.still != still {
 		app.upd.ev.send("machine", nil)
 	}
 }
@@ -879,9 +955,9 @@ func readDisks(r *http.Request) []installDisk {
 			if n := len(disks); n > 0 {
 				disks[n-1].Has = append(disks[n-1].Has, has)
 			}
-		} else if f := strings.Split(line, "|"); len(f) == 4 {
-			size, _ := strconv.ParseInt(f[1], 10, 64)
-			disks = append(disks, installDisk{f[0], size, f[2], f[3], []string{}})
+		} else if d, ok := readDisk(line); ok {
+			d.Has = []string{}
+			disks = append(disks, d)
 		}
 	}
 	return disks
@@ -898,7 +974,7 @@ func (app *webApp) handleInstallStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i.asked = time.Now()
-	s := i.status
+	s := i.shown()
 	if s.State != "done" {
 		s.User = ""
 	} else {
@@ -922,18 +998,24 @@ func (app *webApp) handleInstallStatus(w http.ResponseWriter, r *http.Request) {
 // fillOffer adds what the server knows: the systems, what is saved, a random password if none is.
 func (app *webApp) fillOffer(i *installRun) error {
 	d, err := loadInstallDefaults(app.db)
+	d = d.of(i.offer.Windows)
 	i.offer.Defaults = d
-	if i.offer.Windows != nil { // the hash is one for Linux
-		d = installDefaults{User: d.Windows.User, Keymap: d.Windows.Keymap, Zone: d.Windows.Zone, AnswerFiles: d.AnswerFiles}
-		if i.offer.Windows.Server {
-			d.User = "Administrator"
-		}
-		i.offer.Defaults = d
-	}
 	if err == nil && !d.Saved && i.password == "" && i.status.State == "waiting" {
 		i.password, err = app.randomPassword()
 	}
 	return cmp.Or(err, app.addSystems(&i.offer))
+}
+
+// of returns those for a Linux, or for that Windows.
+func (d installDefaults) of(win *winInstall) installDefaults {
+	if win == nil {
+		return d
+	}
+	d = installDefaults{User: d.Windows.User, Keymap: d.Windows.Keymap, Zone: d.Windows.Zone, AnswerFiles: d.AnswerFiles} // the hash is one for Linux
+	if win.Server {
+		d.User = "Administrator"
+	}
+	return d
 }
 
 // addSystems lists the systems that are picked and downloaded.
@@ -993,38 +1075,49 @@ func (app *webApp) handleInstallAnswers(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if a.Confirm {
-		hash := i.offer.Defaults.Hash
-		if i.offer.system(a.Image).Whole {
-			hash = ""
+		if i.plan != nil { // somebody was faster
+			i.plan.start()
+			i.plan = nil
 		}
-		if a.Password != "" && i.offer.Windows == nil {
-			var err error
-			if hash, err = hashInstall(a.Password); err != nil {
-				internal(w, err)
-				return
-			}
+		if err := i.give(a); err != nil {
+			internal(w, err)
+			return
 		}
-		if a.Password != i.password {
-			i.password = ""
-		}
-		ticked := func(s installScript) bool { return slices.Contains(a.Scripts, s.ID) }
-		i.answers = fmt.Sprintf("image=%s\ndisk=%s\nhostname=%s\nuser=%s\nhash=%s\naddress=%s\ngateway=%s\ndns=%s\ntimezone=%s\nkeymap=%s\n%s%s",
-			a.Image, a.Disk, a.Hostname, a.User, hash, a.Address, a.Gateway, a.DNS, a.Timezone, a.Keymap, i.offer.Defaults.scriptLines(ticked), keyLines(a.Keys))
-		if win := i.offer.Windows; win != nil {
-			var err error
-			if own := i.offer.Defaults.answerFile(a.Image); own != nil {
-				i.answers, a.Hostname, a.User, a.Password = own.Text, own.Name, "", ""
-			} else if i.answers, err = a.answerFile(win, i.token); err != nil {
-				internal(w, err)
-				return
-			}
-		}
-		if i.offer.Windows != nil {
-			i.secret = a.Password
-		}
-		i.image = a.Image
-		i.status = installStatus{ID: a.ID, State: "answered", Hostname: a.Hostname, Address: a.Address, User: a.User}
-		i.until = time.Now().Add(installKept)
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// give puts the checked answers where the machine gets them.
+func (i *installRun) give(a installAnswers) error {
+	hash := i.offer.Defaults.Hash
+	if i.offer.system(a.Image).Whole {
+		hash = ""
+	}
+	if a.Password != "" && i.offer.Windows == nil {
+		var err error
+		if hash, err = hashInstall(a.Password); err != nil {
+			return err
+		}
+	}
+	if a.Password != i.password {
+		i.password = ""
+	}
+	ticked := func(s installScript) bool { return slices.Contains(a.Scripts, s.ID) }
+	i.answers = fmt.Sprintf("image=%s\ndisk=%s\nhostname=%s\nuser=%s\nhash=%s\naddress=%s\ngateway=%s\ndns=%s\ntimezone=%s\nkeymap=%s\n%s%s",
+		a.Image, a.Disk, a.Hostname, a.User, hash, a.Address, a.Gateway, a.DNS, a.Timezone, a.Keymap, i.offer.Defaults.scriptLines(ticked), keyLines(a.Keys))
+	if win := i.offer.Windows; win != nil {
+		var err error
+		if own := i.offer.Defaults.answerFile(a.Image); own != nil {
+			i.answers, a.Hostname, a.User, a.Password = own.Text, own.Name, "", ""
+		} else if i.answers, err = a.answerFile(win, i.token); err != nil {
+			return err
+		}
+	}
+	if i.offer.Windows != nil {
+		i.secret = a.Password
+	}
+	i.image = a.Image
+	i.status = installStatus{ID: a.ID, State: "answered", Hostname: a.Hostname, Address: a.Address, User: a.User}
+	i.until = time.Now().Add(installKept)
+	return nil
 }
