@@ -5,6 +5,7 @@
 	import { setMode, setTheme, theme } from 'mode-watcher';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
+	import { cut } from '#lib/commands.js';
 	import { addISOs, addLink } from '#lib/isos.svelte.js';
 	import { bytes, clientName, connected, matches, sortClients } from '#lib/format.js';
 	import { allThemes, prefs, showTheme } from '#lib/prefs.svelte.js';
@@ -124,7 +125,6 @@
 			Guide: guide.map((i) => ({ ...i, typed: true }))
 		};
 	});
-	const FEW = 5; // machines, before something is typed
 	const hits = $derived.by(() => {
 		let groups;
 		if (step) groups = { [step.title]: step.items() };
@@ -136,20 +136,13 @@
 			groups = { Recent: last, ...all, Actions: [...one, ...all.Actions.slice(-2)] };
 			for (const g in groups) if (g !== 'Recent') groups[g] = rest(groups[g]);
 		}
-		return Object.entries(groups)
-			.map(([heading, items]) => {
-				const fit = items.filter((i) => matches(search, i.label, i.more, i.tags)), few = heading === 'Machines' && !search.trim() && !step;
-				return { heading, items: few ? fit.slice(0, FEW) : fit, left: few ? fit.length - FEW : 0 };
-			})
-			.filter((g) => g.items.length);
+		const most = { Machines: !step && !search.trim() ? 5 : undefined, Guide: 3 };
+		return Object.entries(groups).map(([heading, items]) => ({ heading, items: items.filter((i) => matches(search, i.label, i.more, i.tags)), most: most[heading] }));
 	});
 	// a row costs some milliseconds: the first ones, and more while one scrolls
 	const ROWS = 30;
 	let rows = $state(ROWS);
-	const found = $derived.by(() => {
-		let room = rows;
-		return hits.map((g) => ({ ...g, items: g.items.slice(0, Math.max(0, room)), left: (room -= g.items.length) < 0 ? 0 : g.left })).filter((g) => g.items.length);
-	});
+	const found = $derived(cut(hits, rows));
 
 	function pick(item) {
 		if (Object.values(all).flat().includes(item)) { // none of a second list
@@ -160,6 +153,22 @@
 		item.run();
 	}
 	const back = () => ((step = step.up), (search = ''));
+	// before the component, which has Home and End for the list: they are of the text, with Ctrl of the list
+	function keydown(ev) {
+		if (['Home', 'End'].includes(ev.key) && !ev.ctrlKey) return ev.stopPropagation();
+		if (step && !search && ev.key === 'Backspace') return ev.preventDefault(), back();
+		const way = { PageDown: 1, PageUp: -1 }[ev.key];
+		if (!way) return;
+		ev.preventDefault();
+		const items = [...list.querySelectorAll('[data-slot=command-item]')], from = items.findIndex((i) => i.dataset.value === at);
+		if (from < 0) return;
+		const far = (i) => Math.abs(i.offsetTop - items[from].offsetTop) <= list.clientHeight - i.offsetHeight;
+		let to = from;
+		while (items[to + way] && far(items[to + way])) to += way;
+		at = items[to].dataset.value;
+		list.scrollTop += items[to].getBoundingClientRect().top - items[from].getBoundingClientRect().top;
+		items[to].scrollIntoView({ block: 'nearest' });
+	}
 	const key = (i) => i.id ?? i.label;
 	let list = $state(null), at = $state('');
 	$effect(() => {
@@ -196,8 +205,8 @@
 		<Dialog.Title class="sr-only">Commands</Dialog.Title>
 		<!-- its vim keys have Ctrl+K, too -->
 		<Command.Root bind:value={at} shouldFilter={false} vimBindings={false} label="Commands">
-			<Command.Input bind:value={search} onkeydown={(ev) => step && !search && ev.key === 'Backspace' && (ev.preventDefault(), back())} placeholder={step ? step.title : 'Page, machine, image or setting'} />
-			<Command.List bind:ref={list} class="max-h-[50dvh]" onscroll={() => list.scrollHeight - list.scrollTop < 2 * list.clientHeight && rows < hits.reduce((n, g) => n + g.items.length, 0) && (rows += ROWS)}>
+			<Command.Input bind:value={search} onkeydown={keydown} placeholder={step ? step.title : 'Page, machine, image or setting'} />
+			<Command.List bind:ref={list} class="max-h-[50dvh]" onscroll={() => list.scrollHeight - list.scrollTop < 2 * list.clientHeight && rows < hits.reduce((n, g) => n + Math.min(g.items.length, g.most ?? Infinity), 0) && (rows += ROWS)}>
 				{#if !found.length}<p class="py-6 text-center text-sm" role="status">Nothing found.</p>{/if}
 				{#each found as g (g.heading)}
 					<Command.Group heading={g.heading}>
@@ -208,7 +217,7 @@
 								{#if i.more}<span class="text-muted-foreground shrink-0 text-xs">{i.more}</span>{/if}
 							</Command.Item>
 						{/each}
-						{#if g.left}<p class="text-muted-foreground px-2 py-1.5 text-xs">{g.left} more, type to find them.</p>{/if}
+						{#if g.left && g.heading === 'Machines'}<p class="text-muted-foreground px-2 py-1.5 text-xs">{g.left} more, type to find them.</p>{/if}
 					</Command.Group>
 				{/each}
 			</Command.List>

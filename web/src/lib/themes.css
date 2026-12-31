@@ -754,7 +754,7 @@
 	& main > :only-child > :nth-child(1 of [data-slot='card']) { /* login and setup */
 		margin-top: var(--cat-room);
 	}
-	& main > :nth-child(2 of :not(.cat)) {
+	& main > :nth-child(2 of :not(.cat, .weeb)) { /* without the cat, and Pixie when Cats is only looked at */
 		&[data-slot='card'] {
 			margin-top: calc(var(--cat-room) - 1.5rem);
 		}
@@ -764,7 +764,7 @@
 	}
 	@media (width < 40rem) {
 		--cat-u: 0.18px;
-		& main > :nth-child(2 of :not(.cat)):not([data-slot='card']):has(+ [data-slot='card']) {
+		& main > :nth-child(2 of :not(.cat, .weeb)):not([data-slot='card']):has(+ [data-slot='card']) {
 			min-height: 0;
 		}
 		& main > :nth-child(1 of [data-slot='card']) {

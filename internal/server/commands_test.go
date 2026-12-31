@@ -3,6 +3,7 @@ package server
 import (
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -99,5 +100,21 @@ func TestCommands(t *testing.T) {
 				t.Errorf("%s has no card %q", name, c)
 			}
 		}
+	}
+}
+
+// The rows of the menu: "N more" only when there are more than fit.
+func TestCommandRows(t *testing.T) {
+	out, err := exec.Command("node", "--input-type=module", "-e", `
+		import { cut } from './web/src/lib/commands.js';
+		const items = (n) => Array.from({ length: n }, (_, i) => i);
+		const rows = (groups, room) => cut(groups.map(([n, most]) => ({ heading: n, items: items(n), most })), room).map((g) => g.items.length + '+' + g.left).join(' ');
+		for (const [groups, room, want] of [
+			[[[0, 5]], 30, ''], [[[1, 5]], 30, '1+0'], [[[4, 5]], 30, '4+0'], [[[5, 5]], 30, '5+0'], [[[6, 5]], 30, '5+1'], [[[500, 5], [40]], 30, '5+495 25+0'],
+			[[[20], [20], [20]], 30, '20+0 10+0'], [[[20], [20], [20]], 60, '20+0 20+0 20+0'], [[[2], [9, 3]], 30, '2+0 3+6']
+		]) if (rows(groups, room) !== want) console.log(JSON.stringify(groups), room, 'gives', rows(groups, room), 'not', want);
+	`).CombinedOutput()
+	if err != nil || len(out) > 0 {
+		t.Errorf("%v\n%s", err, out)
 	}
 }
