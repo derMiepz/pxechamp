@@ -198,7 +198,7 @@
 
 <!-- one row per setting: title and hint on the left, the control on the right (stacked on
      narrow screens) -->
-{#snippet row(id, title, hint, control, error = '', arg = undefined)}
+{#snippet row(id, title, hint, control, error = '', arg = undefined, badge = '')}
 	<div class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
 		<div class="grid gap-1">
 			<div class="flex items-center">
@@ -207,6 +207,7 @@
 				{:else}
 					<p class="text-sm leading-none font-medium">{title}</p>
 				{/if}
+				{#if badge}<Badge variant="secondary" class="-my-1 ml-2">{badge}</Badge>{/if}
 			</div>
 			{#if error || hint}<p class="text-sm {error ? 'text-destructive' : 'text-muted-foreground'}">{error || hint}</p>{/if}
 		</div>
@@ -393,7 +394,7 @@
 				</div>
 				{@render row('web-address', 'Address of the web UI', 'For the QR codes, when the web UI is behind a proxy.', webAddressControl, webError)}
 				{@render row('linux-screen', 'Screen of Linux and Windows Setup', 'See and control them in the browser.', linuxScreenControl)}
-				{@render row('zero-touch', 'Zero touch', 'Select machines in the list and install them with nobody in front of them.', zeroTouchControl)}
+				{@render row('zero-touch', 'Zero touch', 'Select machines in the list and install them with nobody in front of them.', zeroTouchControl, '', undefined, 'Experimental')}
 				{@render row(
 					'secure-boot',
 					'Secure Boot',
