@@ -256,12 +256,6 @@ func (cs *clients) hostKey(c *client, token, ip, key string) error {
 		return errors.New("not the address of the machine")
 	}
 	c.pass.HostKey = key
-	if !c.loadedAt.IsZero() {
-		if c.Usual == nil {
-			c.Usual = map[string]int64{}
-		}
-		c.Usual[c.image] = time.Since(c.loadedAt).Milliseconds()
-	}
 	return cs.flush(c.MAC)
 }
 
