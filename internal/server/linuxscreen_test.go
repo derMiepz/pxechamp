@@ -443,5 +443,6 @@ func TestUsual(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	again.byMAC[mac2].LastAt++ // both have booted within this second
 	about("after a restart of PXEChamp", again.usual(&client{image: cl.image}), 3000)
 }
