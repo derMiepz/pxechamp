@@ -84,6 +84,7 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string, key3 boo
 			return string(out)
 		}
 		empty := disk()
+		t.Logf("before: %s", empty)
 		n.monitor(t, vm, "system_reset")
 		n.installState(t, vm, mac, "auto", 15*time.Minute)
 		n.keyAtThree(t, vm, mac)
@@ -96,8 +97,13 @@ func zeroTouchWindows(t *testing.T, windows, label, user, eui64 string, key3 boo
 		if s := api(t, "GET", "/v1/machines", ""); !strings.Contains(s, `"stopped":"somebody pressed a key at the machine"`) {
 			t.Errorf("its page does not say why: %s", s)
 		}
-		if disk() != empty || sum() != before {
-			t.Error("something was written to a disk")
+		if sum() != before {
+			t.Error("the disk with data has changed")
+		}
+		if now := disk(); now != empty {
+			t.Errorf("something was written to the disk: %q, before %q", now, empty)
+			out, _ := exec.Command("sudo", "sh", "-c", `filefrag -v "$1"; cmp -l "$1" /dev/zero 2>/dev/null | head -c 20000 | head -n 400`, "sh", n.path("pc11.img")).CombinedOutput()
+			t.Logf("%s", out)
 		}
 		return
 	}
