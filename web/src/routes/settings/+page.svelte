@@ -12,7 +12,7 @@
 	import { setMode, setTheme, theme, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 	import { api, auth } from '#lib/api.js';
-	import { allThemes, peek, prefs, setPref, weekStartsOn } from '#lib/prefs.svelte.js';
+	import { allThemes, prefs, setPref, showTheme, weekStartsOn } from '#lib/prefs.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Fold from '#lib/Fold.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
@@ -46,7 +46,6 @@
 	const themes = $derived(allThemes(data.themes));
 	const currentTheme = $derived(theme.current || 'default');
 	const themeOf = (value) => themes.find((t) => t.value === value) ?? themes[0];
-	const showTheme = (value) => (document.documentElement.dataset.theme = (peek.theme = value) === 'default' ? '' : value);
 	// Weeb moves the page: the open list stays where it is, so no other theme gets under the mouse
 	let themeButton = $state(null);
 	let themeAnchor = $state(null);
@@ -57,8 +56,7 @@
 			const place = themeButton.getBoundingClientRect();
 			themeAnchor = { getBoundingClientRect: () => place };
 		} else {
-			showTheme(currentTheme);
-			peek.theme = null;
+			showTheme();
 		}
 	}
 	onDestroy(() => themesOpen && themeList(false)); // the back button leaves the list open
@@ -436,7 +434,7 @@
 		<Card.Description>Click a picture to turn it on or off. PNG, 1024&nbsp;×&nbsp;768.</Card.Description>
 		<Card.Action>
 			<input type="file" accept="image/png" multiple hidden bind:this={fileInput} onchange={uploadPictures} />
-			<Button id="add-picture" variant="outline" loading={uploading} onclick={() => fileInput.click()}><PlusIcon /> Add picture</Button>
+			<Button variant="outline" loading={uploading} onclick={() => fileInput.click()}><PlusIcon /> Add picture</Button>
 		</Card.Action>
 	</Card.Header>
 	<Card.Content>
