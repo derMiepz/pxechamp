@@ -415,6 +415,7 @@ const routes = {
 	},
 	'DELETE /api/clients/{mac}': (s, { mac }) => {
 		const m = s.machine(mac);
+		if (['started', 'loading', 'writing', 'finishing'].includes(m.install?.state)) throw new Problem(409, 'an installation runs on this machine, delete it after that');
 		m.begin(); // ends what is under way
 		s.machines = s.machines.filter((o) => o !== m);
 		m.see(null);

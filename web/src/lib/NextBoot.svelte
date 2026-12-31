@@ -26,8 +26,9 @@
 
 	const labelOf = (c) => `${clientName(c)} (${c.mac})`; // tells which machine it is
 	// what the menu of this machine lists, and its next boot, should that not be there now
+	const starts = (c, t) => !c.arch || !t.arch?.length || t.arch.includes(c.arch);
 	export function choices(c) {
-		const list = targets.filter((t) => !c.arch || !t.arch?.length || t.arch.includes(c.arch));
+		const list = targets.filter((t) => starts(c, t));
 		if (c.next && !list.some((t) => t.value === c.next.id)) {
 			const { id: value, label, variant } = c.next;
 			const e = data.entries.find((e) => e.id === value.split('/')[0]) ?? {};
@@ -37,11 +38,13 @@
 		return list;
 	}
 	export const chosen = (c) => c.next?.id ?? MENU;
+	// what several can start, who: those of them that can
+	export const choicesOfAll = (machines) => targets.map((t) => ({ ...t, who: machines.filter((c) => starts(c, t)) })).filter((t) => t.who.length);
+	export const save = (c, { value: id, label, variant }) => setNextBoot(c.mac, id === MENU ? null : { id, label, variant });
 	export function setNext(c, id) {
 		if (id === chosen(c)) return;
-		const { label: image, variant } = choices(c).find((t) => t.value === id);
-		const next = id === MENU ? null : { id, label: image, variant };
-		run(() => setNextBoot(c.mac, next), NextBootToast, { componentProps: { machine: labelOf(c), image, variant } });
+		const t = choices(c).find((t) => t.value === id), { label: image, variant } = t;
+		run(() => save(c, t), NextBootToast, { componentProps: { machine: labelOf(c), image, variant } });
 	}
 </script>
 
