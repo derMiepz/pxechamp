@@ -12,7 +12,7 @@
 
 	// items: [{ value, label, variant, category, tags, advanced, fixed, disabled, wraps }]; those with a variant are listed below their
 	// label as the heading; heading and row: other words for these two, only in the open list. The category stands on
-	// the right, the search looks at the tags too, which are not shown.
+	// the right, or the note in its place, the search looks at the tags too, which are not shown.
 	// The advanced ones come last, below a row that shows them; the search finds them anyway. Below the fixed ones, the
 	// first, is a line. wraps: a long label takes a second line
 	// onclear: takes the choice back, a × in place of the chevrons does it. quiet: with a mouse plain text until it is
@@ -107,11 +107,12 @@
 
 {#snippet named(i)}
 	<span class={i.wraps ? '' : 'truncate'}>{headingOf(i) || i.label}</span>
-	{#if i.category}<span class="text-muted-foreground ml-auto text-xs font-normal capitalize">{i.category}</span>{/if}
+	{#if i.note}<span class="text-muted-foreground ml-auto text-xs font-normal">{i.note}</span>
+	{:else if i.category}<span class="text-muted-foreground ml-auto text-xs font-normal capitalize">{i.category}</span>{/if}
 {/snippet}
 
 {#snippet item(i)}
-	<Combobox.Item value={i.value} disabled={i.disabled} label={full(i)} aria-label={[full(i), i.category].filter(Boolean).join(', ')} aria-setsize={place.size} aria-posinset={place.get(i.value)} class={headingOf(i) && 'pl-5'}>
+	<Combobox.Item value={i.value} disabled={i.disabled} label={full(i)} aria-label={[full(i), i.category, i.note].filter(Boolean).join(', ')} aria-setsize={place.size} aria-posinset={place.get(i.value)} class={headingOf(i) && 'pl-5'}>
 		{#if headingOf(i)}<span class="truncate">{i.row ?? i.variant}</span>{:else}{@render named(i)}{/if}
 	</Combobox.Item>
 {/snippet}

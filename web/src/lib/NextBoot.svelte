@@ -39,7 +39,9 @@
 	}
 	export const chosen = (c) => c.next?.id ?? MENU;
 	// what several can start, who: those of them that can
-	export const choicesOfAll = (machines) => targets.map((t) => ({ ...t, who: machines.filter((c) => starts(c, t)) })).filter((t) => t.who.length);
+	export const choicesOfAll = (machines) =>
+		targets.map((t) => ({ ...t, who: machines.filter((c) => starts(c, t)) })).filter((t) => t.who.length)
+			.map((t) => (t.who.length < machines.length ? { ...t, note: `${t.who.length} of ${machines.length}` } : t));
 	export const save = (c, { value: id, label, variant }) => setNextBoot(c.mac, id === MENU ? null : { id, label, variant });
 	export function setNext(c, id) {
 		if (id === chosen(c)) return;
