@@ -30,7 +30,7 @@ Did it fail? **Last boot** tells you why.
 Nobody has to be there. Pick the system and the disk of each, click **Next**, then
 **Erase and install**. This erases the disk. A machine starts at once or at its next boot, and only once.
 After 24 hours it no longer does. You can change that in the settings: **Plans end after**.
-**Cancel** on its page stops it. Is it about to begin? Then any key at the machine stops it, too.
+**Cancel** on its page stops it. Before it begins, it counts down 30 seconds on its screen: any key there stops it, too.
 
 With several, **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
 

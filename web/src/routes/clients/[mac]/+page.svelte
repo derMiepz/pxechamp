@@ -31,6 +31,16 @@
 	const c = $derived(data.clients.find((x) => x.mac === mac) ?? data.clients.find((x) => x.macs.includes(mac)));
 	const name = $derived(c && clientName(c));
 
+	// the seconds until it erases its disk. The server tells them with each event, they go on here
+	let left = $state(0);
+	$effect(() => {
+		const n = (left = c?.install?.left ?? 0);
+		if (!n) return;
+		const end = Date.now() + n * 1000;
+		const tick = setInterval(() => (left = Math.max(0, Math.ceil((end - Date.now()) / 1000))), 200);
+		return () => clearInterval(tick);
+	});
+
 	// "2 min ago" moves on
 	$effect(() => {
 		const tick = setInterval(reloadClients, 60_000);
@@ -225,7 +235,7 @@
 				</Card.Description>
 			{:else if c.install?.stops}
 				<Card.Description class="grid justify-items-start gap-2">
-					Installs itself. This erases the disk in a moment.
+					<p>Installs {c.install.system}. Erases {c.install.erases} {#if left}in <span class="text-destructive font-medium whitespace-nowrap tabular-nums">{left} s</span>.{:else if c.install.state === 'auto'}now.{:else}when the image is loaded.{/if}</p>
 					<Button variant="destructive" class="max-sm:h-12 max-sm:w-full" onclick={() => run(() => setNextBoot(c.mac, null), 'Cancelled. Nothing was erased.')}>Cancel</Button>
 				</Card.Description>
 			{:else if c.stopped}
