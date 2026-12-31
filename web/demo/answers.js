@@ -54,8 +54,10 @@ class Server {
 		for (const e of state.images) {
 			e.secure_boot = signed.includes(e.id);
 			const on = images[e.id];
-			if (on) Object.assign(e, { enabled: true, status: 'ok' }, e.downloads && { version: on.version ?? versions[e.files], size: on.size, installed_at: ago(on.days * 1440), checked_at: ago(130) }, on.set), delete e.terms;
+			if (on) Object.assign(e, { enabled: true, status: 'ok' }, e.downloads && { version: on.version ?? versions[e.files], size: on.size, installed_at: ago(on.days * 1440), checked_at: ago(130) }, on.set);
+			if (on && e.languages) e.added = [{ id: e.id, language: e.language, name: language_names[e.language], version: e.version, size: e.size, status: 'ok', error: '', progress: null, installed_at: e.installed_at, checked_at: e.checked_at }];
 		}
+		this.together();
 		for (const s of this.entry('quick-install').systems) if (['debian-13', 'almalinux-10', 'ubuntu-server-26-04-lts'].includes(s.id)) Object.assign(s, { picked: true, installed_at: ago(2 * 1440) });
 		this.toolFiles = { 'uefi-shell': structuredClone(shellFiles), freedos: structuredClone(dosFiles) };
 		this.driverPacks = structuredClone(driverPacks);
@@ -90,20 +92,22 @@ class Server {
 		return { entry, variant, label: this.label(entry) + (variant ? ' · ' + variant.label : ''), problem: !entry.enabled ? 'is not in the menu' : entry.downloads && !entry.version ? 'is not downloaded yet' : arch && !entry.arch.includes(arch) ? `does not boot on ${{ bios: 'BIOS', efi: 'UEFI' }[arch]}` : '' };
 	}
 
-	// what Windows Unattended asks for (winSystems in wininstall.go)
-	windowsOffer(e) {
-		const d = this.defaults, server = e.tags.includes('server'), iso = this.state.isos.find((i) => i.id === e.id);
+	// what Windows Unattended asks for (winSystems in wininstall.go), id: of the image, or of one of its languages
+	windowsOffer(id) {
+		const e = this.entry(id), d = this.defaults, server = e.tags.includes('server'), iso = this.state.isos.find((i) => i.id === id);
 		const names = iso ? iso.editions.map((n) => `${e.name} ${n}`) : server ? ['Standard', 'Datacenter'].flatMap((n) => [`${e.name} ${n} Evaluation`, `${e.name} ${n} Evaluation (Desktop Experience)`]) : [e.name];
-		return { systems: names.map((n) => ({ id: n, label: n })), image: names.length === 1 ? names[0] : iso ? '' : names[1], windows: { server, keymap: keymapOf(e.language) },
+		return { systems: names.map((n) => ({ id: n, label: n })), image: names.length === 1 ? names[0] : iso ? '' : names[1], windows: { server, keymap: keymapOf(e.added?.find((l) => l.id === id).language) },
 			keymaps: windowsKeymaps.toSorted(), zones: Intl.supportedValuesOf('timeZone'), defaults: { user: server ? 'Administrator' : d.windows.user, keymap: d.windows.keymap, timezone: d.windows.timezone, answer_files: d.answer_files } };
 	}
-	// what can install itself (planSystems in zerotouch.go)
+	// what can install itself (planSystems in zerotouch.go), name: without its kind
 	planSystems() {
-		const linux = this.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), label: y.name }));
-		const windows = this.state.images.filter((e) => e.variants?.some((v) => v.id === `${e.id}/unattended`) && !this.target(e.id).problem).flatMap((e) => {
-			const o = this.windowsOffer(e), next = `${e.id}/unattended`;
-			return [...o.systems.map((y) => ({ next, image: y.id, label: y.label, windows: o.windows })), ...(this.defaults.answer_files ?? []).map((f) => ({ next, image: `file:${f.id}`, label: `${e.name}, answer file ${f.name}`, windows: o.windows, ...(f.disks.length === 1 ? { disk: f.disks[0] } : { bad: 'it has to name one disk' }) }))];
-		});
+		const linux = this.entry('quick-install').systems.filter((y) => y.picked && y.installed_at).map((y) => ({ next: 'quick-install', image: y.file.replace('.qcow2', ''), name: y.name, label: `${y.name} (Quick install)`, keymaps: this.keymaps }));
+		const windows = this.state.images.flatMap((e) => (e.variants ?? []).filter((v) => v.id.endsWith('/unattended') && !this.target(v.id).problem).flatMap(({ id: next }) => {
+			const id = next.split('/')[0], o = this.windowsOffer(id), { windows, keymaps } = o, said = e.added?.filter((l) => l.version).length > 1 ? ' ' + e.added.find((l) => l.id === id).name : '';
+			const rank = (y) => (y.id === o.image ? 0 : / Pro$/.test(y.id) ? 1 : 2); // likelyFirst
+			return [...o.systems.toSorted((a, b) => rank(a) - rank(b)).map((y) => ({ next, image: y.id, name: y.label + said, label: `${y.label}${said} (Unattended)`, arch: e.arch, windows, keymaps })),
+				...(this.defaults.answer_files ?? []).map((f) => ({ next, image: `file:${f.id}`, name: `${e.name}${said} (Unattended, ${f.name})`, label: `${e.name}${said} (Unattended, ${f.name})`, arch: e.arch, windows, keymaps, ...(f.disks.length === 1 ? { disk: f.disks[0] } : { bad: 'it has to name one disk' }) }))];
+		}));
 		return [...linux, ...windows];
 	}
 
@@ -241,7 +245,7 @@ class Server {
 		if (on === e.enabled) return;
 		if (!on) this.takeBack(e);
 		if (e.languages && on) return this.speak(e, e.language);
-		if (e.languages) for (const l of e.added.slice()) this.takeBack(l), (e.added = undefined), (e.files = e.id);
+		if (e.languages) for (const l of e.added.slice()) this.takeBack({ id: l.id, name: `${e.name} ${l.name}` }), (e.added = undefined), (e.files = e.id);
 		if (on) {
 			const same = this.users(e.files)[0];
 			Object.assign(e, { enabled: true, status: 'ok', error: '' }, same && { version: same.version, size: same.size, installed_at: same.installed_at, checked_at: same.checked_at });
@@ -416,7 +420,6 @@ const routes = {
 	'GET /api/v1/events': () => 'event: ping\ndata: {}\n\n', // the web UI has a stream, see main.js
 	'PUT /api/entries/{id}': (s, { id }, body) => {
 		const e = s.entry(id);
-		if (body.enabled) delete e.terms; // the page asks before
 		if ('args' in body) e.args = body.args.trim().split(/\s+/).join(' ');
 		for (const y of e.systems ?? []) {
 			const on = body.picked ? body.picked.includes(y.id) : y.id === body.add || (y.picked && y.id !== body.remove);
@@ -511,7 +514,7 @@ const routes = {
 		s.machine(mac).wakeUp();
 	},
 	'GET /api/install/plans': (s) => ({
-		systems: s.planSystems(), last: '', zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
+		systems: s.planSystems(), last: s.installedLast ?? '', zones: Intl.supportedValuesOf('timeZone'), defaults: s.defaults,
 		machines: Object.fromEntries(s.machines.map((m) => [m.mac, { at: m.known ? new Date(m.known).toISOString() : null, disks: m.pickable() }]))
 	}),
 	'POST /api/install/plans': (s, p, { confirm, next, image, machines, user, timezone, keymap, scripts }) => {
@@ -530,8 +533,8 @@ const routes = {
 			const m = s.machine(mac), at = m.pickable().findIndex((d) => d.key === disk), d = m.planDisks(!!windows)[at];
 			m.next = next;
 			m.stopped = '';
-			m.plan = { own: s.defaults.answer_files?.find((f) => image === `file:${f.id}`), system: y.label, hostname, disk: m.pickable()[at].text, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
-			m.note('MENU', `May install ${y.label} without questions at its next boot`);
+			m.plan = { own: s.defaults.answer_files?.find((f) => image === `file:${f.id}`), system: y.name, hostname, disk: m.pickable()[at].text, until: new Date(Date.now() + s.state.settings.zero_touch_hours * 3600_000).toISOString(), answers: { image, disk: d.name, hostname, user, timezone, keymap, scripts, keys: '', address: '' } };
+			m.note('MENU', `May install ${y.name} without questions at its next boot`);
 		}
 	},
 	'GET /api/install/{mac}': (s, { mac }, body, query) => {
@@ -574,7 +577,12 @@ const routes = {
 		const web = (body.web_address ?? '').trim();
 		refuse({ web_address: web && !/^(https?:\/\/)?[\w.-]+(:\d+)?\/?$/.test(web) && 'enter an address like https://pxe.example.org' });
 		Object.assign(s.state.settings, body, { web_address: web });
-		if (!s.state.settings.zero_touch) for (const m of s.machines.filter((m) => m.plan)) (m.next = ''), (m.plan = undefined), m.news();
+		if (!s.state.settings.zero_touch)
+			for (const m of s.machines) {
+				if (m.plan) m.next = '';
+				if (m.install?.state === 'auto') m.install.state = 'waiting';
+				(m.plan = undefined), (m.stopped = ''), m.news();
+			}
 		const name = body.interface || 'eth0';
 		s.state.server.net = { interface: name, ip: name === 'eth0' ? '192.0.2.2' : '198.51.100.2', source: body.interface ? 'setting' : 'route' };
 		s.send('images', null);

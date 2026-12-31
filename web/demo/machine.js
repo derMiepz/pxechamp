@@ -145,6 +145,7 @@ export class Machine {
 		const linux = !this.view?.menu;
 		this.awaits = { since: now(), seen: true, here: false, restart: 'network' };
 		if (this.found) this.found = { state: 'reboots', systems: [] };
+		if (this.install?.state === 'auto') this.stopPlan('the machine restarted before the installation began');
 		this.install = undefined;
 		this.see(null);
 		if (linux && web) this.note(this.found ? 'MENU' : 'LINUX', 'Rebooted in the web UI');
@@ -159,7 +160,7 @@ export class Machine {
 		this.do(async (sleep) => {
 			const { entry, variant, label } = t, local = entry?.id === 'local';
 			this.remember();
-			const windows = variant?.id.endsWith('/unattended') && entry;
+			const windows = variant?.id.endsWith('/unattended') && variant.id.split('/')[0];
 			if (!local || this.install?.state !== 'finishing') this.install = undefined;
 			this.last = { label: local ? entry.name : label, at: now(), result: '', reason: '' };
 			if (local || (!entry?.downloads && !entry?.iso)) {
@@ -243,9 +244,9 @@ export class Machine {
 			keymaps: this.server.keymaps, zones: Intl.supportedValuesOf('timeZone'), password: d.saved ? '' : password(), defaults: d };
 		this.asksNow();
 	}
-	offerWindows(entry) {
+	offerWindows(id) {
 		Object.assign(this.install, { id: password(), state: 'waiting', percent: 0 });
-		this.install.offer = { machine: this.model, mac: this.mac, address: '', gateway: '', dns: '', disks: this.planDisks(true), password: password(), ...this.server.windowsOffer(entry) };
+		this.install.offer = { machine: this.model, mac: this.mac, address: '', gateway: '', dns: '', disks: this.planDisks(true), password: password(), ...this.server.windowsOffer(id) };
 		this.asksNow();
 	}
 	asksNow() {
@@ -286,6 +287,7 @@ export class Machine {
 				}
 			i.took = Math.round((Date.now() - began) / 1000);
 			this.last.result = 'installed';
+			this.server.installedLast = rest.image;
 			this.stopped = '';
 			this.installed = { system: i.offer.systems.find((s) => s.id === rest.image)?.label ?? '', hostname: rest.hostname, at: now(), scripts: rest.scripts?.length ? { state: 'waiting', failed: [] } : null };
 			const { installed } = this;
