@@ -37,16 +37,22 @@
 		return () => clearTimeout(timer);
 	});
 
-	// it was woken here: until its menu is there, or for 2 minutes
+	// it was woken here: for 2 minutes no word that nothing came. The button is there again after 5 seconds, for another try
 	const WAKES = 2 * 60_000;
-	let waking = $state(false);
+	let waking = $state(false), pressed = $state(false), timer;
 	$effect(() => {
 		const left = c.wake && c.wake.came !== 'disk' ? new Date(c.wake.at).getTime() + WAKES - Date.now() : 0;
 		waking = left > 0;
 		const timer = setTimeout(() => (waking = false), left);
 		return () => clearTimeout(timer);
 	});
-	const wake = () => (onpress(), run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${name}`));
+	$effect(() => () => clearTimeout(timer));
+	function wake() {
+		onpress();
+		pressed = true;
+		timer = setTimeout(() => (pressed = false), 5000);
+		run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${name}`);
+	}
 	const woke = $derived(
 		!c.wake || waking || c.wake.came === 'network' ? '' // from the network the menu comes, one sees that
 			: c.wake.came === 'disk' ? `It started from its disk. ${NETWORK_FIRST}`
@@ -82,7 +88,7 @@
 <div class="side:order-2 side:ml-auto side:basis-0 side:grow order-3 flex min-w-0 basis-full justify-end gap-2 md:order-2 md:ml-auto md:basis-auto">
 	<div class={['min-w-0 flex-1 md:w-60 md:flex-none', flat ? '[&_[data-slot=combobox-input-group]]:h-9' : 'phone:[&_[data-slot=combobox-input-group]]:h-11']}><NextBoot {c} onclose={back} /></div>
 	{#if can}<Button class={['touch-manipulation', flat ? 'h-9' : 'phone:h-11']} variant={c.next ? 'default' : 'outline'} loading={rebooting || starting || c.found?.state === 'reboots'} onclick={() => (grub ? reboot() : linux ? (asking = true) : start())}>{linux || grub ? 'Reboot' : 'Start'}</Button>
-	{:else if !connected(c) && (waking || (!loads && !installs))}<Button class={['touch-manipulation', flat ? 'h-9' : 'phone:h-11']} variant={c.next ? 'default' : 'outline'} loading={waking} onclick={wake}>Wake up</Button>{/if}
+	{:else if !connected(c) && (waking || (!loads && !installs))}<Button class={['touch-manipulation', flat ? 'h-9' : 'phone:h-11']} variant={c.next ? 'default' : 'outline'} loading={pressed} onclick={wake}>Wake up</Button>{/if}
 </div>
 {#if c.next?.problem}
 	<p class="text-warning order-4 basis-full text-xs">{nextProblem(c)}</p>
