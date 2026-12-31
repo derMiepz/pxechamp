@@ -109,6 +109,14 @@
 		toast.warning(text, { ...options, description: why.join('. '), duration: 10_000 });
 	}
 
+	// the head has a line below it once it sticks: 1px of it is out of sight then
+	let stuck = $state(false);
+	function watchStuck(node) {
+		const io = new IntersectionObserver(([e]) => (stuck = e.intersectionRatio < 1 && e.boundingClientRect.top < 0), { threshold: [1] });
+		io.observe(node);
+		return () => io.disconnect();
+	}
+
 	let installing = $state(false), deleting = $state(false), doomed = $state.raw([]);
 	let choosing = $state(false), field = $state(null); // on a phone the list of Next boot has the head for itself
 	function openNext(ev) {
@@ -154,11 +162,11 @@
 	<Checkbox aria-label="Select all" checked={!!shown.length && chosen.length === shown.length} indeterminate={!!chosen.length && chosen.length < shown.length} onclick={pickAll} onkeydown={onSpace} />
 {/snippet}
 
-{#snippet nextBoot(rest)}
+{#snippet nextBoot(rest = {})}
 	{@const items = choicesOfAll(chosen)}
-	<!-- what all of them have already, with its × -->
-	{@const value = items.find((t) => t.value !== MENU && chosen.every((c) => nextOf(c) === t.value))?.value ?? ''}
-	<SearchSelect {items} {value} onpick={setNext} onclear={value && (() => setNext(MENU))} clearLabel="Take back the next boot of {count(chosen.length)}" placeholder="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length} {...rest} />
+	<!-- what all of them have already -->
+	{@const value = items.find((t) => chosen.every((c) => nextOf(c) === t.value))?.value ?? ''}
+	<SearchSelect {items} {value} onpick={setNext} onclear={value && value !== MENU && (() => setNext(MENU))} clearLabel="Take back the next boot of {count(chosen.length)}" placeholder={chosen.length ? 'Different' : 'Next boot'} title="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length} class={['phone:h-11 transition-none', value === MENU && 'has-[input[aria-expanded=false]]:text-muted-foreground']} {...rest} />
 {/snippet}
 
 {#snippet head(column, width)}
@@ -188,7 +196,7 @@
 	<AddMachine bind:open={adding} />
 	<!-- while one selects, the head with the buttons stays in sight -->
 	<Card.Root class={selecting && 'overflow-visible'}>
-		<Card.Header class={selecting && 'bg-card sticky top-0 z-20 -mt-(--card-spacing) -mb-3 pt-(--card-spacing) pb-3 shadow-[0_1px_0_var(--color-border)] max-sm:gap-0'}>
+		<Card.Header {@attach selecting && watchStuck} class={selecting && ['bg-card sticky top-[-1px] z-20 -mt-(--card-spacing) -mb-3 pt-(--card-spacing) pb-3 max-sm:gap-0', stuck && 'rounded-none shadow-[0_1px_0_var(--color-border)]']}>
 			<Card.Title class={[selecting && 'max-sm:hidden', choosing && 'max-md:hidden']}>Machines</Card.Title>
 			{#if selecting}
 				<!-- a phone has no head of the table -->
@@ -201,7 +209,7 @@
 					class="col-span-full md:hidden"
 					onfocusout={(ev) => (choosing = ev.currentTarget.contains(ev.relatedTarget))}
 				>
-					{@render nextBoot({ class: 'phone:h-11', onclose: () => (choosing = false) })}
+					{@render nextBoot({ onclose: () => (choosing = false) })}
 				</div>
 			{/if}
 			<Card.Action class={['flex items-center gap-2', choosing && 'max-md:hidden']}>
@@ -210,7 +218,7 @@
 					{#each actions as { label, n, variant = 'outline', run } (label)}
 						{#if label === 'Next boot'}
 							<!-- inert: grey for the moment that the others take, it would only flicker -->
-							<div class="w-34 max-md:hidden lg:w-52" inert={!!busy}>{@render nextBoot({ class: 'phone:h-11 transition-none [&_input]:font-medium [&_input]:placeholder:text-foreground' })}</div>
+							<div class="w-34 max-md:hidden lg:w-52" inert={!!busy}>{@render nextBoot()}</div>
 						{:else}
 							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label || (woke && run === wake)} onclick={run}>{label}</Button>
 						{/if}

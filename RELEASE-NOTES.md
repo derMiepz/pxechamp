@@ -63,7 +63,7 @@ there cancels.
 
 ### 🎨 Look and feel
 
-- **Search** at the top right, or **Ctrl+K**, finds everything: machines, images, settings, the guide. It also picks the next boot and wakes machines up.
+- **Ctrl+K**, or its button at the top right, finds everything: machines, images, settings, the guide. It also picks the next boot and wakes machines up.
 - New themes: **Monokai**, **Windows 98** and **Cats**. The boot menu has a picture with cats, too.
 - Your own theme is one CSS file: [how](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#themes).
 

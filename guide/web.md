@@ -3,7 +3,7 @@
 The first time, open the link from the log and set a password: `docker logs pxechamp` or `sudo journalctl -u pxechamp`. Then the
 web UI is at `http://SERVER:7930/`.
 
-**Search** at the top right, or Ctrl+K, finds pages, machines, images, settings and this guide. It also adds machines and images,
+Ctrl+K, or its button at the top right, finds pages, machines, images, settings and this guide. It also adds machines and images,
 picks the next boot of a machine, wakes it up and opens its console.
 
 ## Images

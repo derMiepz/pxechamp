@@ -126,9 +126,6 @@ main:not(:has(> header)) .cat {
 	.cat .tail {
 		animation: cat-tail 1.9s ease-in-out infinite alternate;
 	}
-	.cat.petted .tail {
-		animation-duration: 4s;
-	}
 	.cat:not(.petted, .asleep) .lids {
 		animation: cat-blink 5.5s infinite;
 	}

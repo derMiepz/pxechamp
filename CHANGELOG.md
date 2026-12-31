@@ -107,7 +107,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 | # | New |
 |---|---|
-| 75 | **Search** at the top right, or Ctrl+K: pages, machines, images, settings, the guide |
+| 75 | Ctrl+K, or its button at the top right: pages, machines, images, settings, the guide |
 | 76 | It also adds a machine or an image |
 | 77 | It picks the next boot, wakes a machine up and opens its console |
 | 78 | New theme: **Monokai** |
