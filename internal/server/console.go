@@ -392,6 +392,9 @@ func (app *webApp) handleKeys(w http.ResponseWriter, r *http.Request) {
 // handleBootNow starts the next boot of a machine that waits in the menu: Esc makes the menu ask
 // for it (menu.go). Again when that did not help: a page of its own may have taken the key.
 func (app *webApp) handleBootNow(w http.ResponseWriter, r *http.Request) {
+	if app.planNeedsLogin(w, r) {
+		return
+	}
 	mac := parseMAC(r.PathValue("mac"))
 	wish := func() bool {
 		app.clients.mu.Lock()

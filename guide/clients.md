@@ -23,6 +23,18 @@ The machine must boot from the [network first](machines.md).
 
 Did it fail? **Last boot** tells you why.
 
+## Install without questions
+
+**Zero touch** is experimental. Turn it on in the settings first. Then click **Select** in the list of machines, tick one or more and click **Install**.
+Nobody has to be there. Pick the system and the disk of each, click **Next**, then
+**Erase and install**. This erases the disk. A machine starts at once or at its next boot, and only once.
+After 24 hours it no longer does. You can change that in the settings: **Plans end after**.
+**Cancel** on its page stops it. Is it about to begin? Then any key at the machine stops it, too.
+
+With several, **Names** counts for you: `pc-{n}` becomes `pc-1`, `pc-2` and so on, without names that other machines have.
+
+PXEChamp must know the disks: start **Hardware scan** on each once. If the disk or its partitions have changed since, the machine asks as usual.
+
 ## Wake up
 
 **Wake up** starts a machine that is off, with the image you picked. Picked nothing? The boot menu

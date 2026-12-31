@@ -20,6 +20,7 @@ func TestHardwareInfo(t *testing.T) {
 	n := quickInstallNet(t)
 	logs, api := n.quickInstall(t)
 	api(t, "PUT", "/entries/hwinfo", `{"enabled":true}`)
+	api(t, "PUT", "/settings", `{"update_time":"04:00","menu_timeout":5,"zero_touch":true}`)
 	api(t, "PUT", "/entries/quick-install", `{"picked":[]}`)
 	for i, arch := range []string{"bios", "uefi", "secure"} {
 		t.Run(arch, func(t *testing.T) {
@@ -67,6 +68,9 @@ func TestHardwareInfo(t *testing.T) {
 				if !strings.Contains(got, want) {
 					t.Errorf("no %s", want)
 				}
+			}
+			if plans := api(t, "GET", "/install/plans", ""); !strings.Contains(plans, `"key":"8388608|QEMU NVMe Ctrl nvme|test"`) || !strings.Contains(plans, `"has":["nothing that Linux knows"]`) {
+				t.Errorf("the disk for an installation: %s", plans[strings.Index(plans, `"machines"`):])
 			}
 			w := &watchVM{t: t, n: n, vm: vm, mac: mac, api: api}
 			w.shows("on the page of this machine now", 60*time.Second)

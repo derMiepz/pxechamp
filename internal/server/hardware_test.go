@@ -63,6 +63,7 @@ func TestHardwareInfo(t *testing.T) {
 
 		"class/dmi/id/board_vendor": "ASRock\n", "class/dmi/id/board_name": "B450M Pro4\n", "class/dmi/id/bios_version": "P3.90\n", "class/dmi/id/bios_date": "12/09/2024\n",
 		"class/block/nvme0n1/size": "1953525168\n", "class/block/nvme0n1/device/model": "Samsung SSD 980 1TB   \n", "class/block/nvme0n1/queue/rotational": "0\n",
+		"class/block/nvme0n1/eui": "00 25 38 b9 11 5b 01 aa\n", "class/block/nvme0n1/nguid": "00000000-0000-0000-0000-000000000000\n",
 		"class/block/sda/size": "976773168\n", "class/block/sda/device/model": "Default string\n", "class/block/sda/queue/rotational": "1\n",
 		"class/net/lo/address": "00:00:00:00:00:00\n", "class/net/eno1/address": mac1 + "\n", "class/net/eno1/device/x": "", "bus/pci/devices/0000:00:1f.6/driver": "",
 		"class/tpm/tpm0/tpm_version_major": "2\n", "firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c": "\x06\x00\x00\x00\x01",
@@ -99,6 +100,9 @@ func TestHardwareInfo(t *testing.T) {
 	b, err := cmd.CombinedOutput()
 	if _, h, _ := readHardware("mac " + mac1 + "\n" + string(b)); err != nil || h == nil || !slices.Equal(h.Rows, want) {
 		t.Errorf("busybox: %v\n%s", err, b)
+	}
+	if d := readDiskIDs(string(b)); len(d) != 2 || !slices.Equal(d[0].IDs, []string{"002538B9115B01AA"}) || d[1].IDs != nil {
+		t.Errorf("the numbers of the disks: %+v", d)
 	}
 }
 

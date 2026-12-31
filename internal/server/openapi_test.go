@@ -70,6 +70,8 @@ var notPublic = map[string]string{
 	"POST /api/clients/{mac}/start":          "belongs to the screen",
 	"GET /api/clients/{mac}/shell":           "a shell is full control of the machine",
 	"GET /api/clients/{mac}/file":            "files are written as root",
+	"GET /api/install/plans":                 "belongs to the next one",
+	"POST /api/install/plans":                "erases disks",
 	"GET /api/install/{mac}":                 "has the password of the new system",
 	"PUT /api/install/{mac}":                 "erases a disk",
 	"GET /api/install/defaults":              "SSH keys and scripts",

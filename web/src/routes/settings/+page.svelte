@@ -78,7 +78,7 @@
 	let form = $state(null); // a copy of data.settings while editing; timeout as text
 	const saved = $derived(data.settings);
 	function fresh() {
-		form = { ...saved, menu_timeout: String(saved.menu_timeout), windows_port: String(saved.windows_port), scan_every: String(saved.scan_every), interface: saved.interface || 'auto' };
+		form = { ...saved, menu_timeout: String(saved.menu_timeout), windows_port: String(saved.windows_port), scan_every: String(saved.scan_every), zero_touch_hours: String(saved.zero_touch_hours), interface: saved.interface || 'auto' };
 		webError = '';
 	}
 	$effect(() => {
@@ -88,6 +88,8 @@
 	const portOK = $derived(/^\d+$/.test(form?.windows_port ?? '') && Number(form.windows_port) >= 1 && Number(form.windows_port) <= 65535);
 	const everyOK = $derived(/^\d+$/.test(form?.scan_every ?? '') && Number(form.scan_every) >= 30 && Number(form.scan_every) <= 86400);
 	const lookOK = $derived(everyOK || !form?.automatic_scan); // off: the number is not in use
+	const hoursOK = $derived(/^\d+$/.test(form?.zero_touch_hours ?? '') && Number(form.zero_touch_hours) >= 1 && Number(form.zero_touch_hours) <= 720);
+	const plansOK = $derived(hoursOK || !form?.zero_touch);
 	const dirty = $derived(
 		!!form &&
 			!!saved &&
@@ -98,6 +100,8 @@
 				(form.automatic_scan && form.scan_every !== String(saved.scan_every)) ||
 				form.secure_boot !== saved.secure_boot ||
 				form.linux_screen !== saved.linux_screen ||
+				form.zero_touch !== saved.zero_touch ||
+				(form.zero_touch && form.zero_touch_hours !== String(saved.zero_touch_hours)) ||
 				form.web_address.trim() !== saved.web_address ||
 				form.interface !== (saved.interface || 'auto'))
 	);
@@ -126,7 +130,7 @@
 	async function saveServer(e) {
 		e.preventDefault();
 		savingServer = true;
-		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, windows_no_tpm: saved.windows_no_tpm, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), scan_every: everyOK ? Number(form.scan_every) : saved.scan_every, interface: form.interface === 'auto' ? '' : form.interface };
+		const body = { ...form, keep_logs: saved.keep_logs, look_for_releases: saved.look_for_releases, windows_no_tpm: saved.windows_no_tpm, menu_timeout: Number(form.menu_timeout), windows_port: Number(form.windows_port), scan_every: everyOK ? Number(form.scan_every) : saved.scan_every, zero_touch_hours: hoursOK ? Number(form.zero_touch_hours) : saved.zero_touch_hours, interface: form.interface === 'auto' ? '' : form.interface };
 		const errors = await submit(() => api.put('/settings', body));
 		webError = errors?.web_address ?? '';
 		if (webError) focusError(e.target);
@@ -195,7 +199,7 @@
 
 <!-- one row per setting: title and hint on the left, the control on the right (stacked on
      narrow screens) -->
-{#snippet row(id, title, hint, control, error = '', arg = undefined)}
+{#snippet row(id, title, hint, control, error = '', arg = undefined, badge = '')}
 	<div class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
 		<div class="grid gap-1">
 			<div class="flex items-center">
@@ -204,6 +208,7 @@
 				{:else}
 					<p class="text-sm leading-none font-medium">{title}</p>
 				{/if}
+				{#if badge}<Badge variant="secondary" class="-my-1 ml-2">{badge}</Badge>{/if}
 			</div>
 			{#if error || hint}<p class="text-sm {error ? 'text-destructive' : 'text-muted-foreground'}">{error || hint}</p>{/if}
 		</div>
@@ -325,6 +330,12 @@
 {#snippet linuxScreenControl()}
 	<Switch id="linux-screen" bind:checked={form.linux_screen} />
 {/snippet}
+{#snippet zeroTouchControl()}
+	<Switch id="zero-touch" bind:checked={form.zero_touch} />
+{/snippet}
+{#snippet planHoursControl()}
+	<Input id="zero-touch-hours" inputmode="numeric" class="w-32 transition-none" disabled={!form.zero_touch} bind:value={form.zero_touch_hours} aria-invalid={!plansOK} />
+{/snippet}
 {#snippet keepLogsControl()}
 	<Select.Root type="single" disabled={savingServer} bind:value={() => String(saved.keep_logs), (v) => saveNow({ keep_logs: Number(v) })}>
 		<Select.Trigger id="keep-logs" class="w-32">{keepTimes.find(([days]) => days === saved.keep_logs)?.[1]}</Select.Trigger>
@@ -388,6 +399,10 @@
 				</div>
 				{@render row('web-address', 'Address of the web UI', 'For the QR codes, when the web UI is behind a proxy.', webAddressControl, webError)}
 				{@render row('linux-screen', 'Screen of Linux and Windows Setup', 'See and control them in the browser.', linuxScreenControl)}
+				<div class="grid gap-4 py-4 *:py-0">
+					{@render row('zero-touch', 'Zero touch', 'Select machines in the list and install them with nobody in front of them.', zeroTouchControl, '', undefined, 'Experimental')}
+					{@render row('zero-touch-hours', 'Plans end after', 'Hours until a machine that waits is no longer installed.', planHoursControl, plansOK ? '' : '1 to 720 hours')}
+				</div>
 				{@render row(
 					'secure-boot',
 					'Secure Boot',
@@ -408,7 +423,7 @@
 			</Card.Content>
 			<Card.Footer class="justify-end gap-2">
 				{#if dirty}<Button variant="ghost" disabled={savingServer} onclick={fresh}>Discard changes</Button>{/if}
-				<Button type="submit" disabled={savingNow || !dirty || !timeoutOK || !portOK || !lookOK || !form.update_time} loading={savingServer}>Save</Button>
+				<Button type="submit" disabled={savingNow || !dirty || !timeoutOK || !portOK || !lookOK || !plansOK || !form.update_time} loading={savingServer}>Save</Button>
 			</Card.Footer>
 		</form>
 	</Card.Root>
