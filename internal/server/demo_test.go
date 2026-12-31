@@ -73,7 +73,7 @@ func TestDemoRecordings(t *testing.T) {
 }
 
 // TestDemoState writes what a new installation answers to GET /api/state and /api/v1/images, with the versions of the
-// recorded upstreams, into DEMO_STATE for scripts/demo.sh.
+// recorded upstreams and the names of the languages, into DEMO_STATE for scripts/demo.sh.
 func TestDemoState(t *testing.T) {
 	file := os.Getenv("DEMO_STATE")
 	if file == "" {
@@ -100,7 +100,7 @@ func TestDemoState(t *testing.T) {
 			}
 		}
 	}
-	state["versions"], state["signed"] = versions, signed
+	state["versions"], state["signed"], state["language_names"] = versions, signed, languageNames
 	out, _ := json.Marshal(state)
 	if err := os.WriteFile(file, out, 0o644); err != nil {
 		t.Fatal(err)

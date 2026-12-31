@@ -38,7 +38,7 @@ type updater struct {
 	users  int
 	unlock func()
 
-	gone func(*Entry) // an entry has left the menu, nil: nobody wants to know
+	gone func(e *Entry, name string) // an entry has left the menu, nil: nobody wants to know
 }
 
 // job is an update of an entry or the removal of its files: one per entry at a time.
@@ -64,6 +64,10 @@ type progressEvent struct {
 }
 
 func newUpdater(db *sql.DB, data string, entries []*Entry) (*updater, error) {
+	entries, err := withLanguages(db, entries)
+	if err != nil {
+		return nil, err
+	}
 	if err := syncEntries(db, data, entries); err != nil {
 		return nil, err
 	}
@@ -110,7 +114,7 @@ func (u *updater) take(id string) {
 // left tells that e is not in the menu any more, whichever way it went. The caller does not hold mu.
 func (u *updater) left(e *Entry) {
 	if e != nil && u.gone != nil {
-		u.gone(e)
+		u.gone(e, u.fullName(e))
 	}
 }
 
@@ -192,27 +196,6 @@ func (u *updater) pick(e *Entry, change func(picked []string) []string) error {
 		if !slices.Contains(u.queue, e.ID) {
 			u.queue = append(u.queue, e.ID)
 		}
-	}
-	u.wakeUp()
-	u.ev.send("images", nil)
-	return nil
-}
-
-// speak changes the language of a Windows. When it is on, it is downloaded again, also in place of a download
-// that runs already; the old one stays until then.
-func (u *updater) speak(e *Entry, language string) error {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if _, err := u.db.Exec(`UPDATE entries SET picked = ? WHERE id = ?`, language, e.ID); err != nil {
-		return err
-	}
-	if j := u.running[e.ID]; j != nil {
-		j.cancel()
-	}
-	if states, err := loadStates(u.db); err != nil {
-		return err
-	} else if states[e.ID].Enabled && !slices.Contains(u.queue, e.ID) {
-		u.queue = append(u.queue, e.ID)
 	}
 	u.wakeUp()
 	u.ev.send("images", nil)
@@ -436,7 +419,7 @@ func (u *updater) update(j *job, e *Entry) {
 	result, name := outcome(res, err), e.Name
 	if states, err := loadStates(u.db); err == nil {
 		if user := userOf(u.list(), states, e.ID); user != nil {
-			name = user.Name
+			name = u.fullName(user)
 		}
 	}
 	ev := map[string]string{"id": e.ID, "name": name, "result": result, "old": res.Old, "new": res.New}

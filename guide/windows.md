@@ -4,9 +4,10 @@ Install **Windows 11 Pro**, **Windows 10 Pro** or **Windows Server 2025, 2022 or
 [web UI](clients.md#screen). Bring your own licence. Windows 10 and 11 also run without a key,
 not activated. Windows Server is a trial for 180 days, longer with your own key. The machine needs 4 GB of RAM.
 
-When you add one, pick its language. To change it later, open its page under **Images**: it is downloaded again.
+When you add one, pick its language. For one more, open its page under **Images** and click **Add language**. The boot menu
+then has **Setup** and **Unattended** for each.
 
-Two languages at the same time, another edition or Windows? Drop its [ISO](custom.md#your-own-iso) on the page **Images**: Windows 10, 11 or Server 2016
+Another edition or Windows? Drop its [ISO](custom.md#your-own-iso) on the page **Images**: Windows 10, 11 or Server 2016
 and newer, for 64 bits. It has **Unattended**, too. With several editions in it you pick one.
 
 - Windows 10 and 11: pick "I don't have a product key", then **Pro**.

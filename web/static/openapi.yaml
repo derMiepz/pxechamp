@@ -390,6 +390,14 @@ components:
       properties:
         id: {type: string, example: hwtest/20-min}
         label: {type: string, example: 20 minutes}
+    Progress:
+      type: [object, "null"]
+      properties:
+        id: {type: string, example: systemrescue}
+        phase: {type: string, description: "waiting, resolving, downloading, extract-waiting or extracting", example: downloading}
+        done: {type: integer, description: Bytes, example: 600000000}
+        total: {type: integer, description: Bytes, example: 1200000000}
+        file: {type: string, description: The system of Quick install, example: ""}
     Image:
       type: object
       properties:
@@ -426,20 +434,27 @@ components:
         installed_at: {type: [string, "null"], format: date-time, example: "2027-01-14T04:00:00Z"}
         checked_at: {type: [string, "null"], format: date-time, example: "2027-01-15T04:00:00Z"}
         status: {type: string, description: "off, ok, pick (no system is picked), pending (never downloaded), queued, updating or failed", example: ok}
-        progress:
-          type: [object, "null"]
-          properties:
-            id: {type: string, example: systemrescue}
-            phase: {type: string, description: "waiting, resolving, downloading, extract-waiting or extracting", example: downloading}
-            done: {type: integer, description: Bytes, example: 600000000}
-            total: {type: integer, description: Bytes, example: 1200000000}
-            file: {type: string, description: The system of Quick install, example: ""}
+        progress: {$ref: "#/components/schemas/Progress"}
         files: {type: string, description: The image whose files it starts, example: systemrescue}
         download_size: {type: integer, description: "Bytes, about, of a big download", example: 0}
         note: {type: string, example: ""}
         login: {type: string, description: User and password of the image, example: ""}
         languages: {type: array, description: "Those of a Windows, to pick one of", items: {type: string}, example: []}
-        language: {type: string, description: The picked one, example: ""}
+        language: {type: string, description: "The picked one, of several the first", example: ""}
+        added:
+          type: array
+          description: "The languages of a Windows that are in the menu, each a download of its own. The image has their size together, and says how the update of one goes"
+          items:
+            type: object
+            properties:
+              id: {type: string, description: Updates only this language, example: windows-11-pro.de-de}
+              language: {type: string, example: de-de}
+              name: {type: string, example: German}
+              version: {type: string, example: 26100.4349-de-de}
+              size: {type: integer, description: Bytes, example: 5200000000}
+              status: {type: string, description: As that of the image, example: ok}
+              error: {type: string, description: Of the last update, example: ""}
+              progress: {$ref: "#/components/schemas/Progress"}
         problem: {type: string, description: Why it is not in the menu, example: ""}
         warning: {type: string, example: ""}
         secure_boot: {type: boolean, description: It starts with Secure Boot on, example: true}

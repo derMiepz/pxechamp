@@ -434,9 +434,14 @@ func (t target) image() string {
 	return t.name + " · " + t.variant
 }
 
-// startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu.
+// startID is what an id starts without a question: that of a Windows its setup, as before it had a submenu, in
+// its first language.
 func (app *webApp) startID(id string) string {
 	if e := app.upd.entry(id); e != nil && e.unattends() {
+		states, _ := loadStates(app.db)
+		if on := startable(app.upd.list(), states, e, app.about.Data); id == e.base() && len(on) > 0 {
+			id = on[0].ID
+		}
 		return id + "/setup"
 	}
 	return id
@@ -473,9 +478,13 @@ func (app *webApp) target(id, arch string) (target, bool) {
 		t.label += " " + v
 	}
 	dir := id
-	choices, def := e.choices(app.about.Data)
+	langs := startable(app.upd.list(), states, e, app.about.Data)
+	if !slices.Contains(langs, e) {
+		langs = append(langs, e)
+	}
+	choices, def := allChoices(langs, states, app.about.Data)
 	if variant != "" {
-		i := slices.IndexFunc(choices, func(c choice) bool { return c.id == variant })
+		i := slices.IndexFunc(choices, func(c choice) bool { return c.id == id+"/"+variant })
 		if i < 0 {
 			t.variant = strings.TrimSpace(e.Variants + " " + variant)
 			t.label += " · " + t.variant
@@ -490,7 +499,7 @@ func (app *webApp) target(id, arch string) (target, bool) {
 	if len(choices) > 1 && def >= 0 && variant == "" && t.problem == "" { // nobody would be there to answer
 		var ids []string
 		for _, c := range choices {
-			ids = append(ids, id+"/"+c.id)
+			ids = append(ids, c.id)
 		}
 		t.problem = "asks which one to start (" + strings.Join(ids, ", ") + ")"
 	}
@@ -794,7 +803,7 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 	}
 	old := *c
 	if req.Next != nil {
-		c.Next = *req.Next
+		c.Next = app.startID(*req.Next)
 	}
 	if req.Name != nil {
 		c.Name = plainText(*req.Name, 64)
@@ -812,12 +821,12 @@ func (app *webApp) handleClient(w http.ResponseWriter, r *http.Request) {
 }
 
 // takeBack: e has left the menu, so no machine boots it next time.
-func (cs *clients) takeBack(e *Entry) {
+func (cs *clients) takeBack(e *Entry, name string) {
 	cs.takeBackIf(func(id string) string {
 		if id != e.ID {
 			return ""
 		}
-		return e.Name + " was deleted"
+		return name + " was deleted"
 	})
 }
 

@@ -119,9 +119,10 @@ export async function run(action, success, options) {
 
 // the files (see entry.files) whose "Update now" was clicked here: only they tell when there is nothing new
 export const asked = new Set();
-export async function updateNow({ id, files }) {
-	asked.add(files);
-	if (!(await run(() => api.post(`/v1/images/${id}/update`)))) asked.delete(files);
+export async function updateNow({ id, files, added }) {
+	const all = added?.map((l) => l.id) ?? [files];
+	for (const f of all) asked.add(f);
+	if (!(await run(() => api.post(`/v1/images/${id}/update`)))) for (const f of all) asked.delete(f);
 }
 
 // --- server-sent events: progress (per entry), images (they or the settings changed), run (an update ended),
@@ -181,7 +182,7 @@ function listen() {
 		const p = JSON.parse(ev.data);
 		measure(p.id, p.done, `${p.phase} ${p.file ?? ''}`);
 		if (p.id === 'pxechamp' && data.upgrade) data.upgrade.progress = p; // its own upgrade
-		for (const e of data.entries) if (e.enabled && e.files === p.id) Object.assign(e, { status: 'updating', progress: p });
+		for (const e of data.entries.flatMap((e) => [e, ...(e.added ?? []).map((l) => Object.assign(l, { enabled: true, files: l.id }))])) if (e.enabled && e.files === p.id) Object.assign(e, { status: 'updating', progress: p });
 		for (const i of data.isos) if (i.state === 'loading' && i.id === p.id) Object.assign(i, { size: p.done, total: p.total });
 	});
 	events.addEventListener('images', reload);
@@ -204,9 +205,10 @@ function listen() {
 	});
 }
 
-// puts an image into the boot menu; at once here, the reload brings the rest. One with a choice asks first (AddWindows.svelte)
+// puts an image into the boot menu, or one more language of a Windows; at once here, the reload brings the rest. One with a choice asks first (AddWindows.svelte)
 export function addImage(e, answers) {
+	const what = e.enabled ? 'Language' : e.name;
 	if (!answers && e.languages) return void (data.adding = e);
 	Object.assign(e, { enabled: true, status: e.downloads ? 'queued' : 'ok' });
-	run(() => api.put(`/entries/${e.id}`, { enabled: true, ...answers }), `${e.name} added`);
+	run(() => api.put(`/entries/${e.id}`, { enabled: true, ...answers }), `${what} added`);
 }

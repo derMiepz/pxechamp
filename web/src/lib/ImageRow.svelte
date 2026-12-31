@@ -4,7 +4,7 @@
 	// went wrong, so all rows are equally high. The name's link covers the row (after:). e: an entry as /api/v1/images has it,
 	// or an ISO that is none (images/+page.svelte): it has no page, but an action { label, run } and perhaps a reason.
 	import { ago, bytes, dateTime } from '#lib/format.js';
-	import { isBusy, percent, progressText } from '#lib/image.js';
+	import { isBusy, percent, progressText, versionText, wasThere } from '#lib/image.js';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import OwnBadge from '#lib/OwnBadge.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -18,7 +18,7 @@
 
 	let { e, now } = $props();
 	const busy = $derived(isBusy(e));
-	const facts = $derived(e.iso ? { size: bytes(e.size) } : !busy && e.version ? { version: e.version, size: bytes(e.size), updated: e.installed_at && ago(e.installed_at, now) } : {});
+	const facts = $derived(e.iso ? { size: bytes(e.size) } : !busy && e.version ? { version: versionText(e), size: bytes(e.size), updated: e.installed_at && ago(e.installed_at, now) } : {});
 	const none = $derived(busy ? '' : '–');
 	const updated = $derived(facts.updated ?? (e.downloads && !busy ? 'Never' : none));
 	// the second line on a phone, where there are no columns
@@ -29,7 +29,7 @@
 	});
 	// why the last update or download did not work
 	const failure = $derived.by(() => {
-		if (e.status === 'failed') return `${e.version ? 'Update' : 'Download'} failed: ${e.error}`;
+		if (e.status === 'failed') return `${wasThere(e) ? 'Update' : 'Download'} failed: ${e.error}`;
 		return e.status === 'pending' ? 'Not downloaded' : '';
 	});
 </script>

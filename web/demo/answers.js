@@ -36,8 +36,9 @@ class Server {
 		{ id: 2, name: 'monitoring', kind: 'read', created_at: ago(88 * 1440), expires_at: ago(-2 * 1440), last_used: ago(26 * 60) }
 	];
 	constructor() {
-		const { versions, signed, ...state } = structuredClone(start);
+		const { versions, signed, language_names, ...state } = structuredClone(start);
 		this.state = state;
+		this.languageNames = language_names;
 		this.versions = versions;
 		Object.assign(state, { free: 61.4e9, total: 124e9, logs: 1.3e6, secure_boot_key: '4F 1C 88 02 D3 7A 5E 90 B6 21 0C F4 A8 33 6D 17 E2 59 C0 7B' });
 		Object.assign(state.server, { listen: ':7930', data: '/var/lib/pxechamp', pxe: true, base: 'http://192.0.2.2:7930', interfaces: ['eth0', 'eth1'], net: { interface: 'eth0', ip: '192.0.2.2', source: 'route' } });
@@ -66,14 +67,14 @@ class Server {
 		for (const l of this.listeners) l(kind, data);
 	}
 	entry(id) {
-		return this.state.images.find((e) => e.id === id);
+		return this.state.images.find((e) => e.id === id || e.added?.some((l) => l.id === id));
 	}
 	machine(mac) {
 		const m = this.machines.find((m) => m.mac === mac.toLowerCase());
 		if (!m) throw new Problem(404, `no machine ${mac}`);
 		return m;
 	}
-	label = (e) => (e.version && e.files === e.id && !e.always ? `${e.name} ${e.version}` : e.name);
+	label = (e) => (e.version && (e.added ? e.added.length === 1 : e.files === e.id && !e.always) ? `${e.name} ${e.version}` : e.name);
 	menu = (arch) => this.state.images.filter((e) => e.enabled && (!e.downloads || e.version) && e.arch.includes(arch));
 	// what an id of the menu starts
 	target(id) {
@@ -90,10 +91,35 @@ class Server {
 			this.queue.push(files);
 			this.users(files).forEach((e) => Object.assign(e, { status: 'queued', progress: null }));
 		}
+		this.together();
 		this.send('images', null);
 		this.working ??= this.work().finally(() => (this.working = null));
 	}
-	users = (files) => this.state.images.filter((e) => e.files === files && e.enabled);
+	users(files) {
+		const language = this.state.images.flatMap((e) => e.added ?? []).find((l) => l.id === files);
+		return language ? [language] : this.state.images.filter((e) => e.files === files && e.enabled && !e.added);
+	}
+	filesOf = (e) => e.added?.map((l) => l.id) ?? [e.files];
+	// a Windows in one more language, each has a download of its own (languages.go)
+	speak(e, language) {
+		e.added ??= [];
+		if (e.added.some((l) => l.language === language)) return;
+		const id = e.added.some((l) => l.id === e.id) ? `${e.id}.${language}` : e.id;
+		e.added.splice(id === e.id ? 0 : e.added.length, 0, { id, language, name: this.languageNames[language], version: '', size: 0, status: 'queued', error: '', progress: null });
+		e.enabled = true;
+		this.update([id]);
+	}
+	// what the languages are as one image
+	together() {
+		const news = ['updating', 'queued', 'failed', 'ok'];
+		for (const e of this.state.images.filter((e) => e.added)) {
+			const there = e.added.filter((l) => l.version), first = e.added.toSorted((a, b) => news.indexOf(a.status) - news.indexOf(b.status))[0];
+			const { status, progress, error, id: files } = first;
+			const last = (key) => there.map((l) => l[key]).sort().at(-1) ?? null;
+			Object.assign(e, { status, progress, error, files, language: e.added[0].language, version: there[0]?.version ?? '', size: there.reduce((n, l) => n + l.size, 0), installed_at: last('installed_at'), checked_at: last('checked_at') });
+			e.variants = (there.length ? there : [e]).flatMap((l) => ['Setup', 'Unattended'].map((v) => ({ id: `${l.id}/${v.toLowerCase()}`, label: there.length > 1 ? `${l.name} (${v})` : v })));
+		}
+	}
 	async work() {
 		await wait(400);
 		while (this.queue.length) {
@@ -105,10 +131,11 @@ class Server {
 		const main = this.entry(files), users = () => this.users(files);
 		const news = (p) => {
 			users().forEach((e) => Object.assign(e, { status: 'updating', progress: { id: files, ...p } }));
+			this.together();
 			this.send('progress', { id: files, ...p });
 		};
 		const gone = () => !users().length;
-		const old = users()[0]?.version ?? '', next = this.versions[files];
+		const old = users()[0]?.version ?? '', language = users()[0]?.language, next = main.added ? this.versions[main.id] + (language === 'en-us' ? '' : `-${language}`) : this.versions[files];
 		news({ phase: 'resolving', done: 0, total: 0 });
 		await wait(1100);
 		const home = files === 'quick-install' && users().find((e) => e.id === 'home-assistant'); // the system that is an image of its own
@@ -130,7 +157,8 @@ class Server {
 		const size = files === 'quick-install' ? main.systems.filter((s) => s.picked).reduce((n, s) => n + s.size, 60e6) : (parts[0]?.size ?? e.size);
 		for (const u of users()) Object.assign(u, { status: 'ok', progress: null, error: '', version: next, size, checked_at: now() }, parts.length && { installed_at: now() }, u === home && { size: home.download_size }, u.id === 'hwinfo' && { size: images.hwinfo.size });
 		this.settle();
-		this.send('run', { id: files, name: main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
+		this.together();
+		this.send('run', { id: files, name: main.added?.length > 1 ? `${main.name} ${e.name}` : main.name, old, new: next, result: parts.length ? (old ? 'updated' : 'installed') : 'current', error: '' });
 	}
 	// an ISO of somebody's own: only its name is looked at
 	async addISO(file, size, known) {
@@ -188,6 +216,8 @@ class Server {
 		if (e.iso && !on) throw new Problem(400, `${e.name} is in the menu as long as its ISO is there`);
 		if (on === e.enabled) return;
 		if (!on) this.takeBack(e);
+		if (e.languages && on) return this.speak(e, e.language);
+		if (e.languages) for (const l of e.added.slice()) this.takeBack(l), (e.added = undefined), (e.files = e.id);
 		if (on) {
 			const same = this.users(e.files)[0];
 			Object.assign(e, { enabled: true, status: 'ok', error: '' }, same && { version: same.version, size: same.size, installed_at: same.installed_at, checked_at: same.checked_at });
@@ -348,11 +378,19 @@ const routes = {
 			else if (!y.picked) (y.picked = true), s.update([e.files]);
 		}
 		if (e.systems) s.settle();
+		if (body.language) s.speak(e, body.language);
+		if (body.remove_language) {
+			if (e.added.length === 1) throw new Problem(409, `${e.name} is in no other language: delete the image`);
+			const l = e.added.find((l) => l.language === body.remove_language);
+			e.added = e.added.filter((o) => o !== l);
+			s.takeBack({ id: l.id, name: `${e.name} ${l.name}` });
+			s.together();
+		}
 		if ('enabled' in body) s.turn(e, body.enabled);
 		s.send('images', null);
 	},
-	'POST /api/v1/images/{id}/update': (s, { id }) => s.update([s.entry(id).files]),
-	'POST /api/v1/images/update': (s) => s.update(s.state.images.filter((e) => e.enabled && e.downloads && e.status !== 'pick').map((e) => e.files)),
+	'POST /api/v1/images/{id}/update': (s, { id }) => s.update(s.entry(id).id === id ? s.filesOf(s.entry(id)) : [id]),
+	'POST /api/v1/images/update': (s) => s.update(s.state.images.filter((e) => e.enabled && e.downloads && e.status !== 'pick').flatMap(s.filesOf)),
 	'GET /api/v1/machines': (s) => s.machines.map((m) => m.json()).sort((a, b) => b.last_seen.localeCompare(a.last_seen)),
 	'GET /api/v1/machines/{mac}': (s, { mac }) => {
 		const { boots, installed, hardware, hwtests } = s.machine(mac);

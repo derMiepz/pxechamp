@@ -4,6 +4,7 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 
 ## Unreleased
 
+- Windows in several languages at the same time: **Add language** on its page.
 - New image: TempleOS. It is TinkerOS, a TempleOS that is still alive, with Doom on it. Only with BIOS.
 - While a system starts, its page shows a bar: how long it takes until its screen comes, and how long it took the last time.
 - Boot menu: some uploaded pictures were not shown, the menu was plain blue.
