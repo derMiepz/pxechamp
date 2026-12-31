@@ -761,6 +761,9 @@
 			min-height: calc(var(--cat-room) - 3rem);
 		}
 	}
+	& main > [data-slot='empty'] {
+		background: var(--background); /* its text is in the middle, where the post is on a narrow page */
+	}
 	& main > h1 + div:has(+ [data-slot='card']) {
 		max-width: calc(30% + 4rem); /* its text ends before the post */
 	}

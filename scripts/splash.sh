@@ -10,6 +10,7 @@ for name in Midnight Champ Network Weeb Cats; do
 		--screenshot="$PWD/$name.png" "file://$PWD/splash.svg#$name"
 	convert "$name.png" -strip -define png:color-type=2 -define png:compression-level=9 "$name.png"
 done
+convert Cats.png +dither -colors 256 -define png:compression-level=9 PNG8:Cats.png # a quarter of the size, looks the same
 for pic in card:185,210 pixie:290,285 stars:230,185; do
 	name=${pic%:*}
 	chromium --headless --allow-file-access-from-files --hide-scrollbars --default-background-color=00000000 \
