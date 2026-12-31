@@ -57,108 +57,111 @@ Every change of PXEChamp, newest first. For users: [RELEASE-NOTES.md](RELEASE-NO
 | 42 | They also tell what is on the disks |
 | 43 | Fixed: a deleted machine came back with its old installation |
 | 44 | A machine can't be deleted while an installation runs on it |
+| 45 | **Undo** in the message after a next boot was picked, for one or several machines |
+| 46 | **Next boot** offers Quick install only when it has a system |
+| 47 | Fixed: the first click on the arrows of **Next boot** did not open the list |
 
 ### 🧪 Zero touch (experimental)
 
 | # | New |
 |---|---|
-| 45 | Install one or several machines with no question at them |
-| 46 | It is off until you turn it on in the settings |
-| 47 | It works with Quick install and Windows Unattended |
-| 48 | You answer beforehand and see which disks get erased |
-| 49 | Before it erases, the machine counts down 30 seconds in big digits |
-| 50 | Any key at the machine or **Cancel** on its page stops it |
-| 51 | It counts for one start |
-| 52 | It ends after 24 hours, or after the time you set |
-| 53 | The list shows how far each machine is |
+| 48 | Install one or several machines with no question at them |
+| 49 | It is off until you turn it on in the settings |
+| 50 | It works with Quick install and Windows Unattended |
+| 51 | You answer beforehand and see which disks get erased |
+| 52 | Before it erases, the machine counts down 30 seconds in big digits |
+| 53 | Any key at the machine or **Cancel** on its page stops it |
+| 54 | It counts for one start |
+| 55 | It ends after 24 hours, or after the time you set |
+| 56 | The list shows how far each machine is |
 
 ### 📺 Screen and page of a machine
 
 | # | New |
 |---|---|
-| 54 | **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key, Ctrl+Alt+F1 to F6 |
-| 55 | **Keys** for Windows Setup: Shift+F10 |
-| 56 | While a system starts, a bar shows until its screen comes |
-| 57 | **Last boot**, **Log** is always there |
-| 58 | It has **PXEChamp**, **System** and **Scripts**, and greys out what is empty |
-| 59 | The tab is in the address, so a reload keeps it |
-| 60 | **Quick install** lights up when it has news, the page no longer changes to it by itself |
-| 61 | A machine that is turned off in its boot menu loses its screen after half a minute |
-| 62 | Fixed: the page jumped between **Screen** and **Unattended** or **Quick install** every 2 seconds, thanks to derMiepz |
-| 63 | Fixed: the boot menu was not on **Screen** after an image was started before |
-| 64 | Fixed: there "No connection" came and went each second |
-| 65 | Fixed: after a key in the boot menu the screen was gone |
-| 66 | Fixed: the words over a screen that is gone jumped at each refresh |
+| 57 | **Keys** for a desktop: Ctrl+Alt+Del, Alt+Tab, Alt+F4, the Windows key, Ctrl+Alt+F1 to F6 |
+| 58 | **Keys** for Windows Setup: Shift+F10 |
+| 59 | While a system starts, a bar shows until its screen comes |
+| 60 | **Last boot**, **Log** is always there |
+| 61 | It has **PXEChamp**, **System** and **Scripts**, and greys out what is empty |
+| 62 | The tab is in the address, so a reload keeps it |
+| 63 | **Quick install** lights up when it has news, the page no longer changes to it by itself |
+| 64 | A machine that is turned off in its boot menu loses its screen after half a minute |
+| 65 | Fixed: the page jumped between **Screen** and **Unattended** or **Quick install** every 2 seconds, thanks to derMiepz |
+| 66 | Fixed: the boot menu was not on **Screen** after an image was started before |
+| 67 | Fixed: there "No connection" came and went each second |
+| 68 | Fixed: after a key in the boot menu the screen was gone |
+| 69 | Fixed: the words over a screen that is gone jumped at each refresh |
 
 ### ⚡ Quick install
 
 | # | New |
 |---|---|
-| 67 | At the end, the page of the machine says how the post-install scripts went |
-| 68 | A click opens the log, with the output of a script that failed |
-| 69 | Set the time zone under **Defaults**, for Windows Unattended, too |
-| 70 | The random password is hidden until you click the eye |
-| 71 | A button copies the random password |
-| 72 | PXEChamp forgets it 5 minutes after the installation, with Windows, too |
+| 70 | At the end, the page of the machine says how the post-install scripts went |
+| 71 | A click opens the log, with the output of a script that failed |
+| 72 | Set the time zone under **Defaults**, for Windows Unattended, too |
+| 73 | The random password is hidden until you click the eye |
+| 74 | A button copies the random password |
+| 75 | PXEChamp forgets it 5 minutes after the installation, with Windows, too |
 
 ### 🎨 Look and feel
 
 | # | New |
 |---|---|
-| 73 | **Search** at the top right, or Ctrl+K: pages, machines, images, settings, the guide |
-| 74 | It also adds a machine or an image |
-| 75 | It picks the next boot, wakes a machine up and opens its console |
-| 76 | New theme: **Monokai** |
-| 77 | New theme: **Windows 98** |
-| 78 | New theme: **Cats** |
-| 79 | New picture for the boot menu: **Cats** |
-| 80 | Your own theme: a CSS file in `custom/themes/` |
-| 81 | **Discard changes** is in the box **Server** of the settings, too |
-| 82 | **Save** is at the same place in every box with several fields |
-| 83 | Downloads and uploads show their speed in MB/s |
-| 84 | The upgrade of PXEChamp shows how far it is |
-| 85 | The editors open with their colours at once, also on a slow line |
-| 86 | Fixed: the settings sometimes had another theme than the chosen one |
-| 87 | Fixed: some uploaded pictures were not shown in the boot menu |
-| 88 | Fixed: a coloured frame around a full screen in the theme Weeb |
+| 76 | Ctrl+K, or its button at the top right: pages, machines, images, settings, the guide |
+| 77 | It also adds a machine or an image |
+| 78 | It picks the next boot, wakes a machine up and opens its console |
+| 79 | New theme: **Monokai** |
+| 80 | New theme: **Windows 98** |
+| 81 | New theme: **Cats** |
+| 82 | New picture for the boot menu: **Cats** |
+| 83 | Your own theme: a CSS file in `custom/themes/` |
+| 84 | **Discard changes** is in the box **Server** of the settings, too |
+| 85 | **Save** is at the same place in every box with several fields |
+| 86 | Downloads and uploads show their speed in MB/s |
+| 87 | The upgrade of PXEChamp shows how far it is |
+| 88 | The editors open with their colours at once, also on a slow line |
+| 89 | Fixed: the settings sometimes had another theme than the chosen one |
+| 90 | Fixed: some uploaded pictures were not shown in the boot menu |
+| 91 | Fixed: a coloured frame around a full screen in the theme Weeb |
 
 ### 💿 Images and repairs
 
 | # | New |
 |---|---|
-| 89 | New image: **TempleOS**, only with BIOS |
-| 90 | It is TinkerOS, a TempleOS that is still alive, with Doom on it |
-| 91 | Rename your own ISO at the top of its page, with the pencil |
-| 92 | An ISO for ARM computers: the page says that ARM is not supported |
-| 93 | Fixed: Fedora Workstation for ARM was offered as if it could start |
-| 94 | Fixed: the installers of Debian and Kali hung when IPv6 leads nowhere, thanks to quitesmol274 |
-| 95 | Fixed: a broken or harmful ISO could take gigabytes of memory |
+| 92 | New image: **TempleOS**, only with BIOS |
+| 93 | It is TinkerOS, a TempleOS that is still alive, with Doom on it |
+| 94 | Rename your own ISO at the top of its page, with the pencil |
+| 95 | An ISO for ARM computers: the page says that ARM is not supported |
+| 96 | Fixed: Fedora Workstation for ARM was offered as if it could start |
+| 97 | Fixed: the installers of Debian and Kali hung when IPv6 leads nowhere, thanks to quitesmol274 |
+| 98 | Fixed: a broken or harmful ISO could take gigabytes of memory |
 
 ### 🛠️ For tinkerers
 
 | # | New |
 |---|---|
-| 96 | `pxechamp completion --install`: commands, options and images with Tab in bash, zsh and fish |
-| 97 | `pxechamp check ./my-linux/` checks an image plugin in any folder |
-| 98 | `--watch` checks it again at each save |
-| 99 | Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR` |
-| 100 | `pxechamp check` says in which folder it looked and how many image plugins are there |
-| 101 | It shows what `resolve.js` logs |
-| 102 | `pxechamp check` and the web UI warn when a script starts a file that is not there |
-| 103 | "Your folder has the name of a built-in image" says so in plain words |
-| 104 | The example for a Windows PE is the folder `winpe.example`, rename it to `winpe` to use it |
-| 105 | A folder `winpe` that you have already stays as it is |
-| 106 | It has a `resolve.js.example` for a `boot.wim` on your own web server |
+| 99 | `pxechamp completion --install`: commands, options and images with Tab in bash, zsh and fish |
+| 100 | `pxechamp check ./my-linux/` checks an image plugin in any folder |
+| 101 | `--watch` checks it again at each save |
+| 102 | Options count behind the arguments, too: `pxechamp check ./my-linux/ --data DIR` |
+| 103 | `pxechamp check` says in which folder it looked and how many image plugins are there |
+| 104 | It shows what `resolve.js` logs |
+| 105 | `pxechamp check` and the web UI warn when a script starts a file that is not there |
+| 106 | "Your folder has the name of a built-in image" says so in plain words |
+| 107 | The example for a Windows PE is the folder `winpe.example`, rename it to `winpe` to use it |
+| 108 | A folder `winpe` that you have already stays as it is |
+| 109 | It has a `resolve.js.example` for a `boot.wim` on your own web server |
 
 ### 📖 Around it
 
 | # | New |
 |---|---|
-| 107 | CONTRIBUTING.md: how to help, and say which AI model has helped |
-| 108 | A template for pull requests asks for the same |
-| 109 | The container has a title, a description and a licence as labels |
-| 110 | Demo: Windows Unattended can be played through, also for several machines at once |
-| 111 | Demo: every page opens by its address |
+| 110 | CONTRIBUTING.md: how to help, and say which AI model has helped |
+| 111 | A template for pull requests asks for the same |
+| 112 | The container has a title, a description and a licence as labels |
+| 113 | Demo: Windows Unattended can be played through, also for several machines at once |
+| 114 | Demo: every page opens by its address |
 
 ## 0.1.0-beta.2 - 2026-12-29
 

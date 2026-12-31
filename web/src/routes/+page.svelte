@@ -18,7 +18,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import AddMachine from '#lib/AddMachine.svelte';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
-	import NextBoot, { choicesOfAll, chosen as nextOf, save } from '#lib/NextBoot.svelte';
+	import NextBoot, { choicesOfAll, chosen as nextOf, MENU, save, undo } from '#lib/NextBoot.svelte';
 	import NextBootToast from '#lib/NextBootToast.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
 	import ZeroTouch from '#lib/ZeroTouch.svelte';
@@ -109,6 +109,14 @@
 		toast.warning(text, { ...options, description: why.join('. '), duration: 10_000 });
 	}
 
+	// the head has a line below it once it sticks: 1px of it is out of sight then
+	let stuck = $state(false);
+	function watchStuck(node) {
+		const io = new IntersectionObserver(([e]) => (stuck = e.intersectionRatio < 1 && e.boundingClientRect.top < 0), { threshold: [1] });
+		io.observe(node);
+		return () => io.disconnect();
+	}
+
 	let installing = $state(false), deleting = $state(false), doomed = $state.raw([]);
 	let choosing = $state(false), field = $state(null); // on a phone the list of Next boot has the head for itself
 	function openNext(ev) {
@@ -121,11 +129,18 @@
 	function setNext(id) {
 		choosing = false;
 		const t = choicesOfAll(chosen).find((t) => t.value === id);
-		forEach('Next boot', t.who.filter((c) => nextOf(c) !== id), (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant } }], { of: chosen.length });
+		const list = t.who.filter((c) => nextOf(c) !== id);
+		const options = list.length ? undo(list, id) : {};
+		forEach('Next boot', list, (c) => save(c, t), (machine) => [NextBootToast, { componentProps: { machine, image: t.label, variant: t.variant }, ...options }], { of: chosen.length });
 	}
 	const asleep = $derived(chosen.filter(sleeps));
 	// one after the other: 20 power supplies at the same moment are a lot
-	const wake = () => forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { of: chosen.length, inTurn: true });
+	let woke = $state(false); // for 5 s, as on the page of a machine
+	function wake() {
+		woke = true;
+		setTimeout(() => (woke = false), 5000);
+		forEach('Wake up', asleep, (c) => api.post(`/v1/machines/${c.mac}/wake`), (who) => [`Waking up ${who}`], { of: chosen.length, inTurn: true });
+	}
 	async function remove() {
 		await forEach('Delete', doomed, (c) => api.del(`/clients/${c.mac}`).then(() => picked.delete(c.mac)), (who) => [`${who} deleted`]);
 		if (!picked.size) endSelect();
@@ -149,8 +164,11 @@
 	<Checkbox aria-label="Select all" checked={!!shown.length && chosen.length === shown.length} indeterminate={!!chosen.length && chosen.length < shown.length} onclick={pickAll} onkeydown={onSpace} />
 {/snippet}
 
-{#snippet nextBoot(rest)}
-	<SearchSelect items={choicesOfAll(chosen)} value="" onpick={setNext} placeholder="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length || !!busy} {...rest} />
+{#snippet nextBoot(rest = {})}
+	{@const items = choicesOfAll(chosen)}
+	<!-- what all of them have already -->
+	{@const value = items.find((t) => chosen.every((c) => nextOf(c) === t.value))?.value ?? ''}
+	<SearchSelect {items} {value} onpick={setNext} onclear={value && value !== MENU && (() => setNext(MENU))} clearLabel="Take back the next boot of {count(chosen.length)}" placeholder={chosen.length ? 'Mixed' : 'Next boot'} title="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length} class={['phone:h-11 transition-none', value === MENU && 'has-[input[aria-expanded=false]]:text-muted-foreground']} {...rest} />
 {/snippet}
 
 {#snippet head(column, width)}
@@ -180,7 +198,7 @@
 	<AddMachine bind:open={adding} />
 	<!-- while one selects, the head with the buttons stays in sight -->
 	<Card.Root class={selecting && 'overflow-visible'}>
-		<Card.Header class={selecting && 'bg-card sticky top-0 z-20 -mt-(--card-spacing) -mb-3 pt-(--card-spacing) pb-3 shadow-[0_1px_0_var(--color-border)] max-sm:gap-0'}>
+		<Card.Header {@attach selecting && watchStuck} class={selecting && ['bg-card sticky top-[-1px] z-20 -mt-(--card-spacing) -mb-3 pt-(--card-spacing) pb-3 max-sm:gap-0', stuck && 'rounded-none shadow-[0_1px_0_var(--color-border)]']}>
 			<Card.Title class={[selecting && 'max-sm:hidden', choosing && 'max-md:hidden']}>Machines</Card.Title>
 			{#if selecting}
 				<!-- a phone has no head of the table -->
@@ -193,17 +211,18 @@
 					class="col-span-full md:hidden"
 					onfocusout={(ev) => (choosing = ev.currentTarget.contains(ev.relatedTarget))}
 				>
-					{@render nextBoot({ class: 'phone:h-11', onclose: () => (choosing = false) })}
+					{@render nextBoot({ onclose: () => (choosing = false) })}
 				</div>
 			{/if}
 			<Card.Action class={['flex items-center gap-2', choosing && 'max-md:hidden']}>
 				{#if selecting}
 					<span class="text-muted-foreground mr-1 text-sm max-sm:hidden">{chosen.length} selected</span>
+					<!-- inert while another one works: grey for that moment would only flicker -->
 					{#each actions as { label, n, variant = 'outline', run } (label)}
 						{#if label === 'Next boot'}
-							<div class="w-34 max-md:hidden">{@render nextBoot({ class: 'phone:h-11 [&_input]:font-medium [&_input]:placeholder:text-foreground' })}</div>
+							<div class="w-34 max-md:hidden lg:w-52" inert={!!busy}>{@render nextBoot()}</div>
 						{:else}
-							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label} onclick={run}>{label}</Button>
+							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n} inert={!!busy} loading={busy === label || (woke && run === wake)} onclick={run}>{label}</Button>
 						{/if}
 					{/each}
 					<DropdownMenu.Root>
@@ -213,7 +232,7 @@
 						<DropdownMenu.Content align="end" class="w-44" onCloseAutoFocus={openNext}>
 							{#each actions as { label, n, variant, run } (label)}
 								{#if variant === 'destructive'}<DropdownMenu.Separator />{/if}
-								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n} onSelect={run}>{label}{#if n && n < chosen.length}<span class="text-muted-foreground ml-auto text-xs">{n} of {chosen.length}</span>{/if}</DropdownMenu.Item>
+								<DropdownMenu.Item variant={variant === 'destructive' ? variant : 'default'} class="phone:min-h-11" disabled={!n || (woke && run === wake)} onSelect={run}>{label}{#if n && n < chosen.length}<span class="text-muted-foreground ml-auto text-xs">{n} of {chosen.length}</span>{/if}</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>

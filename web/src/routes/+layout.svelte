@@ -125,10 +125,9 @@
 					</nav>
 				</div>
 				<div class="flex gap-2">
-					<!-- looks like a field, where there is room for it -->
-					<Button variant="outline" size="icon" title="Search ({keys})" aria-label="Search" class="lg:text-muted-foreground lg:w-44 lg:justify-start lg:gap-2 lg:pr-1.5 lg:pl-2.5 lg:font-normal" onclick={() => (commands = true)}>
-						<SearchIcon /> <span class="max-lg:hidden">Search</span>
-						<kbd class="bg-muted ml-auto rounded px-1.5 py-1 font-sans text-[0.6875rem] leading-none font-medium max-lg:hidden">{keys}</kbd>
+					<!-- not a field: nobody types in it -->
+					<Button variant="outline" size="icon" title="Search ({keys})" aria-label="Search" class="md:text-muted-foreground md:w-auto md:px-2.5 md:text-xs" onclick={() => (commands = true)}>
+						<SearchIcon class="md:hidden" /> <span class="max-md:hidden">{keys}</span>
 					</Button>
 					<Button
 						variant={docs ? 'secondary' : 'ghost'}

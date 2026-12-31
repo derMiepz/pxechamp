@@ -3,10 +3,10 @@
 	import { clientName, nextProblem } from '#lib/format.js';
 	import NextBootToast from '#lib/NextBootToast.svelte';
 
-	const MENU = ' menu'; // no id has a space
+	export const MENU = ' menu'; // no id has a space
 	// what can boot, made once for all rows
 	const targets = $derived.by(() => {
-		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version));
+		const images = data.entries.filter((e) => e.enabled && (!e.downloads || e.version) && (!e.systems?.length || e.systems.some((s) => s.picked && s.installed_at)));
 		const items = (e, choices, advanced) =>
 			choices.map((v) => ({ value: v.id, label: e.name, variant: v.label, category: e.category, tags: [...(e.tags ?? []), e.id], arch: e.arch, advanced }));
 		// nobody can turn these off: they come first and look alike, the search still knows the category
@@ -43,10 +43,21 @@
 		targets.map((t) => ({ ...t, who: machines.filter((c) => starts(c, t)) })).filter((t) => t.who.length)
 			.map((t) => (t.who.length < machines.length ? { ...t, note: `${t.who.length} of ${machines.length}` } : t));
 	export const save = (c, { value: id, label, variant }) => setNextBoot(c.mac, id === MENU ? null : { id, label, variant });
+	// for the message that list got id: the button that gives each what it had. Not one that has booted since or got
+	// something else, and never a zero touch plan: what erases a disk is only ever asked for in its own dialog
+	export function undo(list, id) {
+		const had = list.map((c) => ({ mac: c.mac, next: c.plan ? null : c.next }));
+		const onClick = () => {
+			const still = had.filter(({ mac }) => data.clients.some((c) => c.mac === mac && chosen(c) === id));
+			const text = !still.length ? 'Too late to undo' : still.length < had.length ? `Undone for ${still.length} of ${had.length} machines` : ''; // one sees it
+			run(() => Promise.all(still.map(({ mac, next }) => setNextBoot(mac, next))), text);
+		};
+		return { action: { label: 'Undo', onClick }, duration: 8000 };
+	}
 	export function setNext(c, id) {
 		if (id === chosen(c)) return;
 		const t = choices(c).find((t) => t.value === id), { label: image, variant } = t;
-		run(() => save(c, t), NextBootToast, { componentProps: { machine: labelOf(c), image, variant } });
+		run(() => save(c, t), NextBootToast, { componentProps: { machine: labelOf(c), image, variant }, ...undo([c], id) });
 	}
 </script>
 

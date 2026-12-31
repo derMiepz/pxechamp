@@ -61,6 +61,11 @@
 		petted = false; // to see its eyes
 		say(meow);
 	}
+	// slower while it is petted. Another animation-duration would make the tail jump
+	$effect(() => {
+		const rate = petted ? 0.5 : 1;
+		cat?.parentElement.querySelector('.tail').getAnimations().forEach((a) => a.updatePlaybackRate(rate));
+	});
 	$effect(() => () => (clearTimeout(timer), clearTimeout(idle), cancelAnimationFrame(frame), sound?.pause()));
 </script>
 

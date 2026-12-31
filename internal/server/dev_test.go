@@ -24,7 +24,7 @@ func TestFakeClients(t *testing.T) {
 	ts := newTestApp(t)
 	c := ts.loggedIn(t)
 	ts.want(t, c, "POST", "/api/dev/clients", "", 204, "")
-	ts.want(t, c, "GET", "/api/dev", "", 200, `"fake_clients":7`)
+	ts.want(t, c, "GET", "/api/dev", "", 200, `"fake_clients":21`)
 	for _, want := range []string{`"result":"loaded"`, `"result":"broken"`, `"result":"skipped"`, `"id":"netinfo","label":"Network info","problem":""`, `"problem":"does not boot on BIOS"`, `"next":null,"last":null`} {
 		ts.want(t, c, "GET", "/api/v1/machines", "", 200, want)
 	}

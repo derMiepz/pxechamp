@@ -140,7 +140,7 @@
 		class={[className, quiet && quietClass, warning && !open && 'sm:[&_input]:field-sizing-content sm:[&_input]:flex-initial', twoPart && '[&_input]:text-transparent [&_input]:selection:text-transparent']}
 		spellcheck="false"
 		onfocus={(e) => {
-			if (!windowLeft) open = true;
+			if (!windowLeft) queueMicrotask(() => (open = true)); // after a click on the chevrons, which would close it again
 			selectAll(e);
 		}}
 		onblur={(e) => (windowLeft = document.activeElement === e.currentTarget)}
