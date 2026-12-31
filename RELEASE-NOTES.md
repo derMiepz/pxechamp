@@ -5,6 +5,81 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+**Windows in 38 languages, name your PCs before their first boot, and install a whole row of them without walking to any.**
+
+### ⬆️ Update
+
+A dot on the gear leads to **Upgrade**, or to the command for your installation:
+
+```bash
+sudo apt update && sudo apt upgrade pxechamp   # Debian, Ubuntu
+sudo dnf upgrade pxechamp                      # Fedora, AlmaLinux, Rocky Linux
+docker pull ghcr.io/wubbl0rz/pxechamp          # then start the container anew
+sudo pxechamp self-upgrade                     # the single program
+```
+
+Your images, machines and settings stay. What is different from beta.2:
+
+- PXEChamp looks for machines in your network every 10 minutes. To turn that off: **Settings**, **Automatic scan**.
+- **Turn on** is called **Wake up**.
+- The random password of an installation is gone 5 minutes after the end. Copy it before.
+
+### 🪟 Windows
+
+- **38 languages** for Windows 10 and 11, 8 for Server. Pick one when you add the image. **Add language** on its page adds more,
+  side by side.
+- **Windows Server 2022 and 2019**, as a trial for 180 days.
+- **Unattended for your own ISO**, too: drop a Windows 10, 11 or Server ISO on the page **Images**.
+- **Proxmox and other virtual machines:** VirtIO disks and network cards work, nothing to add.
+- A PC without TPM 2.0? There is a switch for it under **Images**, **Windows**. Microsoft does not support that.
+
+### 🖥️ Machines
+
+- **Add machine** shows what is in your network. Give a PC its name and its next boot before it has ever started from PXEChamp.
+- **Select** ticks several machines: pick their next boot, wake them up or delete them, all at once.
+- **Wake up** is there as soon as a machine has no connection to PXEChamp.
+- **Keys** on the **Screen**: Ctrl+Alt+Del, Alt+Tab, Alt+F4, and Shift+F10 for Windows Setup.
+- Click a column to sort the list.
+
+### 🧪 Zero touch (experimental)
+
+Install one PC or a whole row, with nobody in front of them: Quick install or Windows Unattended.
+
+1. Turn on **Zero touch** in the settings.
+2. Start **Hardware scan** once on each machine, also if you did that with beta.2. It tells PXEChamp the disks.
+3. Click **Select** in the list of machines, tick them and click **Install**. Each gets its own name and disk.
+
+**It erases the disks** that you pick, without asking at the machine. You see them all before you say yes.
+[Guide](https://github.com/wubbl0rz/pxechamp/blob/master/guide/clients.md#install-without-questions)
+
+### ⚡ Quick install
+
+- The page of the machine says how your scripts went, and shows their output when one failed.
+- Set the time zone under **Defaults**. It counts for Windows Unattended, too.
+- The installers of Debian and Kali no longer hang when IPv6 in your network leads nowhere.
+
+### 🎨 Look and feel
+
+- **Ctrl+K** finds everything: machines, images, settings, the guide. It also picks the next boot and wakes machines up.
+- New themes: **Monokai**, **Windows 98** and **Cats**. The boot menu has a picture with cats, too.
+- Your own theme is one CSS file: [how](https://github.com/wubbl0rz/pxechamp/blob/master/guide/custom.md#themes).
+
+### 🛠️ For tinkerers
+
+- `pxechamp completion --install` completes commands and images with Tab.
+- `pxechamp check --watch ./my-linux/` checks your image plugin at each save.
+
+### 😇 And
+
+**TempleOS**, with Doom on it. Only with BIOS.
+
+### 💛 Thank you
+
+- [thakilla](https://github.com/thakilla) for **Add machine** ([#2](https://github.com/wubbl0rz/pxechamp/pull/2)).
+- [derMiepz](https://github.com/derMiepz) for Unattended with your own ISO ([#5](https://github.com/wubbl0rz/pxechamp/pull/5))
+  and for the page of a machine that no longer jumps ([#3](https://github.com/wubbl0rz/pxechamp/pull/3)).
+- [quitesmol274](https://github.com/quitesmol274) for the report on IPv6 ([#4](https://github.com/wubbl0rz/pxechamp/issues/4)).
+
 ## 0.1.0-beta.2 - 2026-12-29
 
 **Windows installs itself, FreeDOS needs no USB stick, and a Raspberry Pi 4 downloads up to three times faster.**
