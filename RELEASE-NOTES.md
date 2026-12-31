@@ -5,6 +5,8 @@ then what you can try. Every change is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Unreleased
 
+## 0.1.0-beta.3 - 2026-12-31
+
 **Windows in 38 languages, name your PCs before their first boot, and install a whole row of them without walking to any.**
 
 ### 📦 Install or update
