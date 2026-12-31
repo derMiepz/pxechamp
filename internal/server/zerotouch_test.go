@@ -360,7 +360,7 @@ func TestZeroTouchRefused(t *testing.T) {
 	ts.boots(t, mac1, "PC1")
 	allow()
 	ts.boots(t, mac1, "PC1")
-	if got := ts.comesUp(t, a, mac1, "sda|"+disk1); got != "state=auto\nplan=sda|debian-13|box|champ|Europe/Berlin|de\n" {
+	if got := ts.comesUp(t, a, mac1, "sda|"+disk1); got != "state=auto\nleft=3600\nerases=sda, 20 GB Samsung S1AA\nplan=sda|debian-13|box|champ|Europe/Berlin|de\n" {
 		t.Errorf("at once: %s", got)
 	}
 	ts.want(t, c, "GET", "/api/install/"+mac1, "", 200, `"state":"auto"`)
@@ -383,6 +383,7 @@ func TestZeroTouchRefused(t *testing.T) {
 	if got := ts.machine(t, a, url.Values{}); got != "state=keyboard\n" {
 		t.Errorf("somebody at the machine: %s", got)
 	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"stopped":"somebody pressed a key at the machine"`)
 }
 
 // Several machines: all or none, and no name twice.
@@ -489,6 +490,23 @@ func TestZeroTouchWindows(t *testing.T) {
 		}
 	}
 	run.status.State = "done"
+
+	// it counts down there, a key stops it, and the web UI has the questions then
+	planSettles = 30 * time.Second
+	k := strings.Repeat("k", 22)
+	if got := setup(k, allow(), nvme); got != "state=auto\nleft=30\nerases=Disk 1, 64 GB Samsung SSD 980 S649NX0T\ninstalls=Windows Server 2025 Standard\n" {
+		t.Errorf("the countdown: %s", got)
+	}
+	if got := ts.machine(t, k, url.Values{"keyboard": {"1"}}); got != "state=waiting\nnote=Not by itself: somebody pressed a key at the machine\n" {
+		t.Errorf("a key: %s", got)
+	}
+	planSettles = 0
+	if got := ts.machine(t, k, url.Values{}); !strings.HasPrefix(got, "state=waiting\n") && !strings.HasPrefix(got, "state=open\n") {
+		t.Errorf("after a key: %s", got)
+	}
+	ts.want(t, c, "GET", "/api/v1/machines", "", 200, `"stopped":"somebody pressed a key at the machine"`)
+	delete(ts.app.installs.runs, k)
+
 	b := strings.Repeat("b", 22)
 	other := strings.Replace(nvme, "1C2D", "FFFF", 1)
 	if got := setup(b, allow(), "Disk 0|7|WDC|WD22\n"+other); !strings.HasPrefix(got, "state=waiting\nnote=") { // another SSD of the same model
@@ -520,7 +538,7 @@ func TestPlanTakenBack(t *testing.T) {
 			ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
 			ts.boots(t, mac1, "PC1")
 			planSettles = time.Hour
-			if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); got != "state=auto\nplan=sda|debian-13|box|champ|Europe/Berlin|de\n" {
+			if got := ts.comesUp(t, testToken, mac1, "sda|"+disk1, "sdb|"+disk2); got != "state=auto\nleft=3600\nerases=sda, 20 GB Samsung S1AA\nplan=sda|debian-13|box|champ|Europe/Berlin|de\n" {
 				t.Fatal(got)
 			}
 			planSettles = 0
@@ -709,5 +727,37 @@ func TestPlanNames(t *testing.T) {
 	if want := []string{"Windows 11 Pro", "Windows 11 Pro: Windows 11 Home", "Windows 11 Education", "Windows 11 Home N", "Windows 11 Pro N",
 		"Windows 10 Home", "Windows 10 Pro", "Windows 10 Pro N", "My ISO: Windows 11 Pro", "My ISO: Windows 11 Home", "Windows 11 Enterprise"}; !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
+	}
+}
+
+// The seconds are the same at the machine and on its page. They begin with its screen, and again with other disks.
+func TestPlanCountdown(t *testing.T) {
+	ts, c := newPlanApp(t)
+	planSettles = 30 * time.Second
+	ts.want(t, c, "POST", planPath, planBody(true, [3]string{mac1, "box", disk1}), 204, "")
+	ts.boots(t, mac1, "PC1")
+	disks := hex.EncodeToString([]byte("sda|" + disk1 + "\n\tsda1 10G ext4 root\n"))
+	if got := ts.machine(t, testToken, url.Values{"new": {"1"}, "mac": {mac1}, "keymaps": {"us\nde"}, "zones": {"Etc/UTC\nEurope/Berlin"}, "disks": {disks}}); !strings.Contains(got, "\nauto=1\nleft=30\nerases=sda, 20 GB Samsung S1AA\nplan=") {
+		t.Fatalf("at first: %s", got)
+	}
+	run := ts.app.installs.runs[testToken]
+	left := func(what string, more url.Values, want int) {
+		t.Helper()
+		if got := ts.machine(t, testToken, more); !strings.HasPrefix(got, fmt.Sprintf("state=auto\nleft=%d\n", want)) {
+			t.Errorf("%s: %s", what, got)
+		}
+		ts.want(t, c, "GET", "/api/v1/machines", "", 200, fmt.Sprintf(`"stops":true,"erases":"20 GB Samsung S1AA","left":%d,"system":"Debian 13"}`, want))
+	}
+	run.made = time.Now().Add(-time.Minute)
+	left("its screen is there", url.Values{}, 30)
+	run.still = time.Now().Add(-27500 * time.Millisecond)
+	left("later", url.Values{}, 3)
+	left("another disk", url.Values{"disks": {hex.EncodeToString([]byte("sda|" + disk1 + "\n\tsda1 10G ext4 root\nsdb|" + disk2 + "\n"))}}, 30)
+	run.still = time.Now().Add(-30 * time.Second)
+	if got := ts.machine(t, testToken, url.Values{}); !strings.HasPrefix(got, "state=start\n") {
+		t.Errorf("after 30 seconds: %s", got)
+	}
+	if s := ts.app.installs.now(mac1); !s.Stops || s.Left != 0 || s.Erases == "" {
+		t.Errorf("while the image loads: %+v", s)
 	}
 }
