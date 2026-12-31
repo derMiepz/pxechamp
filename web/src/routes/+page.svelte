@@ -166,7 +166,7 @@
 	{@const items = choicesOfAll(chosen)}
 	<!-- what all of them have already -->
 	{@const value = items.find((t) => chosen.every((c) => nextOf(c) === t.value))?.value ?? ''}
-	<SearchSelect {items} {value} onpick={setNext} onclear={value && value !== MENU && (() => setNext(MENU))} clearLabel="Take back the next boot of {count(chosen.length)}" placeholder={chosen.length ? 'Different' : 'Next boot'} title="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length} class={['phone:h-11 transition-none', value === MENU && 'has-[input[aria-expanded=false]]:text-muted-foreground']} {...rest} />
+	<SearchSelect {items} {value} onpick={setNext} onclear={value && value !== MENU && (() => setNext(MENU))} clearLabel="Take back the next boot of {count(chosen.length)}" placeholder={chosen.length ? 'Mixed' : 'Next boot'} title="Next boot" aria-label="Next boot of {count(chosen.length)}" disabled={!chosen.length} class={['phone:h-11 transition-none', value === MENU && 'has-[input[aria-expanded=false]]:text-muted-foreground']} {...rest} />
 {/snippet}
 
 {#snippet head(column, width)}
@@ -215,12 +215,12 @@
 			<Card.Action class={['flex items-center gap-2', choosing && 'max-md:hidden']}>
 				{#if selecting}
 					<span class="text-muted-foreground mr-1 text-sm max-sm:hidden">{chosen.length} selected</span>
+					<!-- inert while another one works: grey for that moment would only flicker -->
 					{#each actions as { label, n, variant = 'outline', run } (label)}
 						{#if label === 'Next boot'}
-							<!-- inert: grey for the moment that the others take, it would only flicker -->
 							<div class="w-34 max-md:hidden lg:w-52" inert={!!busy}>{@render nextBoot()}</div>
 						{:else}
-							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n || !!busy} loading={busy === label || (woke && run === wake)} onclick={run}>{label}</Button>
+							<Button {variant} class="phone:h-11 max-md:hidden" title={n < chosen.length ? `${n} of ${chosen.length}` : undefined} disabled={!n} inert={!!busy} loading={busy === label || (woke && run === wake)} onclick={run}>{label}</Button>
 						{/if}
 					{/each}
 					<DropdownMenu.Root>
