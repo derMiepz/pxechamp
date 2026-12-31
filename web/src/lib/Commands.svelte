@@ -1,27 +1,34 @@
 <script>
 	// The command menu, Ctrl+K: to a page, a card on it, a machine, an image or a setting, and what one does often. Nothing in here
-	// erases anything or restarts a machine. Machines and pages are there at once, the rest comes with the search.
+	// erases anything or restarts a machine. All of it is there at once, in short; what has many rows comes with the search.
 	import { tick, untrack } from 'svelte';
 	import { setMode, setTheme, theme } from 'mode-watcher';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/api.js';
-	import { clientName, connected, matches, sortClients } from '#lib/format.js';
+	import { addISOs, addLink } from '#lib/isos.svelte.js';
+	import { bytes, clientName, connected, matches, sortClients } from '#lib/format.js';
 	import { allThemes, prefs, showTheme } from '#lib/prefs.svelte.js';
-	import { data, run } from '#lib/store.svelte.js';
+	import { addImage, data, run } from '#lib/store.svelte.js';
 	import { choices, chosen, setNext } from '#lib/NextBoot.svelte';
+	import AddImage from '#lib/AddImage.svelte';
+	import AddMachine from '#lib/AddMachine.svelte';
 	import EntryIcon from '#lib/EntryIcon.svelte';
 	import ThemeSwatch from '#lib/ThemeSwatch.svelte';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
+	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import PaletteIcon from '@lucide/svelte/icons/palette';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import PowerIcon from '@lucide/svelte/icons/power';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
+	import TerminalIcon from '@lucide/svelte/icons/square-terminal';
 
 	let { open = $bindable(false) } = $props();
-	let search = $state(''), step = $state.raw(null); // step: a second list, { title, items }
-	let went = false; // to another page, which gets the keyboard
+	let search = $state(''), step = $state.raw(null); // step: a second list, { title, items }, up: the one before it
+	let went = false; // to another page or box, which gets the keyboard
+	let adding = $state(''); // the box of an action
 
 	const pages = { Machines: '/', Images: '/images', 'Quick install': '/install', Windows: '/images/windows', Settings: '/settings', Docs: '/docs', API: '/docs?tab=api', Tokens: '/docs?tab=tokens' };
 	// with the search: more pages, and the cards of a page by their titles. TestCommands compares all with the pages
@@ -59,6 +66,11 @@
 			if (el) (el.tabIndex = -1), (el.style.cssText = 'outline: none; scroll-margin-top: 5rem'); // Tab goes on from here
 			return el;
 		}, 'start');
+	// the guide, only the titles and headings of its pages (web/guide.js)
+	const guide = Object.entries(import.meta.glob('../../../guide/*.md', { eager: true, query: '?headings', import: 'default' })).flatMap(([file, headings]) => {
+		const href = `/docs/${file.match(/([^/]+)\.md$/)[1]}`.replace('/README', '');
+		return headings.map(({ id, text }, n) => ({ id: `${href}#${id}`, label: text, more: n ? headings[0].text : 'Guide', tags: ['guide', 'docs'], Icon: BookOpenIcon, run: () => go(n ? `${href}#${id}` : href) }));
+	});
 	const nextBoots = (c) => ({
 		title: `Next boot of ${clientName(c)}`,
 		items: () => choices(c).map((t) => ({ id: t.value, label: t.variant ? `${t.label} · ${t.variant}` : t.label, more: t.category, tags: t.tags, on: t.value === chosen(c), run: () => setNext(c, t.value) }))
@@ -68,71 +80,104 @@
 		items: () => allThemes(data.themes).map((t) => ({ id: t.value, label: t.label, theme: t, on: t.value === (theme.current || 'default'), run: () => setTheme(t.value === 'default' ? '' : t.value) }))
 	};
 
+	// what was picked last, by its key: what is gone is left out
+	const RECENT = 'pxechamp-recent';
+	const picked = () => JSON.parse(localStorage.getItem(RECENT) ?? '[]');
 	// as in the list of machines, but in the order from when this was opened: nothing moves while somebody picks
-	const order = $derived(open ? untrack(() => sortClients(data.clients, prefs.sort).map((c) => c.mac)) : []);
-	const place = (c) => (order.indexOf(c.mac) + 1 || Infinity);
-	const machines = $derived(data.clients.toSorted((a, b) => (place(a) < place(b) ? -1 : +(place(a) > place(b)))));
-	// label, more: on the right, also for the search. run: what it does, then: the list that it opens. id: where two can have one label
-	const groups = $derived.by(() => {
-		if (step) return [{ heading: step.title, items: step.items() }];
-		const all = [
-			{ heading: 'Machines', items: machines.map((c) => ({ id: c.mac, label: clientName(c), more: c.ip, tags: [c.mac, c.hostname, c.model], Icon: MonitorIcon, run: () => go(`/clients/${c.mac}`) })) },
-			{ heading: 'Pages', items: Object.entries(pages).map(([label, href]) => ({ label, Icon: ArrowRightIcon, run: () => go(href) })) }
-		];
-		if (!search.trim()) return all.filter((g) => g.items.length);
-		all[1].items.push(
-			...Object.entries(morePages).map(([label, href]) => ({ label, more: 'Images', Icon: ArrowRightIcon, run: () => go(href) })),
-			...Object.entries(cards).flatMap(([page, titles]) => titles.map((label) => ({ id: `${page} ${label}`, label, more: page, Icon: ArrowRightIcon, run: () => goCard(page, label) })))
-		);
-		return [
-			...all,
-			{
-				heading: 'Actions',
-				items: [
-					...machines.map((c) => ({ id: `next ${c.mac}`, label: `Next boot of ${clientName(c)}`, more: c.next?.label, tags: [c.mac, c.ip], Icon: ArrowRightIcon, then: nextBoots(c) })),
-					...machines.filter((c) => !connected(c)).map((c) => ({ id: `wake ${c.mac}`, label: `Wake up ${clientName(c)}`, tags: [c.mac, c.ip], Icon: PowerIcon, run: () => run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${clientName(c)}`) }))
-				]
-			},
-			{ heading: 'Images', items: data.entries.filter((e) => e.enabled && !Object.values(morePages).includes(`/images/${e.id}`)).map((e) => ({ id: e.id, label: e.name, more: e.version, tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })) },
-			{
-				heading: 'Settings',
-				items: [
-					{ label: 'Theme', Icon: PaletteIcon, then: themeStep },
-					...['System', 'Light', 'Dark'].map((m) => ({ label: `Mode: ${m}`, Icon: PaletteIcon, run: () => setMode(m.toLowerCase()) })),
-					...Object.entries(settings).map(([label, id]) => ({ label, more: 'Settings', Icon: SettingsIcon, run: () => goSetting(id) }))
-				]
-			}
-		];
+	let opened = { order: new Map(), recent: [] };
+	const { order, recent } = $derived(!open ? opened : (opened = untrack(() => ({
+		order: new Map(sortClients(data.clients, prefs.sort).map((c, n) => [c.mac, n])),
+		recent: picked()
+	}))));
+	const place = (c) => order.get(c.mac) ?? order.size;
+	const machines = $derived(data.clients.toSorted((a, b) => place(a) - place(b)));
+	// what one does with a machine: a row for each, or one for all that opens their list
+	const each = $derived([
+		{ label: 'Next boot', Icon: ArrowRightIcon, items: machines.map((c) => ({ id: `next ${c.mac}`, label: `Next boot of ${clientName(c)}`, more: c.next?.label, tags: [c.mac, c.ip], Icon: ArrowRightIcon, then: nextBoots(c) })) },
+		{ label: 'Wake up', Icon: PowerIcon, items: machines.filter((c) => !connected(c)).map((c) => ({ id: `wake ${c.mac}`, label: `Wake up ${clientName(c)}`, tags: [c.mac, c.ip], Icon: PowerIcon, run: () => run(() => api.post(`/v1/machines/${c.mac}/wake`), `Waking up ${clientName(c)}`) })) },
+		{ label: 'Console', Icon: TerminalIcon, items: machines.filter((c) => c.awaits?.here && !c.awaits.windows).map((c) => ({ id: `console ${c.mac}`, label: `Console of ${clientName(c)}`, tags: [c.mac, c.ip], Icon: TerminalIcon, run: () => go(`/clients/${c.mac}?tab=console`) })) }
+	]);
+	// label, more: on the right, also for the search. run: what it does, then: the list that it opens. id: where the label is not the only one
+	const all = $derived.by(() => {
+		const page = (label, href, more) => ({ label, more, Icon: ArrowRightIcon, run: () => go(href) });
+		const [added, others] = [true, false].map((on) => data.entries.filter((e) => !!e.enabled === on && !Object.values(morePages).includes(`/images/${e.id}`)));
+		return {
+			Machines: machines.map((c) => ({ id: c.mac, label: clientName(c), more: c.ip, tags: [c.mac, c.hostname, c.model], Icon: MonitorIcon, run: () => go(`/clients/${c.mac}`) })),
+			Actions: [
+				...each.flatMap((a) => a.items),
+				...['Add machine', 'Add image'].map((label) => ({ label, Icon: PlusIcon, run: () => ((went = true), (adding = label)) }))
+			],
+			Pages: [
+				...Object.entries(pages).map(([label, href]) => page(label, href)),
+				...Object.entries(morePages).map(([label, href]) => page(label, href, 'Images')),
+				...Object.entries(cards).flatMap(([on, titles]) => titles.map((label) => ({ id: `${on} ${label}`, label, more: on, typed: true, Icon: ArrowRightIcon, run: () => goCard(on, label) })))
+			],
+			Images: [
+				...added.map((e) => ({ id: e.id, label: e.name, more: e.version, tags: [e.category, ...(e.tags ?? [])], entry: e, run: () => go(`/images/${e.id}`) })),
+				...others.map((e) => ({ id: `add ${e.id}`, label: `Add ${e.name}`, more: e.download_size && bytes(e.download_size), tags: [e.category, e.id, ...(e.tags ?? [])], typed: true, entry: e, run: () => ((went = !!e.languages), addImage(e)) }))
+			],
+			Settings: [
+				{ label: 'Theme', Icon: PaletteIcon, then: themeStep },
+				...['System', 'Light', 'Dark'].map((m) => ({ label: `Mode: ${m}`, Icon: PaletteIcon, run: () => setMode(m.toLowerCase()) })),
+				...Object.entries(settings).map(([label, id]) => ({ label, Icon: SettingsIcon, run: () => goSetting(id) }))
+			],
+			Guide: guide.map((i) => ({ ...i, typed: true }))
+		};
 	});
-	const found = $derived(groups.map((g) => ({ ...g, items: g.items.filter((i) => matches(search, i.label, i.more, i.tags)) })).filter((g) => g.items.length));
+	const FEW = 5; // machines, before something is typed
+	const hits = $derived.by(() => {
+		let groups;
+		if (step) groups = { [step.title]: step.items() };
+		else if (search.trim()) groups = all;
+		else {
+			const every = Object.values(all).flat(), last = recent.map((k) => every.find((i) => key(i) === k)).filter(Boolean).slice(0, 3);
+			const rest = (items) => items.filter((i) => !i.typed && !last.includes(i));
+			const one = each.filter((a) => a.items.length).map((a) => ({ label: a.label, id: `all ${a.label}`, Icon: a.Icon, then: { title: a.label, items: () => each.find((x) => x.label === a.label).items } }));
+			groups = { Recent: last, ...all, Actions: [...one, ...all.Actions.slice(-2)] };
+			for (const g in groups) if (g !== 'Recent') groups[g] = rest(groups[g]);
+		}
+		return Object.entries(groups)
+			.map(([heading, items]) => {
+				const fit = items.filter((i) => matches(search, i.label, i.more, i.tags)), few = heading === 'Machines' && !search.trim() && !step;
+				return { heading, items: few ? fit.slice(0, FEW) : fit, left: few ? fit.length - FEW : 0 };
+			})
+			.filter((g) => g.items.length);
+	});
+	// a row costs some milliseconds: the first ones, and more while one scrolls
+	const ROWS = 30;
+	let rows = $state(ROWS);
+	const found = $derived.by(() => {
+		let room = rows;
+		return hits.map((g) => ({ ...g, items: g.items.slice(0, Math.max(0, room)), left: (room -= g.items.length) < 0 ? 0 : g.left })).filter((g) => g.items.length);
+	});
 
 	function pick(item) {
-		search = '';
-		if (item.then) return (step = item.then);
+		if (Object.values(all).flat().includes(item)) { // none of a second list
+			localStorage.setItem(RECENT, JSON.stringify([key(item), ...picked().filter((k) => k !== key(item))].slice(0, 10)));
+		}
+		if (item.then) return (search = ''), (step = { ...item.then, up: step });
 		open = false;
 		item.run();
 	}
-	function back(ev) {
-		if (!step || search || ev.key !== 'Backspace') return;
-		ev.preventDefault();
-		step = null;
-	}
-	const key = (g, i) => `${g.heading} ${i.id ?? i.label}`;
+	const back = () => ((step = step.up), (search = ''));
+	const key = (i) => i.id ?? i.label;
 	let list = $state(null), at = $state('');
 	$effect(() => {
 		search, step;
+		if (!open) return;
+		const on = search ? -1 : untrack(() => hits[0]?.items.findIndex((i) => i.on) ?? -1); // a second list begins at what is chosen now
+		rows = Math.max(ROWS, on + ROWS / 2);
 		tick().then(async () => {
 			if (list) list.scrollTop = 0;
-			// a second list begins at what is chosen now
-			at = found.length ? key(found[0], (!search && found[0].items.find((i) => i.on)) || found[0].items[0]) : '';
+			at = found.length ? key(found[0].items[Math.max(0, on)]) : '';
 			await tick();
 			list?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' });
 		});
 	});
 	// the themes show while one goes through them, as in the settings
-	const themes = $derived(open && step === themeStep);
+	const themes = $derived(open && step?.title === themeStep.title);
 	$effect(() => {
-		if (themes) showTheme(found[0]?.items.find((i) => key(found[0], i) === at)?.id);
+		if (themes) showTheme(found[0]?.items.find((i) => key(i) === at)?.id);
 	});
 	$effect(() => themes && (() => showTheme()));
 	// ready for the next time
@@ -146,26 +191,31 @@
 		showCloseButton={false}
 		class="top-4 translate-y-0 overflow-hidden rounded-xl! p-0 sm:top-[15vh] sm:max-w-lg"
 		onCloseAutoFocus={(ev) => went && ev.preventDefault()}
-		onEscapeKeydown={(ev) => step && (ev.preventDefault(), (step = null), (search = ''))}
+		onEscapeKeydown={(ev) => step && (ev.preventDefault(), back())}
 	>
 		<Dialog.Title class="sr-only">Commands</Dialog.Title>
 		<!-- its vim keys have Ctrl+K, too -->
 		<Command.Root bind:value={at} shouldFilter={false} vimBindings={false} label="Commands">
-			<Command.Input bind:value={search} onkeydown={back} placeholder={step ? step.title : 'Page, machine, image or setting'} />
-			<Command.List bind:ref={list} class="max-h-[50dvh]">
+			<Command.Input bind:value={search} onkeydown={(ev) => step && !search && ev.key === 'Backspace' && (ev.preventDefault(), back())} placeholder={step ? step.title : 'Page, machine, image or setting'} />
+			<Command.List bind:ref={list} class="max-h-[50dvh]" onscroll={() => list.scrollHeight - list.scrollTop < 2 * list.clientHeight && rows < hits.reduce((n, g) => n + g.items.length, 0) && (rows += ROWS)}>
 				{#if !found.length}<p class="py-6 text-center text-sm" role="status">Nothing found.</p>{/if}
 				{#each found as g (g.heading)}
 					<Command.Group heading={g.heading}>
-						{#each g.items as i (key(g, i))}
-							<Command.Item value={key(g, i)} data-checked={!!i.on} class="phone:min-h-11" onSelect={() => pick(i)}>
+						{#each g.items as i (key(i))}
+							<Command.Item value={key(i)} data-checked={!!i.on} class="phone:min-h-11" onSelect={() => pick(i)}>
 								{#if i.theme}<ThemeSwatch theme={i.theme} />{:else if i.entry}<EntryIcon e={i.entry} />{:else if i.Icon}<i.Icon />{/if}
 								<span class="flex-1 truncate">{i.label}{i.then ? ' …' : ''}</span>
 								{#if i.more}<span class="text-muted-foreground shrink-0 text-xs">{i.more}</span>{/if}
 							</Command.Item>
 						{/each}
+						{#if g.left}<p class="text-muted-foreground px-2 py-1.5 text-xs">{g.left} more, type to find them.</p>{/if}
 					</Command.Group>
 				{/each}
 			</Command.List>
 		</Command.Root>
 	</Dialog.Content>
 </Dialog.Root>
+
+<!-- on whatever page one is -->
+<AddMachine bind:open={() => adding === 'Add machine', (on) => on || (adding = '')} />
+<AddImage entries={data.entries.filter((e) => !e.always)} faults={data.plugins} bind:open={() => adding === 'Add image', (on) => on || (adding = '')} onadd={addImage} onfiles={addISOs} onlink={addLink} />
